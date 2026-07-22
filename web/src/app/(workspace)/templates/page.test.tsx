@@ -38,5 +38,11 @@ describe("TemplatesPage", () => {
     expect(screen.getByRole("heading", { name: "节点模板" })).toBeVisible();
     expect(screen.getByText("团队一流程")).toBeVisible();
     expect(screen.queryByRole("button", { name: "新建模板" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "编辑模板：团队一流程" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "删除模板：团队一流程" }),
+    ).not.toBeInTheDocument();
   });
 });

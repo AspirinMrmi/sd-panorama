@@ -33,6 +33,10 @@ describe("WorkspaceLayout team navigation", () => {
     expect(
       screen.queryByRole("link", { name: "团队项目" }),
     ).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "节点模板" })).toHaveAttribute(
+      "href",
+      "/templates",
+    );
   });
 
   it("links supervisors to the real team projects route", async () => {

@@ -32,8 +32,8 @@ afterAll(() => {
   }
 });
 
-function protectedRequest(cookie?: string) {
-  return new NextRequest("http://localhost/projects", {
+function protectedRequest(path = "/projects", cookie?: string) {
+  return new NextRequest(`http://localhost${path}`, {
     headers: {
       host: "localhost",
       "x-forwarded-proto": "http",
@@ -57,6 +57,16 @@ describe("workspace proxy", () => {
     expect(response.headers.get("location")).toBe("http://localhost/login");
   });
 
+  it("protects the templates workspace route", async () => {
+    const response = await runProxy(protectedRequest("/templates"));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("http://localhost/login");
+    expect(
+      unstable_doesMiddlewareMatch({ config, url: "http://localhost/templates" }),
+    ).toBe(true);
+  });
+
   it("allows an authenticated projects request to proceed", async () => {
     const token = await encode({
       secret: authSecret,
@@ -71,7 +81,7 @@ describe("workspace proxy", () => {
     });
 
     const response = await runProxy(
-      protectedRequest(`${sessionCookieName}=${token}`),
+      protectedRequest("/projects", `${sessionCookieName}=${token}`),
     );
 
     expect(response.status).toBe(200);

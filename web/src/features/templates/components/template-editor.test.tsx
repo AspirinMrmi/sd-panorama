@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { TemplateEditor } from "./template-editor";
@@ -18,9 +18,20 @@ const template = {
   ],
 };
 
+async function settlePointerSensor() {
+  // PointerSensor releases its click-capture listener 50ms after activation.
+  await new Promise((resolve) => setTimeout(resolve, 60));
+}
+
 describe("Template management UI", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    cleanup();
+    document.body.removeAttribute("data-scroll-locked");
+    document.body.style.pointerEvents = "";
   });
 
   it("renders a member preview with ordered nodes and no mutation controls", () => {
@@ -36,13 +47,14 @@ describe("Template management UI", () => {
     expect(screen.queryByRole("button", { name: "删除模板：标准 SD 流程" })).not.toBeInTheDocument();
   });
 
-  it("lets a supervisor reorder nodes by keyboard with Chinese announcements", async () => {
+  it("saves keyboard-reordered nodes in their new order", async () => {
     const user = userEvent.setup();
-    const onSave = vi.fn();
+    const onSave = vi.fn().mockResolvedValue({ ok: true, template });
     render(<TemplateEditor template={template} onSave={onSave} />);
 
     const secondHandle = screen.getByRole("button", { name: "拖动排序：方案评审" });
     await user.click(secondHandle);
+    await settlePointerSensor();
     await user.keyboard("{Space}{ArrowUp}{Space}");
 
     expect(
@@ -51,7 +63,17 @@ describe("Template management UI", () => {
     expect(screen.getByText(/按空格键选中节点/)).toBeInTheDocument();
     expect(screen.getByRole("status")).not.toHaveTextContent("template-node-2");
 
-    expect(onSave).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "保存模板" }));
+    expect(
+      screen.queryByText("请填写模板名称并至少保留一个节点"),
+    ).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith({
+        id: "template-1",
+        name: "标准 SD 流程",
+        nodes: ["方案评审", "需求确认", "报价确认"],
+      }),
+    );
   });
 
   it("keeps the draft and restores controls when saving rejects", async () => {
@@ -71,30 +93,41 @@ describe("Template management UI", () => {
     expect(toast.error).toHaveBeenCalledWith("操作失败，请重试");
   });
 
-  it("updates the visible template list after a successful edit", async () => {
+  it("syncs the keyboard-reordered nodes back to the visible template list after save", async () => {
     const user = userEvent.setup();
     const onUpdate = vi.fn().mockResolvedValue({
       ok: true,
-      template: { ...template, name: "更新后的流程" },
+      template: {
+        ...template,
+        nodes: [template.nodes[1], template.nodes[0], template.nodes[2]],
+      },
     });
     render(
       <TemplateList role="SUPERVISOR" templates={[template]} onUpdate={onUpdate} />,
     );
 
     await user.click(screen.getByRole("button", { name: "编辑模板：标准 SD 流程" }));
-    const name = screen.getByLabelText("模板名称");
-    await user.clear(name);
-    await user.type(name, "更新后的流程");
+    const secondHandle = screen.getByRole("button", { name: "拖动排序：方案评审" });
+    await user.click(secondHandle);
+    await settlePointerSensor();
+    await user.keyboard("{Space}{ArrowUp}{Space}");
     await user.click(screen.getByRole("button", { name: "保存模板" }));
 
     await waitFor(() =>
       expect(onUpdate).toHaveBeenCalledWith({
         id: "template-1",
-        name: "更新后的流程",
-        nodes: ["需求确认", "方案评审", "报价确认"],
+        name: "标准 SD 流程",
+        nodes: ["方案评审", "需求确认", "报价确认"],
       }),
     );
-    expect(screen.getByText("更新后的流程")).toBeVisible();
+    await waitFor(() =>
+      expect(
+        screen.getAllByTestId(/template-node-preview-/).map((row) => row.textContent),
+      ).toEqual(["1方案评审", "2需求确认", "3报价确认"]),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
   });
 
   it("cancels template deletion, then confirms with the project-isolation notice", async () => {

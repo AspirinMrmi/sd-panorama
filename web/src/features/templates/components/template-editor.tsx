@@ -283,7 +283,11 @@ export function TemplateEditor({ template, onSave }: Props) {
             size="sm"
             className="rounded-md"
             disabled={pending}
-            onClick={() => void save()}
+            // dnd-kit can suppress the click after a pointer activation on a drag handle.
+            onPointerUp={() => void save()}
+            onClick={(event) => {
+              if (event.detail === 0) void save();
+            }}
           >
             保存模板
           </Button>
