@@ -30,17 +30,62 @@ const allowedPostgresQueryParameters = new Set([
 ]);
 
 function validatePostgresQuery(url: URL, variableName: string) {
-  for (const [rawKey] of url.searchParams) {
+  const seenKeys = new Set<string>();
+  for (const [rawKey, value] of url.searchParams) {
     const key = rawKey.toLowerCase();
     if (!allowedPostgresQueryParameters.has(key)) {
       throw new Error(
         `${variableName} query parameter "${key}" is not allowed`,
       );
     }
+    if (seenKeys.has(key)) {
+      throw new Error(
+        `${variableName} query parameter "${key}" must appear only once`,
+      );
+    }
+    seenKeys.add(key);
+    if (key === "schema" && value !== "public") {
+      throw new Error(
+        `${variableName} query parameter "schema" must equal "public"`,
+      );
+    }
+  }
+}
+
+function rejectEncodedHostname(value: string, variableName: string) {
+  const authorityStart = value.indexOf("://");
+  if (authorityStart < 0) return;
+
+  const remainder = value.slice(authorityStart + 3);
+  const authorityEnd = remainder.search(/[/?#]/);
+  const authority =
+    authorityEnd < 0 ? remainder : remainder.slice(0, authorityEnd);
+  const hostAndPort = authority.slice(authority.lastIndexOf("@") + 1);
+  let rawHostname = hostAndPort;
+
+  if (hostAndPort.startsWith("[")) {
+    const closingBracket = hostAndPort.indexOf("]");
+    rawHostname =
+      closingBracket < 0
+        ? hostAndPort
+        : hostAndPort.slice(1, closingBracket);
+  } else {
+    const portSeparator = hostAndPort.lastIndexOf(":");
+    if (portSeparator >= 0) {
+      rawHostname = hostAndPort.slice(0, portSeparator);
+    }
+  }
+
+  if (rawHostname.includes("%")) {
+    throw new Error(
+      `${variableName} hostname must not contain percent-encoding`,
+    );
   }
 }
 
 function parsePostgresUrl(value: string, variableName: string) {
+  rejectEncodedHostname(value, variableName);
+
   let url: URL;
   try {
     url = new URL(value);

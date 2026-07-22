@@ -93,7 +93,9 @@ E2E_ALLOW_DATABASE_RESET=true npm run test:e2e
 
 - `E2E_ALLOW_DATABASE_RESET` 必须精确为 `true`。
 - 测试数据库名必须以 `_test` 结尾；`production`、`staging` 和普通业务库名均会被拒绝。
-- `TEST_DATABASE_URL` 和应用库 URL 的 query 仅允许 `sslmode`、`schema`、`application_name`、`connect_timeout`。`host`、`hostaddr`、`port`、`db`、`dbname`、`database`、`service`、`user`、`password` 等 routing/身份覆盖，以及任何未知 key，均在大小写和百分号解码后拒绝；重复参数也逐项检查。
+- `TEST_DATABASE_URL` 和应用库 URL 的 query 仅允许唯一的 `sslmode`、`schema`、`application_name`、`connect_timeout`。`schema` 经 query 解码后必须精确为小写 `public`；缺省也表示 `public`。其余三项只控制 TLS 模式、连接超时或连接标识，不改变 host、port、database 或用户身份。
+- `host`、`hostaddr`、`port`、`db`、`dbname`、`database`、`service`、`user`、`password` 等 routing/身份覆盖，以及任何未知 key，均在 key 大小写和百分号解码后拒绝；任何重复 key 也拒绝。
+- 原始 hostname 只要包含 `%` 就直接拒绝，包括大小写编码、双编码和非法编码，避免 URL parser 在 guard 前改变有效主机。
 - 若提供 `APPLICATION_DATABASE_URL`，以它作为应用库；否则使用 `DATABASE_URL`。忽略账号、密码和已允许的非 routing query 后，只要小写且去 DNS 尾点的 host、默认化端口和解码后的数据库名相同就会被拒绝。
 
 本地没有提供应用库 URL 时仍必须通过 permit 和 `_test` 命名检查，且操作者负责确认该 URL 是隔离测试实例。准备脚本不会回退到应用库 URL。Playwright config 和 completion reset helper 复用相同 guard，直接调用 `npx playwright test` 也不能绕过。

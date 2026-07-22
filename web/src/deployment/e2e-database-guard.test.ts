@@ -12,6 +12,57 @@ const safeEnvironment: NodeJS.ProcessEnv = {
 };
 
 describe("E2E database reset guard", () => {
+  it("rejects any percent encoding in the raw test database hostname", () => {
+    for (const hostname of [
+      "%61pp.internal",
+      "%41PP.INTERNAL",
+      "%2561pp.internal",
+      "%ZZapp.internal",
+    ]) {
+      const runCommand = vi.fn();
+      expect(() =>
+        prepareE2eDatabase(
+          {
+            ...safeEnvironment,
+            TEST_DATABASE_URL: `postgresql://e2e:test@${hostname}:5432/sd_projects_test`,
+            DATABASE_URL:
+              "postgresql://app:app@app.internal:5432/sd_projects_test",
+          },
+          runCommand,
+        ),
+      ).toThrow("TEST_DATABASE_URL hostname must not contain percent-encoding");
+      expect(runCommand).not.toHaveBeenCalled();
+    }
+  });
+
+  it("allows only one lowercase public schema value", () => {
+    for (const query of ["schema=e2e", "schema=PUBLIC"]) {
+      const runCommand = vi.fn();
+      expect(() =>
+        prepareE2eDatabase(
+          {
+            ...safeEnvironment,
+            TEST_DATABASE_URL: `${safeEnvironment.TEST_DATABASE_URL}?${query}`,
+          },
+          runCommand,
+        ),
+      ).toThrow('query parameter "schema" must equal "public"');
+      expect(runCommand).not.toHaveBeenCalled();
+    }
+
+    const runCommand = vi.fn();
+    expect(() =>
+      prepareE2eDatabase(
+        {
+          ...safeEnvironment,
+          TEST_DATABASE_URL: `${safeEnvironment.TEST_DATABASE_URL}?schema=public&schema=public`,
+        },
+        runCommand,
+      ),
+    ).toThrow('query parameter "schema" must appear only once');
+    expect(runCommand).not.toHaveBeenCalled();
+  });
+
   it("rejects routing query parameters before commands even when the authority looks isolated", () => {
     const runCommand = vi.fn();
 
