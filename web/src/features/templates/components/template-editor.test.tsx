@@ -1,0 +1,158 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
+import { TemplateEditor } from "./template-editor";
+import { TemplateList } from "./template-list";
+
+vi.mock("sonner", () => ({
+  toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
+}));
+
+const template = {
+  id: "template-1",
+  name: "标准 SD 流程",
+  nodes: [
+    { id: "template-node-1", name: "需求确认", sortOrder: 100 },
+    { id: "template-node-2", name: "方案评审", sortOrder: 200 },
+    { id: "template-node-3", name: "报价确认", sortOrder: 300 },
+  ],
+};
+
+describe("Template management UI", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("renders a member preview with ordered nodes and no mutation controls", () => {
+    render(<TemplateList role="MEMBER" templates={[template]} />);
+
+    expect(screen.getByText("标准 SD 流程")).toBeVisible();
+    expect(
+      screen.getAllByTestId(/template-node-preview-/).map((row) => row.textContent),
+    ).toEqual(["1需求确认", "2方案评审", "3报价确认"]);
+    expect(screen.getByText("责任信息在项目中单独维护")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "新建模板" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "编辑模板：标准 SD 流程" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "删除模板：标准 SD 流程" })).not.toBeInTheDocument();
+  });
+
+  it("lets a supervisor reorder nodes by keyboard with Chinese announcements", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<TemplateEditor template={template} onSave={onSave} />);
+
+    const secondHandle = screen.getByRole("button", { name: "拖动排序：方案评审" });
+    await user.click(secondHandle);
+    await user.keyboard("{Space}{ArrowUp}{Space}");
+
+    expect(
+      screen.getAllByTestId(/template-editor-row-/).map((row) => row.dataset.nodeId),
+    ).toEqual(["template-node-2", "template-node-1", "template-node-3"]);
+    expect(screen.getByText(/按空格键选中节点/)).toBeInTheDocument();
+    expect(screen.getByRole("status")).not.toHaveTextContent("template-node-2");
+
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("keeps the draft and restores controls when saving rejects", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockRejectedValue(new Error("network down"));
+    render(<TemplateEditor template={template} onSave={onSave} />);
+
+    const name = screen.getByLabelText("模板名称");
+    await user.clear(name);
+    await user.type(name, "更新后的流程");
+    await user.click(screen.getByRole("button", { name: "保存模板" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "保存模板" })).not.toBeDisabled(),
+    );
+    expect(name).toHaveValue("更新后的流程");
+    expect(toast.error).toHaveBeenCalledWith("操作失败，请重试");
+  });
+
+  it("updates the visible template list after a successful edit", async () => {
+    const user = userEvent.setup();
+    const onUpdate = vi.fn().mockResolvedValue({
+      ok: true,
+      template: { ...template, name: "更新后的流程" },
+    });
+    render(
+      <TemplateList role="SUPERVISOR" templates={[template]} onUpdate={onUpdate} />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "编辑模板：标准 SD 流程" }));
+    const name = screen.getByLabelText("模板名称");
+    await user.clear(name);
+    await user.type(name, "更新后的流程");
+    await user.click(screen.getByRole("button", { name: "保存模板" }));
+
+    await waitFor(() =>
+      expect(onUpdate).toHaveBeenCalledWith({
+        id: "template-1",
+        name: "更新后的流程",
+        nodes: ["需求确认", "方案评审", "报价确认"],
+      }),
+    );
+    expect(screen.getByText("更新后的流程")).toBeVisible();
+  });
+
+  it("cancels template deletion, then confirms with the project-isolation notice", async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn().mockResolvedValue({ ok: true, id: "template-1" });
+    render(
+      <TemplateList role="SUPERVISOR" templates={[template]} onDelete={onDelete} />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "删除模板：标准 SD 流程" }),
+    );
+    const dialog = screen.getByRole("alertdialog");
+    expect(within(dialog).getByText("已有项目不受影响")).toBeVisible();
+    await user.click(within(dialog).getByRole("button", { name: "取消" }));
+    expect(onDelete).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole("button", { name: "删除模板：标准 SD 流程" }),
+    );
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "确认删除",
+      }),
+    );
+    await waitFor(() => expect(onDelete).toHaveBeenCalledWith("template-1"));
+    expect(screen.queryByText("标准 SD 流程")).not.toBeInTheDocument();
+  });
+
+  it("keeps the template and restores deletion controls when deletion rejects", async () => {
+    const user = userEvent.setup();
+    let rejectDelete: (error: Error) => void = () => undefined;
+    const onDelete = vi.fn(
+      () =>
+        new Promise<never>((_resolve, reject) => {
+          rejectDelete = reject;
+        }),
+    );
+    render(
+      <TemplateList role="SUPERVISOR" templates={[template]} onDelete={onDelete} />,
+    );
+
+    const deleteButton = screen.getByRole("button", {
+      name: "删除模板：标准 SD 流程",
+    });
+    await user.click(deleteButton);
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "确认删除",
+      }),
+    );
+    expect(deleteButton).toBeDisabled();
+    rejectDelete(new Error("network down"));
+
+    await waitFor(() =>
+      expect(deleteButton).not.toBeDisabled(),
+    );
+    expect(screen.getByText("标准 SD 流程")).toBeVisible();
+    expect(toast.error).toHaveBeenCalledWith("操作失败，请重试");
+  });
+});
