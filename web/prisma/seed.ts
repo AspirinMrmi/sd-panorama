@@ -1,5 +1,8 @@
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { hash } from "bcryptjs";
-import { db } from "../src/lib/db";
+import { PrismaClient } from "../src/generated/prisma/client";
 
 const seedUsers = [
   { name: "系统管理员", login: "admin", role: "ADMIN" },
@@ -9,6 +12,29 @@ const seedUsers = [
 
 const teamName = "百奥赛图 SD 试用团队";
 const developmentPassword = "ChangeMe123!";
+
+const completionFixtures = {
+  standard: {
+    id: "e2e-member-completion",
+    code: "E2E-MEMBER-COMPLETION",
+    name: "成员完成确认项目",
+    finalNodeId: "e2e-completion-final",
+  },
+  reducedMotion: {
+    id: "e2e-member-completion-reduced",
+    code: "E2E-MEMBER-REDUCED",
+    name: "减少动态完成项目",
+    finalNodeId: "e2e-completion-reduced-final",
+  },
+} as const;
+
+export type CompletionFixtureName = keyof typeof completionFixtures;
+
+export function createSeedClient(connectionString = process.env.DATABASE_URL) {
+  if (!connectionString) throw new Error("DATABASE_URL is not set");
+  const adapter = new PrismaPg({ connectionString });
+  return new PrismaClient({ adapter });
+}
 
 type SeedNode = {
   id: string;
@@ -23,7 +49,7 @@ type SeedNode = {
   contextOnly?: boolean;
 };
 
-async function resetE2eProject(input: {
+async function resetE2eProject(db: PrismaClient, input: {
   id: string;
   code: string;
   name: string;
@@ -72,7 +98,46 @@ async function resetE2eProject(input: {
   });
 }
 
-async function main() {
+export async function resetCompletionFixture(
+  db: PrismaClient,
+  fixtureName: CompletionFixtureName,
+) {
+  const fixture = completionFixtures[fixtureName];
+  const [member, template] = await Promise.all([
+    db.user.findUnique({ where: { login: "member" } }),
+    db.nodeTemplate.findUnique({ where: { id: "e2e-standard-template" } }),
+  ]);
+  if (!member || !template || member.teamId !== template.teamId) {
+    throw new Error("completion fixture prerequisites are not seeded");
+  }
+
+  await resetE2eProject(db, {
+    id: fixture.id,
+    code: fixture.code,
+    name: fixture.name,
+    customer: "远景医药",
+    ownerId: member.id,
+    teamId: member.teamId,
+    sourceTemplateId: template.id,
+    nodes: [
+      {
+        id: `${fixture.id}-completed`,
+        name: "需求确认",
+        sortOrder: 100,
+        status: "COMPLETED",
+        actualCompletedAt: new Date("2026-07-20T02:00:00.000Z"),
+      },
+      {
+        id: fixture.finalNodeId,
+        name: "SD 完成确认",
+        sortOrder: 200,
+        status: "IN_PROGRESS",
+      },
+    ],
+  });
+}
+
+export async function seedDatabase(db: PrismaClient) {
   const passwordHash = await hash(developmentPassword, 12);
   const team = await db.team.upsert({
     where: { id: "seed-team" },
@@ -124,7 +189,7 @@ async function main() {
     ),
   });
 
-  await resetE2eProject({
+  await resetE2eProject(db, {
     id: "e2e-member-timeline",
     code: "E2E-MEMBER-TIMELINE",
     name: "成员完整时间轴",
@@ -171,7 +236,7 @@ async function main() {
     ],
   });
 
-  await resetE2eProject({
+  await resetE2eProject(db, {
     id: "e2e-member-blocked",
     code: "E2E-MEMBER-BLOCKED",
     name: "成员阻塞项目",
@@ -189,51 +254,26 @@ async function main() {
     ],
   });
 
-  for (const fixture of [
-    {
-      id: "e2e-member-completion",
-      code: "E2E-MEMBER-COMPLETION",
-      name: "成员完成确认项目",
-      finalNodeId: "e2e-completion-final",
-    },
-    {
-      id: "e2e-member-completion-reduced",
-      code: "E2E-MEMBER-REDUCED",
-      name: "减少动态完成项目",
-      finalNodeId: "e2e-completion-reduced-final",
-    },
-  ]) {
-    await resetE2eProject({
-      id: fixture.id,
-      code: fixture.code,
-      name: fixture.name,
-      customer: "远景医药",
-      ownerId: member.id,
-      teamId: team.id,
-      sourceTemplateId: template.id,
-      nodes: [
-        {
-          id: `${fixture.id}-completed`,
-          name: "需求确认",
-          sortOrder: 100,
-          status: "COMPLETED",
-          actualCompletedAt: new Date("2026-07-20T02:00:00.000Z"),
-        },
-        {
-          id: fixture.finalNodeId,
-          name: "SD 完成确认",
-          sortOrder: 200,
-          status: "IN_PROGRESS",
-        },
-      ],
-    });
+  for (const fixtureName of Object.keys(
+    completionFixtures,
+  ) as CompletionFixtureName[]) {
+    await resetCompletionFixture(db, fixtureName);
   }
 }
 
-main()
-  .then(() => db.$disconnect())
-  .catch(async (error: unknown) => {
-    console.error(error);
+async function runSeed() {
+  const db = createSeedClient();
+  try {
+    await seedDatabase(db);
+  } finally {
     await db.$disconnect();
-    process.exit(1);
+  }
+}
+
+const entryPath = process.argv[1] ? path.resolve(process.argv[1]) : null;
+if (entryPath && import.meta.url === pathToFileURL(entryPath).href) {
+  runSeed().catch((error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
   });
+}

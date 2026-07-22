@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { resetCompletionFixtureForAttempt } from "./support/database";
+
+test.describe.configure({ mode: "serial" });
 
 async function completeFinalNode(page: Page, nodeId: string) {
   const node = page.getByTestId(`timeline-node-${nodeId}`);
@@ -12,6 +15,7 @@ async function completeFinalNode(page: Page, nodeId: string) {
 test("final node completion requires confirmation and celebrates", async ({
   page,
 }) => {
+  await resetCompletionFixtureForAttempt("standard");
   await page.goto("/projects");
   await completeFinalNode(page, "e2e-completion-final");
 
@@ -25,6 +29,7 @@ test("final node completion requires confirmation and celebrates", async ({
 test("reduced motion keeps static completion feedback without confetti", async ({
   page,
 }) => {
+  await resetCompletionFixtureForAttempt("reducedMotion");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/projects");
   await completeFinalNode(page, "e2e-completion-reduced-final");

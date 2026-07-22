@@ -4,26 +4,64 @@
 
 ## 本地开发
 
-要求 Node.js 24、npm 和 PostgreSQL 17。环境变量放在 `web/.env.local`：
+要求 Node.js 24、npm 和 PostgreSQL 17。先安装依赖并生成 Prisma Client：
 
 ```bash
 cd web
 cp .env.example .env.local
 npm ci
 npm run db:generate
-npm run db:migrate:deploy
-npm run db:seed
-npm run dev
 ```
 
-默认地址为 `http://127.0.0.1:3000`。必须设置：
+`web/.env.local` 中的主要变量：
 
-- `DATABASE_URL`：PostgreSQL 连接串。
+- `DATABASE_URL`：本地开发 PostgreSQL 连接串。
+- `TEST_DATABASE_URL`：只供 E2E 使用的独立 PostgreSQL 数据库，不得指向生产库或共享业务库。
 - `AUTH_SECRET`：至少 32 个随机字符，生产环境不得使用示例值。
 - `AUTH_TRUST_HOST=true`：仅在可信反向代理正确覆盖 Host/Forwarded 头时启用。
 - `APP_TIMEZONE=Asia/Shanghai`：首版固定团队时区。
 
-已有数据库升级统一执行 `npm run db:migrate:deploy`。开发新 schema 时创建并提交 migration；生产部署禁止使用 `prisma db push`。
+环境准备完成后运行 `npm run dev`，默认地址为 `http://127.0.0.1:3000`。
+
+## Migration
+
+### 空数据库初始化
+
+initial migration **仅适用于空数据库**。新建数据库第一次初始化时执行：
+
+```bash
+cd web
+npm run db:migrate:deploy
+npm run db:seed
+```
+
+后续正常发布只执行已提交的 `npm run db:migrate:deploy`。生产环境禁止使用 `prisma db push`。
+
+### 已有 db push 或非空数据库
+
+不要对已有表但没有 Prisma migration 历史的数据库直接执行 initial migration，也不要直接启动会自动 deploy 的 Web 容器。必须先完成以下 baseline 流程：
+
+1. 使用 `pg_dump` 创建可恢复备份，并在隔离环境验证备份可恢复。
+2. 把 `DATABASE_URL` 指向待核对数据库，以只读 diff 检查当前 schema 与仓库 schema 是否一致：
+
+```bash
+cd web
+npx prisma migrate diff \
+  --from-config-datasource \
+  --to-schema prisma/schema.prisma \
+  --exit-code
+```
+
+退出码 `0` 才表示 schema 一致；退出码 `2` 表示存在 drift。发现 drift 时必须先人工审查并修复差异，禁止为了绕过检查而标记 migration 已应用。
+
+3. 仅在确认 schema 完全一致且备份可靠后，为 existing schema 建立 migration baseline：
+
+```bash
+npx prisma migrate resolve --applied 20260722000000_init
+npm run db:migrate:deploy
+```
+
+该操作只写入 migration 历史，不会替代备份、drift 审核或恢复演练。
 
 ## Seed 账号
 
@@ -35,7 +73,7 @@ npm run dev
 | `supervisor` | SD 主管 |
 | `admin` | 系统管理员 |
 
-首次登录后必须由管理员立即重置全部 seed 密码。不得在生产环境保留默认密码。Seed 还会重置固定的 `e2e-*` 验收 fixture，因此只应在开发、测试或专用验收数据库执行，不能对生产库执行。
+首次登录后必须由管理员立即重置全部 seed 密码。不得在生产环境保留默认密码。Seed 会把固定的 `e2e-*` fixture 恢复到确定状态，因此只能在开发、测试或专用验收数据库执行。
 
 ## 测试
 
@@ -46,33 +84,55 @@ npm run typecheck
 npm run lint
 npm run build
 npx playwright install chromium
-npm run test:e2e:prepare
+npx playwright test --list
 npm run test:e2e
 ```
 
-Playwright 使用真实登录、真实应用路由和 seeded PostgreSQL，不提供 API stub。浏览器仅运行 Chromium，默认视口为 `1440x1000`，测试串行执行以避免共享 fixture 污染，并覆盖 `1280x800`、`1440x1000`、`1920x1080` 截图。
+`npm run test:e2e` 的 pretest 会读取 `.env.local` 或进程环境中的 `TEST_DATABASE_URL`，自动执行 `prisma migrate deploy` 和 seed，再启动连接同一数据库的 Next.js。准备脚本不回退到 `DATABASE_URL`；缺少 `TEST_DATABASE_URL` 时会立即拒绝运行，从而避免重置任意业务数据库。
+
+Playwright 使用真实登录、真实路由和 seeded PostgreSQL，不提供 API stub。套件使用 Chromium、默认视口 `1440x1000`、单 worker；completion 用例在每次 retry/repeat attempt 前由 Node 侧 helper 单独重置自己的 fixture。数据库环境可用时应额外执行：
+
+```bash
+npm run test:e2e -- --repeat-each=2
+```
+
+默认由 Playwright 启动本地 WebServer，且不会复用偶然占用 3000 端口的服务。若要测试已经启动的外部服务，必须显式设置：
+
+```bash
+PLAYWRIGHT_EXTERNAL_SERVER=1 \
+PLAYWRIGHT_BASE_URL=https://test.example.internal \
+TEST_DATABASE_URL=postgresql://.../sd_projects_test \
+npm run test:e2e
+```
+
+外部服务必须由操作者确认使用同一个 `TEST_DATABASE_URL`，不能指向生产实例。
 
 ## Docker Compose 部署
 
-在仓库根目录创建 `.env`，写入强随机 `AUTH_SECRET`，然后执行：
+在仓库根目录创建不提交的 `.env`，填写强随机且 URL-safe 的数据库密码和 Auth secret：
 
 ```bash
+cp .env.example .env
 docker compose build web
 docker compose up -d
 docker compose ps
 ```
 
-Web 容器使用 `node:24-bookworm-slim` 多阶段构建并以非 root 用户运行。每次启动先执行已提交的 `prisma migrate deploy`，成功后才启动 Next.js；不会自动 seed，也不会执行 `db push`。数据库健康后 Web 才启动，Web 健康检查为 `GET /api/health`。
+`POSTGRES_PASSWORD` 与 `AUTH_SECRET` 为必填插值，缺失时 Compose 拒绝启动。`DATABASE_URL` 默认由相同的 `POSTGRES_USER`、`POSTGRES_PASSWORD`、`POSTGRES_DB` 构造，也可通过根 `.env` 中的 `DATABASE_URL` 安全覆盖；含特殊字符的密码必须先做 URL 编码。
 
-需要试用数据时，只在空白或专用测试环境执行：
+PostgreSQL 不发布宿主机 5432 端口，只在 Compose 内部网络供 Web 访问。Web 镜像基于 `node:24-bookworm-slim`，统一安装 Prisma 所需 OpenSSL/CA，使用 production dependencies 和非 root 用户运行。entrypoint 先执行 `prisma migrate deploy`，成功后以 `exec` 启动 Next.js，保证停止信号传给主进程；不会自动 seed，也不会执行 `db push`。
+
+需要试用数据时，只在空白或专用测试部署执行以下实际 runner 命令：
 
 ```bash
 docker compose run --rm web npm run db:seed
 ```
 
+Runner 包含 Prisma CLI、tsx、`prisma/seed.ts`、`prisma.config.ts`、`tsconfig.json` 和生成的 Prisma Client。接入已有非空库前必须先完成上文 baseline，不能直接启动容器。
+
 ## 云数据库与私有部署
 
-云部署可把 `DATABASE_URL` 替换为托管 PostgreSQL 连接串，并按供应商要求启用 TLS，例如连接串参数 `sslmode=require`。数据库网络策略应只允许应用运行环境访问。
+云部署可将 `DATABASE_URL` 覆盖为托管 PostgreSQL 连接串，并按供应商要求启用 TLS，例如连接串参数 `sslmode=require`。数据库网络策略应只允许应用运行环境访问。
 
 私有部署应将 Web 与 PostgreSQL 放在内网，仅由 Nginx、Caddy 或同类反向代理暴露 Web。公网入口必须终止 TLS、限制请求体和速率，并正确传递 `Host`、`X-Forwarded-Host`、`X-Forwarded-Proto`。不要把 3000 或 5432 端口直接暴露到公网。
 
@@ -90,8 +150,8 @@ MVP 不包含 Excel 导入或导出，也没有 Excel 路由、服务或依赖�
 
 2026-07-22 的实现环境没有 Docker/Docker Compose，也没有 PostgreSQL、`psql` 或用户态容器运行时：
 
-- `npm run test:e2e`：`NOT RUN`。Playwright WebServer 启动后，`/api/health` 因 `127.0.0.1:5432` 无 PostgreSQL 持续不可用，按要求停止等待；未进入登录或业务用例。
-- `DATABASE_URL=postgresql://sd_user:sd_password@127.0.0.1:5432/sd_projects npm run test:e2e:prepare`：`NOT RUN`。命令在 `prisma migrate deploy` 返回 `Error: Schema engine error`；`nc -vz 127.0.0.1 5432` 返回 `Connection refused`，因此未执行 seed。
+- 完整认证 E2E、retry/repeat 与三档截图：`NOT RUN`。本机没有可连接的 `TEST_DATABASE_URL`。
+- Migration deploy 与 seed 实际数据库执行：`NOT RUN`。`nc -vz 127.0.0.1 5432` 返回 `Connection refused`。
 - `docker compose config --quiet/build/up/ps`：`NOT RUN`。系统中无 `docker` 命令，未安装任何系统依赖。
 
-这些限制不代表 E2E、migration 或容器通过；应在 CI 或具备 seeded PostgreSQL 与 Docker 的环境重新执行上述命令。
+这些限制不代表 E2E、migration、seed 或容器运行通过；应在 CI 或具备专用 PostgreSQL 与 Docker 的环境重新执行上述命令。
