@@ -1,2 +1,7 @@
 .superpowers/
-
+web/.next/
+web/node_modules/
+web/.env
+web/playwright-report/
+web/test-results/
+web/src/generated/prisma/
