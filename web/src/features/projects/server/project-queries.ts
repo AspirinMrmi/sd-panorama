@@ -1,5 +1,7 @@
 import type { NodeStatus } from "@/features/timeline/domain/types";
+import { getNodeException } from "@/features/timeline/domain/exceptions";
 import type { Actor } from "@/lib/authorization";
+import { z } from "zod";
 
 export type ProjectTimelineNodeView = {
   id: string;
@@ -37,27 +39,51 @@ export type ProjectMemberOption = {
   name: string;
 };
 
+export type OwnedActiveProjectOverview = {
+  projects: ProjectTimelineView[];
+  projectCount: number;
+  blockedCount: number;
+  overdueCount: number;
+};
+
+type TimelineProjectRecord = {
+  id: string;
+  code: string;
+  name: string;
+  customer: string;
+  description: string | null;
+  version: number;
+  updatedAt: Date;
+  owner: { id: string; name: string };
+  nodes: Array<{
+    id: string;
+    name: string;
+    sortOrder: number;
+    status: NodeStatus;
+    responsibleUserId: string | null;
+    responsibleUser: { name: string } | null;
+    responsibleParty: string | null;
+    requiresSdFollowUp: boolean;
+    contextOnly: boolean;
+    plannedCompletedAt: Date | null;
+    actualCompletedAt: Date | null;
+  }>;
+};
+
+export const activeProjectFilterSchema = z.object({
+  exception: z.enum(["blocked", "overdue"]).optional(),
+});
+
+export type ActiveProjectFilters = z.infer<typeof activeProjectFilterSchema>;
+
 function toIsoString(value: Date | null) {
   return value?.toISOString() ?? null;
 }
 
-export async function listOwnedActiveProjects(
-  actor: Actor,
-): Promise<ProjectTimelineView[]> {
-  const { db } = await import("@/lib/db");
-  const projects = await db.project.findMany({
-    where: { teamId: actor.teamId, ownerId: actor.id, status: "ACTIVE" },
-    orderBy: { updatedAt: "desc" },
-    include: {
-      owner: true,
-      nodes: {
-        orderBy: { sortOrder: "asc" },
-        include: { responsibleUser: true },
-      },
-    },
-  });
-
-  return projects.map((project) => ({
+export function toProjectTimelineView(
+  project: TimelineProjectRecord,
+): ProjectTimelineView {
+  return {
     id: project.id,
     code: project.code,
     name: project.name,
@@ -79,7 +105,62 @@ export async function listOwnedActiveProjects(
       plannedCompletedAt: toIsoString(node.plannedCompletedAt),
       actualCompletedAt: toIsoString(node.actualCompletedAt),
     })),
-  }));
+  };
+}
+
+export function projectIsBlocked(project: ProjectTimelineView) {
+  return project.nodes.some((node) => node.status === "BLOCKED");
+}
+
+export function projectIsOverdue(project: ProjectTimelineView, now: Date) {
+  return project.nodes.some((node) => getNodeException(node, now) !== null);
+}
+
+export function filterProjectsByException(
+  projects: ProjectTimelineView[],
+  exception: ActiveProjectFilters["exception"],
+  now: Date,
+) {
+  if (exception === "blocked") return projects.filter(projectIsBlocked);
+  if (exception === "overdue") {
+    return projects.filter((project) => projectIsOverdue(project, now));
+  }
+  return projects;
+}
+
+export async function listOwnedActiveProjects(
+  actor: Actor,
+): Promise<ProjectTimelineView[]> {
+  const { db } = await import("@/lib/db");
+  const projects = await db.project.findMany({
+    where: { teamId: actor.teamId, ownerId: actor.id, status: "ACTIVE" },
+    orderBy: { updatedAt: "desc" },
+    include: {
+      owner: true,
+      nodes: {
+        orderBy: { sortOrder: "asc" },
+        include: { responsibleUser: true },
+      },
+    },
+  });
+
+  return projects.map(toProjectTimelineView);
+}
+
+export async function listOwnedActiveProjectOverview(
+  actor: Actor,
+  input: unknown = {},
+  now: Date = new Date(),
+): Promise<OwnedActiveProjectOverview> {
+  const filters = activeProjectFilterSchema.parse(input);
+  const projects = await listOwnedActiveProjects(actor);
+  return {
+    projects: filterProjectsByException(projects, filters.exception, now),
+    projectCount: projects.length,
+    blockedCount: projects.filter(projectIsBlocked).length,
+    overdueCount: projects.filter((project) => projectIsOverdue(project, now))
+      .length,
+  };
 }
 
 export async function listTeamMemberOptions(

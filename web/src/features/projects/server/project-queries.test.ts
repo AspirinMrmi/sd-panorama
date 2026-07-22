@@ -1,6 +1,9 @@
 import { db } from "@/lib/db";
 import type { Actor } from "@/lib/authorization";
-import { listOwnedActiveProjects } from "./project-queries";
+import {
+  listOwnedActiveProjectOverview,
+  listOwnedActiveProjects,
+} from "./project-queries";
 
 const database = vi.hoisted(() => ({
   findMany: vi.fn(),
@@ -90,5 +93,84 @@ describe("listOwnedActiveProjects", () => {
         ],
       },
     ]);
+  });
+
+  it("forces the personal overview to the actor owner and calculates total counts before filtering", async () => {
+    database.findMany.mockResolvedValue([
+      {
+        id: "project-blocked",
+        code: "SD-001",
+        name: "阻塞项目",
+        customer: "启明生物",
+        description: null,
+        version: 1,
+        updatedAt: new Date("2026-07-22T02:24:00.000Z"),
+        owner: { id: "member-1", name: "林悦" },
+        nodes: [
+          {
+            id: "node-blocked",
+            name: "方案确认",
+            sortOrder: 100,
+            status: "BLOCKED",
+            responsibleUserId: "member-1",
+            responsibleUser: { id: "member-1", name: "林悦" },
+            responsibleParty: null,
+            requiresSdFollowUp: false,
+            contextOnly: false,
+            plannedCompletedAt: new Date("2026-07-23T16:00:00.000Z"),
+            actualCompletedAt: null,
+          },
+        ],
+      },
+      {
+        id: "project-overdue",
+        code: "SD-002",
+        name: "逾期项目",
+        customer: "华成制药",
+        description: null,
+        version: 1,
+        updatedAt: new Date("2026-07-21T02:24:00.000Z"),
+        owner: { id: "member-1", name: "林悦" },
+        nodes: [
+          {
+            id: "node-overdue",
+            name: "报价确认",
+            sortOrder: 100,
+            status: "IN_PROGRESS",
+            responsibleUserId: "member-1",
+            responsibleUser: { id: "member-1", name: "林悦" },
+            responsibleParty: null,
+            requiresSdFollowUp: false,
+            contextOnly: false,
+            plannedCompletedAt: new Date("2026-07-20T15:59:59.999Z"),
+            actualCompletedAt: null,
+          },
+        ],
+      },
+    ]);
+
+    const result = await listOwnedActiveProjectOverview(
+      actor,
+      { exception: "blocked", ownerId: "member-2" },
+      new Date("2026-07-21T16:00:00.000Z"),
+    );
+
+    expect(db.project.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { teamId: "team-1", ownerId: "member-1", status: "ACTIVE" },
+      }),
+    );
+    expect(result).toMatchObject({
+      projectCount: 2,
+      blockedCount: 1,
+      overdueCount: 1,
+    });
+    expect(result.projects.map(({ id }) => id)).toEqual(["project-blocked"]);
+  });
+
+  it("rejects unsupported personal exception filters", async () => {
+    await expect(
+      listOwnedActiveProjectOverview(actor, { exception: "completed" }),
+    ).rejects.toMatchObject({ name: "ZodError" });
   });
 });

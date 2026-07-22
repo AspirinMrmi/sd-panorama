@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { listProjectAudit } from "@/features/audit/server/audit-queries";
 import {
-  listOwnedActiveProjects,
+  listOwnedActiveProjectOverview,
   listTeamMemberOptions,
   listTeamTemplateOptions,
 } from "@/features/projects/server/project-queries";
@@ -11,7 +11,7 @@ import ProjectsPage from "./page";
 
 vi.mock("@/lib/authorization", () => ({ requireUser: vi.fn() }));
 vi.mock("@/features/projects/server/project-queries", () => ({
-  listOwnedActiveProjects: vi.fn(),
+  listOwnedActiveProjectOverview: vi.fn(),
   listTeamMemberOptions: vi.fn(),
   listTeamTemplateOptions: vi.fn(),
 }));
@@ -34,8 +34,11 @@ it("opens the project management drawer from the actual projects page", async ()
     { id: "member-1", name: "林悦" },
   ]);
   vi.mocked(listProjectAudit).mockResolvedValue([]);
-  vi.mocked(listOwnedActiveProjects).mockResolvedValue([
-    {
+  vi.mocked(listOwnedActiveProjectOverview).mockResolvedValue({
+    projectCount: 1,
+    blockedCount: 0,
+    overdueCount: 0,
+    projects: [{
       id: "project-1",
       code: "SD-001",
       name: "抗体项目",
@@ -45,10 +48,10 @@ it("opens the project management drawer from the actual projects page", async ()
       version: 2,
       updatedAt: "2026-07-22T02:24:00.000Z",
       nodes: [],
-    },
-  ]);
+    }],
+  });
 
-  render(await ProjectsPage());
+  render(await ProjectsPage({ searchParams: Promise.resolve({}) }));
   await user.click(
     screen.getByRole("button", { name: "打开项目详情：SD-001 抗体项目" }),
   );
@@ -60,5 +63,38 @@ it("opens the project management drawer from the actual projects page", async ()
   expect(listProjectAudit).toHaveBeenCalledWith(
     expect.objectContaining({ id: "member-1" }),
     "project-1",
+  );
+});
+
+it("forwards only the personal exception URL filter and renders overview counts", async () => {
+  const actor = { id: "member-1", role: "MEMBER" as const, teamId: "team-1" };
+  vi.mocked(requireUser).mockResolvedValue(actor);
+  vi.mocked(listTeamTemplateOptions).mockResolvedValue([]);
+  vi.mocked(listTeamMemberOptions).mockResolvedValue([]);
+  vi.mocked(listOwnedActiveProjectOverview).mockResolvedValue({
+    projects: [],
+    projectCount: 4,
+    blockedCount: 2,
+    overdueCount: 1,
+  });
+
+  render(
+    await ProjectsPage({
+      searchParams: Promise.resolve({
+        exception: "overdue",
+        ownerId: "member-2",
+      }),
+    }),
+  );
+
+  expect(listOwnedActiveProjectOverview).toHaveBeenCalledWith(actor, {
+    exception: "overdue",
+  });
+  expect(screen.getByText("在行项目 4")).toBeVisible();
+  expect(screen.getByText("阻塞 2")).toBeVisible();
+  expect(screen.getByText("逾期 1")).toBeVisible();
+  expect(screen.getByRole("link", { name: "仅看逾期" })).toHaveAttribute(
+    "aria-current",
+    "page",
   );
 });
