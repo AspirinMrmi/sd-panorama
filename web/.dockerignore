@@ -1,0 +1,14 @@
+node_modules
+.next
+out
+coverage
+playwright-report
+test-results
+playwright/.auth
+.env*
+!.env.example
+.git
+.gitignore
+*.log
+Dockerfile*
+README.md

@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: sd_projects
       POSTGRES_USER: sd_user
@@ -12,8 +13,36 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+      start_period: 10s
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
+  web:
+    build:
+      context: ./web
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://sd_user:sd_password@db:5432/sd_projects
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in the root .env file}
+      AUTH_TRUST_HOST: "true"
+      APP_TIMEZONE: Asia/Shanghai
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
 
 volumes:
   postgres_data:

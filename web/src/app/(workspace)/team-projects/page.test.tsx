@@ -1,12 +1,17 @@
 import { render, screen } from "@testing-library/react";
+import { redirect } from "next/navigation";
 import { listProjectAudit } from "@/features/audit/server/audit-queries";
 import { listTeamMemberOptions } from "@/features/projects/server/project-queries";
 import { listTeamActiveProjectGroups } from "@/features/team/server/team-project-queries";
 import { requireUser } from "@/lib/authorization";
 import TeamProjectsPage from "./page";
 
-vi.mock("@/lib/authorization", () => ({ requireUser: vi.fn() }));
+vi.mock("@/lib/authorization", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/authorization")>();
+  return { ...actual, requireUser: vi.fn() };
+});
 vi.mock("next/navigation", () => ({
+  redirect: vi.fn(),
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock("@/features/team/server/team-project-queries", () => ({
@@ -19,6 +24,26 @@ vi.mock("@/features/audit/server/audit-queries", () => ({
 vi.mock("@/features/projects/server/project-queries", () => ({
   listTeamMemberOptions: vi.fn(),
 }));
+
+beforeEach(() => vi.clearAllMocks());
+
+it("redirects a non-supervisor before querying team projects", async () => {
+  vi.mocked(requireUser).mockResolvedValue({
+    id: "member-1",
+    role: "MEMBER",
+    teamId: "team-1",
+  });
+  vi.mocked(redirect).mockImplementation(() => {
+    throw new Error("NEXT_REDIRECT");
+  });
+
+  await expect(
+    TeamProjectsPage({ searchParams: Promise.resolve({}) }),
+  ).rejects.toThrow("NEXT_REDIRECT");
+
+  expect(redirect).toHaveBeenCalledWith("/projects");
+  expect(listTeamActiveProjectGroups).not.toHaveBeenCalled();
+});
 
 it("provides a real supervisor page entry and forwards URL filters", async () => {
   const actor = {

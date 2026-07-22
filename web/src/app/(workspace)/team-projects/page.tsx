@@ -1,9 +1,13 @@
+import { redirect } from "next/navigation";
 import { listProjectAudit } from "@/features/audit/server/audit-queries";
 import { listTeamMemberOptions } from "@/features/projects/server/project-queries";
 import { TeamProjectsWorkspace } from "@/features/team/components/team-projects-workspace";
 import { listTeamActiveProjectGroups } from "@/features/team/server/team-project-queries";
 import { teamProjectFilterSchema } from "@/features/team/server/team-project-queries";
-import { requireUser } from "@/lib/authorization";
+import {
+  assertSupervisor,
+  requireUser,
+} from "@/lib/authorization";
 
 type TeamProjectsPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -13,6 +17,12 @@ export default async function TeamProjectsPage({
   searchParams,
 }: TeamProjectsPageProps) {
   const actor = await requireUser();
+  try {
+    assertSupervisor(actor);
+  } catch {
+    redirect("/projects");
+  }
+
   const rawFilters = await searchParams;
   const now = new Date();
   const groups = await listTeamActiveProjectGroups(actor, rawFilters, now);

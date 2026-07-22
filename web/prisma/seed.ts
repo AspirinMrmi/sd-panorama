@@ -10,6 +10,68 @@ const seedUsers = [
 const teamName = "百奥赛图 SD 试用团队";
 const developmentPassword = "ChangeMe123!";
 
+type SeedNode = {
+  id: string;
+  name: string;
+  sortOrder: number;
+  status: "NOT_STARTED" | "IN_PROGRESS" | "BLOCKED" | "COMPLETED";
+  plannedCompletedAt?: Date;
+  actualCompletedAt?: Date;
+  responsibleUserId?: string;
+  responsibleParty?: string;
+  requiresSdFollowUp?: boolean;
+  contextOnly?: boolean;
+};
+
+async function resetE2eProject(input: {
+  id: string;
+  code: string;
+  name: string;
+  customer: string;
+  ownerId: string;
+  teamId: string;
+  sourceTemplateId: string;
+  nodes: SeedNode[];
+}) {
+  await db.$transaction(async (transaction) => {
+    await transaction.auditEvent.deleteMany({ where: { projectId: input.id } });
+    await transaction.projectNode.deleteMany({ where: { projectId: input.id } });
+    await transaction.project.upsert({
+      where: { id: input.id },
+      update: {
+        code: input.code,
+        name: input.name,
+        customer: input.customer,
+        description: "Playwright 可重复验收数据",
+        status: "ACTIVE",
+        version: 1,
+        completedAt: null,
+        ownerId: input.ownerId,
+        teamId: input.teamId,
+        sourceTemplateId: input.sourceTemplateId,
+      },
+      create: {
+        id: input.id,
+        code: input.code,
+        name: input.name,
+        customer: input.customer,
+        description: "Playwright 可重复验收数据",
+        ownerId: input.ownerId,
+        teamId: input.teamId,
+        sourceTemplateId: input.sourceTemplateId,
+      },
+    });
+    await transaction.projectNode.createMany({
+      data: input.nodes.map((node) => ({
+        ...node,
+        projectId: input.id,
+        requiresSdFollowUp: node.requiresSdFollowUp ?? false,
+        contextOnly: node.contextOnly ?? false,
+      })),
+    });
+  });
+}
+
 async function main() {
   const passwordHash = await hash(developmentPassword, 12);
   const team = await db.team.upsert({
@@ -18,7 +80,7 @@ async function main() {
     create: { id: "seed-team", name: teamName },
   });
 
-  await Promise.all(
+  const users = await Promise.all(
     seedUsers.map((user) =>
       db.user.upsert({
         where: { login: user.login },
@@ -37,6 +99,135 @@ async function main() {
       }),
     ),
   );
+  const usersByLogin = Object.fromEntries(users.map((user) => [user.login, user]));
+  const member = usersByLogin.member;
+  if (!member) throw new Error("member seed user was not created");
+
+  const template = await db.nodeTemplate.upsert({
+    where: { id: "e2e-standard-template" },
+    update: { name: "标准 SD 流程", teamId: team.id },
+    create: {
+      id: "e2e-standard-template",
+      name: "标准 SD 流程",
+      teamId: team.id,
+    },
+  });
+  await db.templateNode.deleteMany({ where: { templateId: template.id } });
+  await db.templateNode.createMany({
+    data: ["需求确认", "方案评审", "报价确认", "内部交接"].map(
+      (name, index) => ({
+        id: `e2e-template-node-${index + 1}`,
+        templateId: template.id,
+        name,
+        sortOrder: (index + 1) * 100,
+      }),
+    ),
+  });
+
+  await resetE2eProject({
+    id: "e2e-member-timeline",
+    code: "E2E-MEMBER-TIMELINE",
+    name: "成员完整时间轴",
+    customer: "启明生物",
+    ownerId: member.id,
+    teamId: team.id,
+    sourceTemplateId: template.id,
+    nodes: [
+      {
+        id: "e2e-member-node-1",
+        name: "需求确认",
+        sortOrder: 100,
+        status: "COMPLETED",
+        actualCompletedAt: new Date("2026-07-01T02:00:00.000Z"),
+      },
+      {
+        id: "e2e-member-node-2",
+        name: "方案评审",
+        sortOrder: 200,
+        status: "IN_PROGRESS",
+        plannedCompletedAt: new Date("2020-01-01T00:00:00.000Z"),
+      },
+      {
+        id: "e2e-member-node-3",
+        name: "报价确认",
+        sortOrder: 300,
+        status: "NOT_STARTED",
+        responsibleParty: "商务部",
+        requiresSdFollowUp: true,
+      },
+      {
+        id: "e2e-member-node-4",
+        name: "内部交接",
+        sortOrder: 400,
+        status: "NOT_STARTED",
+        contextOnly: true,
+      },
+      ...Array.from({ length: 8 }, (_, index) => ({
+        id: `e2e-member-node-${index + 5}`,
+        name: `后续跟进 ${index + 1}`,
+        sortOrder: (index + 5) * 100,
+        status: "NOT_STARTED" as const,
+      })),
+    ],
+  });
+
+  await resetE2eProject({
+    id: "e2e-member-blocked",
+    code: "E2E-MEMBER-BLOCKED",
+    name: "成员阻塞项目",
+    customer: "华成制药",
+    ownerId: member.id,
+    teamId: team.id,
+    sourceTemplateId: template.id,
+    nodes: [
+      {
+        id: "e2e-blocked-node-1",
+        name: "需求确认",
+        sortOrder: 100,
+        status: "BLOCKED",
+      },
+    ],
+  });
+
+  for (const fixture of [
+    {
+      id: "e2e-member-completion",
+      code: "E2E-MEMBER-COMPLETION",
+      name: "成员完成确认项目",
+      finalNodeId: "e2e-completion-final",
+    },
+    {
+      id: "e2e-member-completion-reduced",
+      code: "E2E-MEMBER-REDUCED",
+      name: "减少动态完成项目",
+      finalNodeId: "e2e-completion-reduced-final",
+    },
+  ]) {
+    await resetE2eProject({
+      id: fixture.id,
+      code: fixture.code,
+      name: fixture.name,
+      customer: "远景医药",
+      ownerId: member.id,
+      teamId: team.id,
+      sourceTemplateId: template.id,
+      nodes: [
+        {
+          id: `${fixture.id}-completed`,
+          name: "需求确认",
+          sortOrder: 100,
+          status: "COMPLETED",
+          actualCompletedAt: new Date("2026-07-20T02:00:00.000Z"),
+        },
+        {
+          id: fixture.finalNodeId,
+          name: "SD 完成确认",
+          sortOrder: 200,
+          status: "IN_PROGRESS",
+        },
+      ],
+    });
+  }
 }
 
 main()
