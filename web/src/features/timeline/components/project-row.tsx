@@ -1,4 +1,6 @@
 import type { ProjectTimelineView } from "@/features/projects/server/project-queries";
+import type { ProjectAuditView } from "@/features/audit/server/audit-queries";
+import { ProjectDrawer } from "@/features/projects/components/project-drawer";
 import type { UpdateNodeResult } from "@/features/timeline/server/update-node";
 import { TimelineNode } from "./timeline-node";
 
@@ -14,7 +16,17 @@ function formatUpdatedAt(value: string) {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-export function ProjectCell({ project }: { project: ProjectTimelineView }) {
+export function ProjectCell({
+  project,
+  members,
+  audits,
+  onProjectChanged,
+}: {
+  project: ProjectTimelineView;
+  members: Array<{ id: string; name: string }>;
+  audits: ProjectAuditView[];
+  onProjectChanged: (project: ProjectTimelineView) => void;
+}) {
   const blockedCount = project.nodes.filter((node) => node.status === "BLOCKED").length;
 
   return (
@@ -22,9 +34,12 @@ export function ProjectCell({ project }: { project: ProjectTimelineView }) {
       data-testid={`project-cell-${project.id}`}
       className="h-36 border-b border-slate-200 px-4 py-4"
     >
-      <p className="truncate text-[13px] font-semibold text-slate-800">
-        {project.code} {project.name}
-      </p>
+      <ProjectDrawer
+        project={project}
+        members={members}
+        audits={audits}
+        onProjectChanged={onProjectChanged}
+      />
       <p className="mt-1 truncate text-[11px] leading-4 text-slate-500">
         客户：{project.customer}
       </p>

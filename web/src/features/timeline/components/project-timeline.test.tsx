@@ -4,6 +4,7 @@ import {
   updateNodeAction,
   type UpdateNodeActionResult,
 } from "@/features/timeline/actions";
+import { reorderProjectNodesAction } from "@/features/projects/manage-actions";
 import type { ProjectTimelineView } from "@/features/projects/server/project-queries";
 import { ProjectTimeline } from "./project-timeline";
 
@@ -13,6 +14,14 @@ vi.mock("@/features/timeline/actions", async (importOriginal) => {
   >();
   return { ...actual, updateNodeAction: vi.fn() };
 });
+
+vi.mock("@/features/projects/manage-actions", () => ({
+  addProjectNodeAction: vi.fn(),
+  updateProjectNodeAction: vi.fn(),
+  deleteProjectNodeAction: vi.fn(),
+  reorderProjectNodesAction: vi.fn(),
+  updateProjectMetadataAction: vi.fn(),
+}));
 
 function deferredAction() {
   let resolve!: (result: UpdateNodeActionResult) => void;
@@ -28,6 +37,7 @@ const projectA: ProjectTimelineView = {
   code: "BCT-26071",
   name: "抗体项目",
   customer: "启明生物",
+  description: "抗体药物开发支持",
   owner: { id: "member-1", name: "林悦" },
   version: 3,
   updatedAt: "2026-07-22T02:24:00.000Z",
@@ -92,6 +102,7 @@ const projectB: ProjectTimelineView = {
   code: "BCT-26065",
   name: "小鼠模型",
   customer: "华成制药",
+  description: "",
   owner: { id: "member-1", name: "林悦" },
   version: 1,
   updatedAt: "2026-07-21T08:40:00.000Z",
@@ -127,6 +138,30 @@ describe("ProjectTimeline", () => {
     expect(screen.getByText("内部交接")).toBeInTheDocument();
     expect(screen.getByText("BCT-26065 小鼠模型")).toBeInTheDocument();
     expect(screen.getByText("项目接收")).toBeInTheDocument();
+  });
+
+  it("opens the integrated project drawer from the real project name", async () => {
+    const user = userEvent.setup();
+    render(
+      <ProjectTimeline
+        actorId="member-1"
+        projects={[projectA]}
+        members={[
+          { id: "member-1", name: "林悦" },
+          { id: "member-2", name: "陈序" },
+        ]}
+        auditByProjectId={{ "project-a": [] }}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "打开项目详情：BCT-26071 抗体项目" }),
+    );
+
+    expect(screen.getByRole("dialog", { name: "抗体项目" })).toBeVisible();
+    expect(screen.getByRole("tab", { name: "项目资料" })).toBeVisible();
+    expect(screen.getByRole("tab", { name: "节点设置" })).toBeVisible();
+    expect(screen.getByRole("tab", { name: "操作记录" })).toBeVisible();
   });
 
   it("shows actual dates for completed nodes and planned dates otherwise", () => {
@@ -244,6 +279,77 @@ describe("ProjectTimeline", () => {
       expectedVersion: 4,
       status: "BLOCKED",
     });
+  });
+
+  it("opens management with the latest version after an inline timeline update", async () => {
+    const user = userEvent.setup();
+    vi.mocked(updateNodeAction).mockResolvedValueOnce({
+      ok: true,
+      result: {
+        projectVersion: 4,
+        changedNodes: [
+          {
+            id: "node-a-3",
+            status: "BLOCKED",
+            plannedCompletedAt: new Date("2026-07-25T02:00:00.000Z"),
+            actualCompletedAt: null,
+          },
+        ],
+        shouldPromptProjectCompletion: false,
+      },
+    });
+    vi.mocked(reorderProjectNodesAction).mockResolvedValueOnce({
+      ok: true,
+      result: {
+        projectVersion: 5,
+        nodes: [
+          { id: "node-a-1", sortOrder: 100 },
+          { id: "node-a-2", sortOrder: 200 },
+          { id: "node-a-4", sortOrder: 300 },
+          { id: "node-a-3", sortOrder: 400 },
+        ],
+      },
+      audits: [],
+    });
+    render(
+      <ProjectTimeline
+        actorId="member-1"
+        projects={[projectA]}
+        members={[
+          { id: "member-1", name: "林悦" },
+          { id: "member-2", name: "陈序" },
+        ]}
+      />,
+    );
+
+    const timelineNode = screen.getByTestId("timeline-node-node-a-3");
+    await user.click(
+      within(timelineNode).getByRole("combobox", { name: "节点状态：进行中" }),
+    );
+    await user.click(screen.getByRole("option", { name: "阻塞" }));
+    await waitFor(() =>
+      expect(
+        within(timelineNode).getByRole("combobox", { name: "节点状态：阻塞" }),
+      ).toBeVisible(),
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "打开项目详情：BCT-26071 抗体项目" }),
+    );
+    await user.click(screen.getByRole("tab", { name: "节点设置" }));
+    const fourthHandle = screen.getByRole("button", {
+      name: "拖动排序：内部交接",
+    });
+    await user.click(fourthHandle);
+    await user.keyboard("{Space}{ArrowUp}{Space}");
+
+    await waitFor(() =>
+      expect(reorderProjectNodesAction).toHaveBeenCalledWith({
+        projectId: "project-a",
+        expectedVersion: 4,
+        orderedIds: ["node-a-4", "node-a-1", "node-a-2", "node-a-3"],
+      }),
+    );
   });
 
   it("rolls an integrated timeline node back when saving fails", async () => {

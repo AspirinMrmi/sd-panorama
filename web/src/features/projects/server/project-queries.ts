@@ -20,6 +20,7 @@ export type ProjectTimelineView = {
   code: string;
   name: string;
   customer: string;
+  description: string;
   owner: { id: string; name: string };
   version: number;
   updatedAt: string;
@@ -27,6 +28,11 @@ export type ProjectTimelineView = {
 };
 
 export type TemplateOption = {
+  id: string;
+  name: string;
+};
+
+export type ProjectMemberOption = {
   id: string;
   name: string;
 };
@@ -56,6 +62,7 @@ export async function listOwnedActiveProjects(
     code: project.code,
     name: project.name,
     customer: project.customer,
+    description: project.description ?? "",
     owner: { id: project.owner.id, name: project.owner.name },
     version: project.version,
     updatedAt: project.updatedAt.toISOString(),
@@ -73,6 +80,17 @@ export async function listOwnedActiveProjects(
       actualCompletedAt: toIsoString(node.actualCompletedAt),
     })),
   }));
+}
+
+export async function listTeamMemberOptions(
+  actor: Actor,
+): Promise<ProjectMemberOption[]> {
+  const { db } = await import("@/lib/db");
+  return db.user.findMany({
+    where: { teamId: actor.teamId, active: true },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
 }
 
 export async function listTeamTemplateOptions(

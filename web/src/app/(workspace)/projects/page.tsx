@@ -2,8 +2,10 @@ import { Circle, CircleAlert, Check, LoaderCircle } from "lucide-react";
 import { NewProjectDialog } from "@/features/projects/components/new-project-dialog";
 import {
   listOwnedActiveProjects,
+  listTeamMemberOptions,
   listTeamTemplateOptions,
 } from "@/features/projects/server/project-queries";
+import { listProjectAudit } from "@/features/audit/server/audit-queries";
 import { ProjectTimeline } from "@/features/timeline/components/project-timeline";
 import { requireUser } from "@/lib/authorization";
 
@@ -16,10 +18,19 @@ const legend = [
 
 export default async function ProjectsPage() {
   const actor = await requireUser();
-  const [projects, templates] = await Promise.all([
+  const [projects, templates, members] = await Promise.all([
     listOwnedActiveProjects(actor),
     listTeamTemplateOptions(actor),
+    listTeamMemberOptions(actor),
   ]);
+  const auditByProjectId = Object.fromEntries(
+    await Promise.all(
+      projects.map(async (project) => [
+        project.id,
+        await listProjectAudit(actor, project.id),
+      ] as const),
+    ),
+  );
 
   return (
     <div className="flex min-h-full flex-col bg-slate-100">
@@ -49,7 +60,12 @@ export default async function ProjectsPage() {
 
       {projects.length > 0 ? (
         <div className="min-h-0 flex-1 overflow-hidden">
-          <ProjectTimeline actorId={actor.id} projects={projects} />
+          <ProjectTimeline
+            actorId={actor.id}
+            projects={projects}
+            members={members}
+            auditByProjectId={auditByProjectId}
+          />
         </div>
       ) : (
         <div className="flex min-h-80 flex-1 flex-col items-center justify-center border-t border-slate-200 bg-white">

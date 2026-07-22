@@ -41,6 +41,8 @@ const errorMessages: Record<ApplicationErrorCode, string> = {
   NOT_FOUND: "项目或节点不存在",
   VALIDATION_ERROR: "请检查节点修改内容",
   VERSION_CONFLICT: "数据已被他人更新，请刷新后重试",
+  PROJECT_CODE_EXISTS: "项目编号已存在",
+  COMPLETED_PROJECT_LOCKED: "已完成项目必须保留最后一个节点",
   SAVE_FAILED: "保存失败，请重试",
 };
 

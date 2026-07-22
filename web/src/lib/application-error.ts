@@ -3,6 +3,8 @@ export type ApplicationErrorCode =
   | "NOT_FOUND"
   | "VALIDATION_ERROR"
   | "VERSION_CONFLICT"
+  | "PROJECT_CODE_EXISTS"
+  | "COMPLETED_PROJECT_LOCKED"
   | "SAVE_FAILED";
 
 export class ApplicationError extends Error {

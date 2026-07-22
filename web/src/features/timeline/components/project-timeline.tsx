@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { ProjectAuditView } from "@/features/audit/server/audit-queries";
 import type { ProjectTimelineView } from "@/features/projects/server/project-queries";
 import type { UpdateNodeResult } from "@/features/timeline/server/update-node";
 import { ProjectCell, ProjectRow } from "./project-row";
@@ -8,6 +9,8 @@ import { ProjectCell, ProjectRow } from "./project-row";
 type ProjectTimelineProps = {
   actorId: string;
   projects: ProjectTimelineView[];
+  members?: Array<{ id: string; name: string }>;
+  auditByProjectId?: Record<string, ProjectAuditView[]>;
   onProjectCompletionPrompt?: (
     projectId: string,
     result: UpdateNodeResult,
@@ -18,6 +21,8 @@ type ProjectOverride = {
   sourceVersion: number;
   project: ProjectTimelineView;
 };
+
+const emptyAudits: ProjectAuditView[] = [];
 
 function mergeUpdateResult(
   project: ProjectTimelineView,
@@ -49,6 +54,8 @@ function mergeUpdateResult(
 export function ProjectTimeline({
   actorId,
   projects,
+  members = [],
+  auditByProjectId = {},
   onProjectCompletionPrompt,
 }: ProjectTimelineProps) {
   const [projectOverrides, setProjectOverrides] = useState<
@@ -93,6 +100,22 @@ export function ProjectTimeline({
     }
   }
 
+  function commitManagedProject(nextProject: ProjectTimelineView) {
+    setProjectOverrides((current) => {
+      const sourceProject = projects.find(
+        (project) => project.id === nextProject.id,
+      );
+      if (!sourceProject) return current;
+      return {
+        ...current,
+        [nextProject.id]: {
+          sourceVersion: sourceProject.version,
+          project: nextProject,
+        },
+      };
+    });
+  }
+
   return (
     <div
       data-testid="project-timeline-grid"
@@ -106,7 +129,13 @@ export function ProjectTimeline({
           项目 / 负责人
         </div>
         {timelineProjects.map((project) => (
-          <ProjectCell key={project.id} project={project} />
+          <ProjectCell
+            key={project.id}
+            project={project}
+            members={members}
+            audits={auditByProjectId[project.id] ?? emptyAudits}
+            onProjectChanged={commitManagedProject}
+          />
         ))}
       </aside>
 
