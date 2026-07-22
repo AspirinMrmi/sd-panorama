@@ -3,14 +3,12 @@ import {
   resetCompletionFixture,
   type CompletionFixtureName,
 } from "../../prisma/seed";
+import { validateE2eDatabaseReset } from "../prepare-database";
 
 export async function resetCompletionFixtureForAttempt(
   fixtureName: CompletionFixtureName,
 ) {
-  const connectionString = process.env.TEST_DATABASE_URL;
-  if (!connectionString) {
-    throw new Error("TEST_DATABASE_URL is required for completion E2E reset");
-  }
+  const connectionString = validateE2eDatabaseReset(process.env);
 
   const db = createSeedClient(connectionString);
   try {

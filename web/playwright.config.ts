@@ -1,6 +1,7 @@
 import nextEnv from "@next/env";
 import { defineConfig } from "@playwright/test";
 import path from "node:path";
+import { validateE2eDatabaseReset } from "./e2e/prepare-database";
 
 const { loadEnvConfig } = nextEnv;
 loadEnvConfig(process.cwd());
@@ -11,6 +12,9 @@ const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 
 if (!listingTests && !testDatabaseUrl) {
   throw new Error("TEST_DATABASE_URL is required to run Playwright E2E tests");
+}
+if (!listingTests) {
+  validateE2eDatabaseReset(process.env);
 }
 if (
   !listingTests &&

@@ -5,6 +5,7 @@ coverage
 playwright-report
 test-results
 playwright/.auth
+src/generated/prisma
 .env*
 !.env.example
 .git

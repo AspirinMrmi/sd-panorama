@@ -91,6 +91,7 @@ describe("portable deployment configuration", () => {
     const tsxCli = path.join(webRoot, "node_modules/tsx/dist/cli.mjs");
     const env = { ...process.env };
     delete env.TEST_DATABASE_URL;
+    env.E2E_ALLOW_DATABASE_RESET = "true";
     const result = spawnSync(
       process.execPath,
       [tsxCli, "e2e/prepare-database.ts"],
@@ -117,6 +118,62 @@ describe("portable deployment configuration", () => {
     expect(compose).toContain("POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?");
     expect(compose).toContain("AUTH_SECRET: ${AUTH_SECRET:?");
     expect(compose).toContain('DATABASE_URL: "${DATABASE_URL:-');
+  });
+
+  it("provides an isolated Compose E2E profile with a matching browser image", () => {
+    const compose = readFileSync(
+      path.join(repositoryRoot, "docker-compose.yml"),
+      "utf8",
+    );
+    const lockfile = JSON.parse(readWebFile("package-lock.json")) as {
+      packages: Record<string, { version?: string }>;
+    };
+    const playwrightVersion =
+      lockfile.packages["node_modules/@playwright/test"].version;
+    const e2eDatabase = compose.slice(
+      compose.indexOf("  db-e2e:"),
+      compose.indexOf("  e2e:"),
+    );
+    const e2eRunner = compose.slice(
+      compose.indexOf("  e2e:"),
+      compose.indexOf("\nvolumes:"),
+    );
+
+    expect(compose).toContain("  db-e2e:");
+    expect(compose).toContain("  e2e:");
+    expect(e2eDatabase).toContain('profiles: ["e2e"]');
+    expect(e2eDatabase).toContain("POSTGRES_DB: sd_projects_test");
+    expect(e2eDatabase).toContain("E2E_DB_PASSWORD:?");
+    expect(e2eDatabase).not.toMatch(/^\s+ports:/m);
+    expect(e2eRunner).toContain('profiles: ["e2e"]');
+    expect(e2eRunner).toContain("Dockerfile.e2e");
+    expect(e2eRunner).toContain("TEST_DATABASE_URL:");
+    expect(e2eRunner).toContain('E2E_ALLOW_DATABASE_RESET: "true"');
+    expect(e2eRunner).toContain("db-e2e:");
+    expect(e2eRunner).not.toMatch(/^\s+ports:/m);
+
+    const e2eDockerfile = readWebFile("Dockerfile.e2e");
+    expect(e2eDockerfile).toContain(
+      `FROM mcr.microsoft.com/playwright:v${playwrightVersion}-noble`,
+    );
+    expect(e2eDockerfile).toContain("RUN npm ci");
+    expect(e2eDockerfile).toContain('CMD ["npm", "run", "test:e2e"]');
+  });
+
+  it("keeps local database credentials consistent within one cluster", () => {
+    const environment = Object.fromEntries(
+      readWebFile(".env.example")
+        .split("\n")
+        .filter((line) => line && !line.startsWith("#"))
+        .map((line) => line.split("=", 2)),
+    );
+    const application = new URL(environment.DATABASE_URL);
+    const test = new URL(environment.TEST_DATABASE_URL);
+
+    expect(test.hostname).toBe(application.hostname);
+    expect(test.username).toBe(application.username);
+    expect(test.password).toBe(application.password);
+    expect(test.pathname).toMatch(/_test$/);
   });
 
   it("documents empty-database initialization and non-empty baselining", () => {

@@ -1,0 +1,13 @@
+FROM mcr.microsoft.com/playwright:v1.61.1-noble
+
+WORKDIR /app
+ENV CI=true
+ENV NEXT_TELEMETRY_DISABLED=1
+
+COPY package.json package-lock.json prisma.config.ts tsconfig.json ./
+COPY prisma ./prisma
+RUN npm ci
+
+COPY . .
+
+CMD ["npm", "run", "test:e2e"]

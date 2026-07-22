@@ -17,6 +17,7 @@ npm run db:generate
 
 - `DATABASE_URL`：本地开发 PostgreSQL 连接串。
 - `TEST_DATABASE_URL`：只供 E2E 使用的独立 PostgreSQL 数据库，不得指向生产库或共享业务库。
+- `E2E_ALLOW_DATABASE_RESET`：只有显式设为 `true` 才允许 E2E migrate、seed 或 fixture reset；平时保持 `false`。
 - `AUTH_SECRET`：至少 32 个随机字符，生产环境不得使用示例值。
 - `AUTH_TRUST_HOST=true`：仅在可信反向代理正确覆盖 Host/Forwarded 头时启用。
 - `APP_TIMEZONE=Asia/Shanghai`：首版固定团队时区。
@@ -85,15 +86,21 @@ npm run lint
 npm run build
 npx playwright install chromium
 npx playwright test --list
-npm run test:e2e
+E2E_ALLOW_DATABASE_RESET=true npm run test:e2e
 ```
 
-`npm run test:e2e` 的 pretest 会读取 `.env.local` 或进程环境中的 `TEST_DATABASE_URL`，自动执行 `prisma migrate deploy` 和 seed，再启动连接同一数据库的 Next.js。准备脚本不回退到 `DATABASE_URL`；缺少 `TEST_DATABASE_URL` 时会立即拒绝运行，从而避免重置任意业务数据库。
+`npm run test:e2e` 的 pretest 会读取 `.env.local` 或进程环境，自动对 `TEST_DATABASE_URL` 执行 `prisma migrate deploy` 和 seed，再启动连接同一数据库的 Next.js。任何命令执行前必须同时满足以下 guard：
+
+- `E2E_ALLOW_DATABASE_RESET` 必须精确为 `true`。
+- 测试数据库名必须以 `_test` 结尾；`production`、`staging` 和普通业务库名均会被拒绝。
+- 若提供 `APPLICATION_DATABASE_URL`，以它作为应用库；否则使用 `DATABASE_URL`。测试库与应用库在忽略账号、密码和 query 后，只要 host、规范化端口和数据库名相同就会被拒绝。
+
+本地没有提供应用库 URL 时仍必须通过 permit 和 `_test` 命名检查，且操作者负责确认该 URL 是隔离测试实例。准备脚本不会回退到应用库 URL。Playwright config 和 completion reset helper 复用相同 guard，直接调用 `npx playwright test` 也不能绕过。
 
 Playwright 使用真实登录、真实路由和 seeded PostgreSQL，不提供 API stub。套件使用 Chromium、默认视口 `1440x1000`、单 worker；completion 用例在每次 retry/repeat attempt 前由 Node 侧 helper 单独重置自己的 fixture。数据库环境可用时应额外执行：
 
 ```bash
-npm run test:e2e -- --repeat-each=2
+E2E_ALLOW_DATABASE_RESET=true npm run test:e2e -- --repeat-each=2
 ```
 
 默认由 Playwright 启动本地 WebServer，且不会复用偶然占用 3000 端口的服务。若要测试已经启动的外部服务，必须显式设置：
@@ -102,6 +109,7 @@ npm run test:e2e -- --repeat-each=2
 PLAYWRIGHT_EXTERNAL_SERVER=1 \
 PLAYWRIGHT_BASE_URL=https://test.example.internal \
 TEST_DATABASE_URL=postgresql://.../sd_projects_test \
+E2E_ALLOW_DATABASE_RESET=true \
 npm run test:e2e
 ```
 
@@ -120,6 +128,8 @@ docker compose ps
 
 `POSTGRES_PASSWORD` 与 `AUTH_SECRET` 为必填插值，缺失时 Compose 拒绝启动。`DATABASE_URL` 默认由相同的 `POSTGRES_USER`、`POSTGRES_PASSWORD`、`POSTGRES_DB` 构造，也可通过根 `.env` 中的 `DATABASE_URL` 安全覆盖；含特殊字符的密码必须先做 URL 编码。
 
+根 `.env` 中的 `E2E_DB_USER`/`E2E_DB_PASSWORD` 只属于独立的 `db-e2e` 容器；它们与生产 `db` 的账号密码不是同一 PostgreSQL cluster。两个密码都应使用不同的 URL-safe 随机值。
+
 PostgreSQL 不发布宿主机 5432 端口，只在 Compose 内部网络供 Web 访问。Web 镜像基于 `node:24-bookworm-slim`，统一安装 Prisma 所需 OpenSSL/CA，使用 production dependencies 和非 root 用户运行。entrypoint 先执行 `prisma migrate deploy`，成功后以 `exec` 启动 Next.js，保证停止信号传给主进程；不会自动 seed，也不会执行 `db push`。
 
 需要试用数据时，只在空白或专用测试部署执行以下实际 runner 命令：
@@ -129,6 +139,24 @@ docker compose run --rm web npm run db:seed
 ```
 
 Runner 包含 Prisma CLI、tsx、`prisma/seed.ts`、`prisma.config.ts`、`tsconfig.json` 和生成的 Prisma Client。接入已有非空库前必须先完成上文 baseline，不能直接启动容器。
+
+### Compose 一键 E2E
+
+准备根 `.env` 后可运行一次性真实应用 E2E：
+
+```bash
+docker compose --profile e2e run --rm e2e
+```
+
+该命令只启动目标 `e2e` 及其依赖 `db-e2e`。测试镜像固定为与 lockfile `@playwright/test` 匹配的官方 `v1.61.1-noble`，包含 Chromium、dev dependencies、源码、Prisma schema/migrations 和测试。容器内 Playwright WebServer 启动真实 Next.js，并只连接 `db-e2e/sd_projects_test`；prepare 会先 migrate 和幂等 seed。它不连接或修改生产 `db`，`db-e2e` 也没有宿主端口。
+
+`--rm` 会在测试退出后删除 E2E runner。测试数据库容器及其容器内数据使用以下命令清理，不会删除生产 `postgres_data` 卷：
+
+```bash
+docker compose --profile e2e rm -sf db-e2e
+```
+
+默认 `docker compose up -d` 不启用 `e2e` profile，因此不会启动 `db-e2e` 或 E2E runner。
 
 ## 云数据库与私有部署
 
@@ -153,5 +181,6 @@ MVP 不包含 Excel 导入或导出，也没有 Excel 路由、服务或依赖�
 - 完整认证 E2E、retry/repeat 与三档截图：`NOT RUN`。本机没有可连接的 `TEST_DATABASE_URL`。
 - Migration deploy 与 seed 实际数据库执行：`NOT RUN`。`nc -vz 127.0.0.1 5432` 返回 `Connection refused`。
 - `docker compose config --quiet/build/up/ps`：`NOT RUN`。系统中无 `docker` 命令，未安装任何系统依赖。
+- Compose profile E2E 与 `db-e2e` 清理：`NOT RUN`。同样受无 Docker 运行时限制。
 
 这些限制不代表 E2E、migration、seed 或容器运行通过；应在 CI 或具备专用 PostgreSQL 与 Docker 的环境重新执行上述命令。

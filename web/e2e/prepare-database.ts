@@ -7,9 +7,51 @@ const { loadEnvConfig } = nextEnv;
 
 loadEnvConfig(process.cwd());
 
-export function requireTestDatabaseUrl(
+type CommandOptions = {
+  cwd: string;
+  env: NodeJS.ProcessEnv;
+  stdio: "inherit";
+};
+
+export type CommandRunner = (
+  executable: string,
+  args: string[],
+  options: CommandOptions,
+) => unknown;
+
+const runCommand: CommandRunner = (executable, args, options) =>
+  execFileSync(executable, args, options);
+
+function parsePostgresUrl(value: string, variableName: string) {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(`${variableName} must be a valid PostgreSQL URL`);
+  }
+  if (url.protocol !== "postgresql:" && url.protocol !== "postgres:") {
+    throw new Error(`${variableName} must be a PostgreSQL connection URL`);
+  }
+
+  const databaseName = decodeURIComponent(url.pathname.slice(1));
+  if (!url.hostname || !databaseName || databaseName.includes("/")) {
+    throw new Error(`${variableName} must include one database name`);
+  }
+  return { url, databaseName };
+}
+
+function databaseIdentity(url: URL, databaseName: string) {
+  const port = url.port || "5432";
+  return `${url.hostname.toLowerCase()}:${port}/${databaseName}`;
+}
+
+export function validateE2eDatabaseReset(
   env: NodeJS.ProcessEnv = process.env,
 ) {
+  if (env.E2E_ALLOW_DATABASE_RESET !== "true") {
+    throw new Error("E2E_ALLOW_DATABASE_RESET=true is required");
+  }
+
   const value = env.TEST_DATABASE_URL?.trim();
   if (!value) {
     throw new Error(
@@ -17,28 +59,47 @@ export function requireTestDatabaseUrl(
     );
   }
 
-  const url = new URL(value);
-  if (url.protocol !== "postgresql:" && url.protocol !== "postgres:") {
-    throw new Error("TEST_DATABASE_URL must be a PostgreSQL connection URL");
+  const testDatabase = parsePostgresUrl(value, "TEST_DATABASE_URL");
+  if (!testDatabase.databaseName.endsWith("_test")) {
+    throw new Error("TEST_DATABASE_URL database name must end with _test");
   }
+
+  const applicationValue =
+    env.APPLICATION_DATABASE_URL?.trim() || env.DATABASE_URL?.trim();
+  if (applicationValue) {
+    const applicationDatabase = parsePostgresUrl(
+      applicationValue,
+      "APPLICATION_DATABASE_URL or DATABASE_URL",
+    );
+    if (
+      databaseIdentity(testDatabase.url, testDatabase.databaseName) ===
+      databaseIdentity(applicationDatabase.url, applicationDatabase.databaseName)
+    ) {
+      throw new Error("TEST_DATABASE_URL must not target the application database");
+    }
+  }
+
   return value;
 }
 
-export function prepareE2eDatabase() {
-  const databaseUrl = requireTestDatabaseUrl();
+export function prepareE2eDatabase(
+  env: NodeJS.ProcessEnv = process.env,
+  commandRunner: CommandRunner = runCommand,
+) {
+  const databaseUrl = validateE2eDatabaseReset(env);
   const prismaCli = path.resolve("node_modules/prisma/build/index.js");
   const childEnv: NodeJS.ProcessEnv = {
-    ...process.env,
+    ...env,
     NODE_ENV: "test",
     DATABASE_URL: databaseUrl,
   };
 
-  execFileSync(process.execPath, [prismaCli, "migrate", "deploy"], {
+  commandRunner(process.execPath, [prismaCli, "migrate", "deploy"], {
     cwd: process.cwd(),
     env: childEnv,
     stdio: "inherit",
   });
-  execFileSync(process.execPath, [prismaCli, "db", "seed"], {
+  commandRunner(process.execPath, [prismaCli, "db", "seed"], {
     cwd: process.cwd(),
     env: childEnv,
     stdio: "inherit",
