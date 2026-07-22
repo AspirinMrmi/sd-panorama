@@ -48,7 +48,7 @@ describe("project management actions", () => {
     expect(listProjectAudit).not.toHaveBeenCalled();
   });
 
-  it("returns fresh audit data and revalidates the projects page after success", async () => {
+  it("returns fresh audit data and revalidates personal and team projects after success", async () => {
     vi.mocked(deleteProjectNode).mockResolvedValue({
       projectVersion: 3,
       deletedNodeId: "node-2",
@@ -70,7 +70,8 @@ describe("project management actions", () => {
       expect.objectContaining({ id: "member-1" }),
       "project-1",
     );
-    expect(revalidatePath).toHaveBeenCalledWith("/projects");
+    expect(revalidatePath).toHaveBeenNthCalledWith(1, "/projects");
+    expect(revalidatePath).toHaveBeenNthCalledWith(2, "/team-projects");
   });
 
   it("keeps a committed mutation successful when audit refresh rejects", async () => {
@@ -92,7 +93,8 @@ describe("project management actions", () => {
       audits: [],
       auditRefreshFailed: true,
     });
-    expect(revalidatePath).toHaveBeenCalledWith("/projects");
+    expect(revalidatePath).toHaveBeenNthCalledWith(1, "/projects");
+    expect(revalidatePath).toHaveBeenNthCalledWith(2, "/team-projects");
     expect(vi.mocked(revalidatePath).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(listProjectAudit).mock.invocationCallOrder[0],
     );

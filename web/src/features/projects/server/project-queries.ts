@@ -1,5 +1,8 @@
 import type { NodeStatus } from "@/features/timeline/domain/types";
-import { getNodeException } from "@/features/timeline/domain/exceptions";
+import {
+  projectIsBlocked,
+  projectIsOverdue,
+} from "@/features/timeline/domain/exceptions";
 import type { Actor } from "@/lib/authorization";
 import { z } from "zod";
 
@@ -108,13 +111,7 @@ export function toProjectTimelineView(
   };
 }
 
-export function projectIsBlocked(project: ProjectTimelineView) {
-  return project.nodes.some((node) => node.status === "BLOCKED");
-}
-
-export function projectIsOverdue(project: ProjectTimelineView, now: Date) {
-  return project.nodes.some((node) => getNodeException(node, now) !== null);
-}
+export { projectIsBlocked, projectIsOverdue };
 
 export function filterProjectsByException(
   projects: ProjectTimelineView[],

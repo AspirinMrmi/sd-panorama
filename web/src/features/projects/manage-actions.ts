@@ -87,10 +87,12 @@ async function executeManagementAction<T>(
     return { ok: false, code, message: errorMessages[code] };
   }
 
-  try {
-    revalidatePath("/projects");
-  } catch {
-    // The mutation is already committed; cache refresh cannot change its result.
+  for (const path of ["/projects", "/team-projects"]) {
+    try {
+      revalidatePath(path);
+    } catch {
+      // The mutation is committed; cache invalidation is best-effort.
+    }
   }
 
   try {

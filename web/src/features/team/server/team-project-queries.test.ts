@@ -77,7 +77,7 @@ describe("listTeamActiveProjectGroups", () => {
       orderBy: { name: "asc" },
       include: {
         ownedProjects: {
-          where: { status: "ACTIVE" },
+          where: { teamId: "team-1", status: "ACTIVE" },
           orderBy: { updatedAt: "desc" },
           include: {
             owner: true,
@@ -89,6 +89,50 @@ describe("listTeamActiveProjectGroups", () => {
         },
       },
     });
+  });
+
+  it("excludes cross-team legacy projects attached to a current team member", async () => {
+    const ownedProjects = [
+      {
+        ...project("local", {
+          status: "IN_PROGRESS",
+          plannedCompletedAt: null,
+        }),
+        teamId: "team-1",
+        status: "ACTIVE",
+      },
+      {
+        ...project("legacy", {
+          status: "IN_PROGRESS",
+          plannedCompletedAt: null,
+        }),
+        teamId: "team-2",
+        status: "ACTIVE",
+      },
+    ];
+    database.findMany.mockImplementation(
+      async (query: {
+        include: {
+          ownedProjects: {
+            where: { status: string; teamId?: string };
+          };
+        };
+      }) => [
+        {
+          id: memberId,
+          name: "林悦",
+          ownedProjects: ownedProjects.filter((item) =>
+            Object.entries(query.include.ownedProjects.where).every(
+              ([key, value]) => item[key as "status" | "teamId"] === value,
+            ),
+          ),
+        },
+      ],
+    );
+
+    const groups = await listTeamActiveProjectGroups(supervisor);
+
+    expect(groups[0].projects.map(({ id }) => id)).toEqual(["local"]);
   });
 
   it("keeps the actor team constraint when filtering by a member id", async () => {
@@ -166,7 +210,36 @@ describe("listTeamActiveProjectGroups", () => {
       projectCount: 0,
       blockedCount: 0,
       overdueCount: 0,
+      exceptionProjectCount: 0,
       projects: [],
+    });
+  });
+
+  it("counts a project that is both blocked and overdue as one exception project", async () => {
+    database.findMany.mockResolvedValue([
+      {
+        id: memberId,
+        name: "林悦",
+        ownedProjects: [
+          project("mixed", {
+            status: "BLOCKED",
+            plannedCompletedAt: new Date("2026-07-20T15:59:59.999Z"),
+          }),
+        ],
+      },
+    ]);
+
+    const [group] = await listTeamActiveProjectGroups(
+      supervisor,
+      {},
+      new Date("2026-07-21T16:00:00.000Z"),
+    );
+
+    expect(group).toMatchObject({
+      projectCount: 1,
+      blockedCount: 1,
+      overdueCount: 1,
+      exceptionProjectCount: 1,
     });
   });
 

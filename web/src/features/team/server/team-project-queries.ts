@@ -13,6 +13,7 @@ export type TeamProjectGroup = {
   projectCount: number;
   blockedCount: number;
   overdueCount: number;
+  exceptionProjectCount: number;
   projects: ProjectTimelineView[];
 };
 
@@ -52,7 +53,7 @@ export async function listTeamActiveProjectGroups(
     orderBy: { name: "asc" },
     include: {
       ownedProjects: {
-        where: { status: "ACTIVE" },
+        where: { teamId: actor.teamId, status: "ACTIVE" },
         orderBy: { updatedAt: "desc" },
         include: {
           owner: true,
@@ -80,6 +81,9 @@ export async function listTeamActiveProjectGroups(
       blockedCount: matchingProjects.filter(projectIsBlocked).length,
       overdueCount: matchingProjects.filter((project) =>
         projectIsOverdue(project, now),
+      ).length,
+      exceptionProjectCount: matchingProjects.filter(
+        (project) => projectIsBlocked(project) || projectIsOverdue(project, now),
       ).length,
       projects: matchingProjects,
     };

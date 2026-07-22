@@ -72,13 +72,22 @@ export async function updateNodeAction(
     };
   }
 
+  let result: UpdateNodeResult;
   try {
     const actor = await requireUser();
-    const result = await updateNode(actor, parsed.data);
-    revalidatePath("/projects");
-    return { ok: true, result };
+    result = await updateNode(actor, parsed.data);
   } catch (error) {
     const code = applicationErrorCode(error);
     return { ok: false, code, message: errorMessages[code] };
   }
+
+  for (const path of ["/projects", "/team-projects"]) {
+    try {
+      revalidatePath(path);
+    } catch {
+      // The mutation is committed; cache invalidation is best-effort.
+    }
+  }
+
+  return { ok: true, result };
 }

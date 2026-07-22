@@ -8,7 +8,8 @@ const groups: TeamProjectGroup[] = [
     member: { id: "member-1", name: "林悦" },
     projectCount: 1,
     blockedCount: 1,
-    overdueCount: 0,
+    overdueCount: 1,
+    exceptionProjectCount: 1,
     projects: [
       {
         id: "project-1",
@@ -42,6 +43,7 @@ const groups: TeamProjectGroup[] = [
     projectCount: 0,
     blockedCount: 0,
     overdueCount: 0,
+    exceptionProjectCount: 0,
     projects: [],
   },
 ];

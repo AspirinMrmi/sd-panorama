@@ -6,6 +6,9 @@ import { requireUser } from "@/lib/authorization";
 import TeamProjectsPage from "./page";
 
 vi.mock("@/lib/authorization", () => ({ requireUser: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 vi.mock("@/features/team/server/team-project-queries", () => ({
   listTeamActiveProjectGroups: vi.fn(),
   teamProjectFilterSchema: { parse: (input: unknown) => input },
@@ -31,9 +34,10 @@ it("provides a real supervisor page entry and forwards URL filters", async () =>
   vi.mocked(listTeamActiveProjectGroups).mockResolvedValue([
     {
       member: { id: "clz0000000000000000000001", name: "林悦" },
-      projectCount: 0,
-      blockedCount: 0,
-      overdueCount: 0,
+      projectCount: 1,
+      blockedCount: 1,
+      overdueCount: 1,
+      exceptionProjectCount: 1,
       projects: [],
     },
   ]);
@@ -49,10 +53,15 @@ it("provides a real supervisor page entry and forwards URL filters", async () =>
   );
 
   expect(screen.getByRole("heading", { name: "团队在行项目" })).toBeVisible();
-  expect(listTeamActiveProjectGroups).toHaveBeenCalledWith(actor, {
-    member: "clz0000000000000000000001",
-    exception: "blocked",
-    q: "抗体",
-  });
-  expect(screen.getByText("林悦 · 0 个项目 · 0 个异常")).toBeVisible();
+  expect(listTeamActiveProjectGroups).toHaveBeenCalledWith(
+    actor,
+    {
+      member: "clz0000000000000000000001",
+      exception: "blocked",
+      q: "抗体",
+    },
+    expect.any(Date),
+  );
+  expect(screen.getByText("1 名成员 · 1 个项目 · 1 个异常")).toBeVisible();
+  expect(screen.getByText("林悦 · 1 个项目 · 1 个异常")).toBeVisible();
 });

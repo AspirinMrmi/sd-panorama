@@ -2,11 +2,13 @@ import { TZDate } from "@date-fns/tz";
 import { isBefore, startOfDay } from "date-fns";
 import type { NodeStatus } from "./types";
 
-type ExceptionNode = {
+export type ExceptionNode = {
   status: NodeStatus;
   plannedCompletedAt: string | Date | null;
   actualCompletedAt: string | Date | null;
 };
+
+type ExceptionProject = { nodes: ExceptionNode[] };
 
 export type NodeException = "OVERDUE" | "COMPLETED_LATE";
 
@@ -38,4 +40,16 @@ export function getNodeException(
   }
 
   return null;
+}
+
+export function projectIsBlocked(project: ExceptionProject) {
+  return project.nodes.some((node) => node.status === "BLOCKED");
+}
+
+export function projectIsOverdue(project: ExceptionProject, now: Date) {
+  return project.nodes.some((node) => getNodeException(node, now) !== null);
+}
+
+export function projectHasException(project: ExceptionProject, now: Date) {
+  return projectIsBlocked(project) || projectIsOverdue(project, now);
 }

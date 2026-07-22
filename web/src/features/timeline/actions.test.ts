@@ -40,13 +40,27 @@ describe("updateNodeAction", () => {
     vi.mocked(updateNode).mockResolvedValue(serviceResult);
   });
 
-  it("authenticates, updates the node, and revalidates projects", async () => {
+  it("authenticates, updates the node, and revalidates personal and team projects", async () => {
     const result = await updateNodeAction(input);
 
     expect(requireUser).toHaveBeenCalledOnce();
     expect(updateNode).toHaveBeenCalledWith(actor, input);
-    expect(revalidatePath).toHaveBeenCalledWith("/projects");
+    expect(revalidatePath).toHaveBeenNthCalledWith(1, "/projects");
+    expect(revalidatePath).toHaveBeenNthCalledWith(2, "/team-projects");
     expect(result).toEqual({ ok: true, result: serviceResult });
+  });
+
+  it("keeps a committed update successful when one cache invalidation throws", async () => {
+    vi.mocked(revalidatePath).mockImplementationOnce(() => {
+      throw new Error("cache unavailable");
+    });
+
+    await expect(updateNodeAction(input)).resolves.toEqual({
+      ok: true,
+      result: serviceResult,
+    });
+    expect(revalidatePath).toHaveBeenNthCalledWith(1, "/projects");
+    expect(revalidatePath).toHaveBeenNthCalledWith(2, "/team-projects");
   });
 
   it("rejects an unsupported status before calling the service", async () => {

@@ -15,6 +15,7 @@ type ProjectTimelineProps = {
     projectId: string,
     result: UpdateNodeResult,
   ) => void;
+  onProjectMutationCommitted?: (project: ProjectTimelineView) => void;
 };
 
 type ProjectOverride = {
@@ -57,6 +58,7 @@ export function ProjectTimeline({
   members = [],
   auditByProjectId = {},
   onProjectCompletionPrompt,
+  onProjectMutationCommitted,
 }: ProjectTimelineProps) {
   const [projectOverrides, setProjectOverrides] = useState<
     Record<string, ProjectOverride>
@@ -76,23 +78,21 @@ export function ProjectTimeline({
   );
 
   function commitProjectUpdate(projectId: string, result: UpdateNodeResult) {
-    setProjectOverrides((current) => {
-      const sourceProject = projects.find((project) => project.id === projectId);
-      if (!sourceProject) return current;
-      const currentOverride = current[projectId];
-      const currentProject =
-        currentOverride?.sourceVersion === sourceProject.version
-          ? currentOverride.project
-          : sourceProject;
+    const sourceProject = projects.find((project) => project.id === projectId);
+    const currentProject = timelineProjects.find(
+      (project) => project.id === projectId,
+    );
+    if (!sourceProject || !currentProject) return;
+    const nextProject = mergeUpdateResult(currentProject, result);
 
-      return {
-        ...current,
-        [projectId]: {
-          sourceVersion: sourceProject.version,
-          project: mergeUpdateResult(currentProject, result),
-        },
-      };
-    });
+    setProjectOverrides((current) => ({
+      ...current,
+      [projectId]: {
+        sourceVersion: sourceProject.version,
+        project: nextProject,
+      },
+    }));
+    onProjectMutationCommitted?.(nextProject);
 
     if (result.shouldPromptProjectCompletion) {
       setCompletionPromptProjectId(projectId);
@@ -114,6 +114,7 @@ export function ProjectTimeline({
         },
       };
     });
+    onProjectMutationCommitted?.(nextProject);
   }
 
   return (

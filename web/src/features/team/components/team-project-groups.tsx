@@ -3,6 +3,7 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import type { ProjectAuditView } from "@/features/audit/server/audit-queries";
+import type { ProjectTimelineView } from "@/features/projects/server/project-queries";
 import type { TeamProjectGroup } from "@/features/team/server/team-project-queries";
 import { ProjectTimeline } from "@/features/timeline/components/project-timeline";
 
@@ -11,6 +12,7 @@ type TeamProjectGroupsProps = {
   groups: TeamProjectGroup[];
   members: Array<{ id: string; name: string }>;
   auditByProjectId?: Record<string, ProjectAuditView[]>;
+  onProjectMutationCommitted?: (project: ProjectTimelineView) => void;
 };
 
 export function TeamProjectGroups({
@@ -18,6 +20,7 @@ export function TeamProjectGroups({
   groups,
   members,
   auditByProjectId = {},
+  onProjectMutationCommitted,
 }: TeamProjectGroupsProps) {
   const [collapsedMemberIds, setCollapsedMemberIds] = useState<Set<string>>(
     () => new Set(),
@@ -36,7 +39,6 @@ export function TeamProjectGroups({
     <div className="divide-y divide-slate-200 border-y border-slate-200 bg-white">
       {groups.map((group) => {
         const expanded = !collapsedMemberIds.has(group.member.id);
-        const exceptionCount = group.blockedCount + group.overdueCount;
         const contentId = `team-projects-${group.member.id}`;
 
         return (
@@ -60,8 +62,8 @@ export function TeamProjectGroups({
                 id={`${contentId}-title`}
                 className="text-xs font-semibold text-slate-800"
               >
-                {group.member.name} · {group.projectCount} 个项目 · {exceptionCount}{" "}
-                个异常
+                {group.member.name} · {group.projectCount} 个项目 ·{" "}
+                {group.exceptionProjectCount} 个异常
               </span>
               <div className="ml-auto flex items-center gap-3 text-[11px] text-slate-500">
                 <span>阻塞 {group.blockedCount}</span>
@@ -78,6 +80,7 @@ export function TeamProjectGroups({
                       projects={group.projects}
                       members={members}
                       auditByProjectId={auditByProjectId}
+                      onProjectMutationCommitted={onProjectMutationCommitted}
                     />
                   </div>
                 ) : (
