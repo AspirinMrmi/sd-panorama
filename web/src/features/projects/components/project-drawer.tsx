@@ -1,7 +1,7 @@
 "use client";
 
 import { LoaderCircle, RefreshCw } from "lucide-react";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import {
   isUnauthenticatedActionResult,
@@ -44,6 +44,7 @@ type Props = {
 type AuditState = {
   status: "idle" | "loading" | "loaded" | "error";
   events: ProjectAuditView[];
+  loadedProjectVersion: number | null;
   message?: string;
 };
 
@@ -56,13 +57,23 @@ export function ProjectDrawer({
   const [auditState, setAuditState] = useState<AuditState>({
     status: "idle",
     events: [],
+    loadedProjectVersion: null,
   });
+  const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("metadata");
   const auditRequestPending = useRef(false);
+  const autoLoadAttemptedVersion = useRef<number | null>(null);
 
-  async function loadAudits(force = false) {
+  const loadAudits = useCallback(async (
+    targetProjectVersion: number,
+    force = false,
+  ) => {
     if (auditRequestPending.current) return;
-    if (!force && auditState.status !== "idle" && auditState.status !== "error") {
+    if (
+      !force &&
+      auditState.status === "loaded" &&
+      auditState.loadedProjectVersion === targetProjectVersion
+    ) {
       return;
     }
 
@@ -70,6 +81,7 @@ export function ProjectDrawer({
     setAuditState((current) => ({
       status: "loading",
       events: current.events,
+      loadedProjectVersion: current.loadedProjectVersion,
     }));
     try {
       const result = await loadAuditAction(project.id);
@@ -81,35 +93,69 @@ export function ProjectDrawer({
         setAuditState((current) => ({
           status: "error",
           events: current.events,
+          loadedProjectVersion: current.loadedProjectVersion,
           message: result.message,
         }));
         return;
       }
-      setAuditState({ status: "loaded", events: result.events });
+      setAuditState({
+        status: "loaded",
+        events: result.events,
+        loadedProjectVersion: targetProjectVersion,
+      });
     } catch {
       setAuditState((current) => ({
         status: "error",
         events: current.events,
+        loadedProjectVersion: current.loadedProjectVersion,
         message: "操作记录加载失败，请重试",
       }));
     } finally {
       auditRequestPending.current = false;
     }
-  }
+  }, [
+    auditState.loadedProjectVersion,
+    auditState.status,
+    loadAuditAction,
+    project.id,
+  ]);
+
+  useEffect(() => {
+    if (
+      !open ||
+      tab !== "audit" ||
+      auditState.status === "loading" ||
+      auditState.loadedProjectVersion === project.version ||
+      autoLoadAttemptedVersion.current === project.version
+    ) {
+      return;
+    }
+
+    autoLoadAttemptedVersion.current = project.version;
+    void loadAudits(project.version);
+  }, [
+    auditState.loadedProjectVersion,
+    auditState.status,
+    loadAudits,
+    open,
+    project.version,
+    tab,
+  ]);
 
   function commitProject(nextProject: ProjectTimelineView) {
     onProjectChanged(nextProject);
-    if (auditState.status === "loaded") void loadAudits(true);
+    if (auditState.status === "loaded") {
+      autoLoadAttemptedVersion.current = nextProject.version;
+      void loadAudits(nextProject.version, true);
+    }
   }
 
   function selectTab(value: string) {
-    const nextTab = value as Tab;
-    setTab(nextTab);
-    if (nextTab === "audit") void loadAudits();
+    setTab(value as Tab);
   }
 
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <button
           type="button"
@@ -209,7 +255,10 @@ export function ProjectDrawer({
                     variant="outline"
                     size="sm"
                     aria-label="重试加载操作记录"
-                    onClick={() => void loadAudits(true)}
+                    onClick={() => {
+                      autoLoadAttemptedVersion.current = project.version;
+                      void loadAudits(project.version, true);
+                    }}
                   >
                     <RefreshCw aria-hidden="true" />
                     重试

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 
 export function CompletionCelebration() {
   const [celebrating, setCelebrating] = useState(true);
+  const [motionAllowed, setMotionAllowed] = useState(false);
   const animated = useRef(false);
 
   useEffect(() => {
@@ -15,6 +16,7 @@ export function CompletionCelebration() {
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       animated.current = true;
+      setMotionAllowed(true);
       confetti({
         particleCount: 80,
         spread: 64,
@@ -37,7 +39,9 @@ export function CompletionCelebration() {
     >
       <div className="flex items-center gap-2 text-sm font-semibold">
         <CheckCircle2
-          className={celebrating ? "size-5 animate-pulse" : "size-5"}
+          className={
+            celebrating && motionAllowed ? "size-5 animate-pulse" : "size-5"
+          }
           aria-hidden="true"
         />
         项目已完成

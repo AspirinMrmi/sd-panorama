@@ -34,8 +34,11 @@ describe("CompletionCelebration", () => {
     mockReducedMotion(false);
     render(<CompletionCelebration />);
 
-    expect(screen.getByRole("status")).toHaveTextContent("项目已完成");
-    expect(screen.getByRole("status")).toHaveAttribute("aria-live", "polite");
+    const status = screen.getByRole("status");
+    const icon = status.querySelector("svg");
+    expect(status).toHaveTextContent("项目已完成");
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(icon).toHaveClass("animate-pulse");
     expect(screen.getByRole("link", { name: "查看已完成项目" })).toHaveAttribute(
       "href",
       "/completed",
@@ -58,6 +61,7 @@ describe("CompletionCelebration", () => {
       "data-celebrating",
       "false",
     );
+    expect(icon).not.toHaveClass("animate-pulse");
     expect(screen.getByRole("link", { name: "查看已完成项目" })).toBeVisible();
   });
 
@@ -65,7 +69,9 @@ describe("CompletionCelebration", () => {
     mockReducedMotion(true);
     render(<CompletionCelebration />);
 
-    expect(screen.getByRole("status")).toHaveTextContent("项目已完成");
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("项目已完成");
+    expect(status.querySelector("svg")).not.toHaveClass("animate-pulse");
     expect(confetti).not.toHaveBeenCalled();
   });
 });

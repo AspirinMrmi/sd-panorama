@@ -42,15 +42,40 @@ const events = [
   },
 ];
 
-function renderDrawer(loadAuditAction: LoadProjectAuditAction) {
-  return render(
+const latestEvents = [
+  {
+    ...events[0],
+    id: "audit-2",
+    summary: "项目名称：抗体项目 → 更新后的抗体项目",
+  },
+];
+
+function renderDrawer(
+  loadAuditAction: LoadProjectAuditAction,
+  initialProject = project,
+) {
+  const onProjectChanged = vi.fn();
+  const view = render(
     <ProjectDrawer
-      project={project}
+      project={initialProject}
       members={[]}
       loadAuditAction={loadAuditAction}
-      onProjectChanged={vi.fn()}
+      onProjectChanged={onProjectChanged}
     />,
   );
+  return {
+    ...view,
+    rerenderProject(nextProject: typeof project) {
+      view.rerender(
+        <ProjectDrawer
+          project={nextProject}
+          members={[]}
+          loadAuditAction={loadAuditAction}
+          onProjectChanged={onProjectChanged}
+        />,
+      );
+    },
+  };
 }
 
 describe("ProjectDrawer audit loading and tabs", () => {
@@ -178,6 +203,53 @@ describe("ProjectDrawer audit loading and tabs", () => {
     await user.click(screen.getByRole("button", { name: "保存项目资料" }));
 
     await waitFor(() => expect(loadAuditAction).toHaveBeenCalledTimes(2));
+  });
+
+  it("reloads a stale audit once when the visible project version changes", async () => {
+    const user = userEvent.setup();
+    const loadAuditAction = vi
+      .fn<LoadProjectAuditAction>()
+      .mockResolvedValueOnce({ ok: true, events })
+      .mockResolvedValueOnce({ ok: true, events: latestEvents });
+    const view = renderDrawer(loadAuditAction);
+
+    await user.click(
+      screen.getByRole("button", { name: "打开项目详情：SD-001 抗体项目" }),
+    );
+    await user.click(screen.getByRole("tab", { name: "操作记录" }));
+    expect(await screen.findByText(events[0].summary)).toBeVisible();
+
+    view.rerenderProject({ ...project, version: 3 });
+
+    expect(await screen.findByText(latestEvents[0].summary)).toBeVisible();
+    expect(loadAuditAction).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(events[0].summary)).not.toBeInTheDocument();
+  });
+
+  it("invalidates a closed drawer cache and reloads it on reopen", async () => {
+    const user = userEvent.setup();
+    const loadAuditAction = vi
+      .fn<LoadProjectAuditAction>()
+      .mockResolvedValueOnce({ ok: true, events })
+      .mockResolvedValueOnce({ ok: true, events: latestEvents });
+    const view = renderDrawer(loadAuditAction);
+
+    await user.click(
+      screen.getByRole("button", { name: "打开项目详情：SD-001 抗体项目" }),
+    );
+    await user.click(screen.getByRole("tab", { name: "操作记录" }));
+    expect(await screen.findByText(events[0].summary)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "关闭" }));
+
+    view.rerenderProject({ ...project, version: 3 });
+    expect(loadAuditAction).toHaveBeenCalledOnce();
+    await user.click(
+      screen.getByRole("button", { name: "打开项目详情：SD-001 抗体项目" }),
+    );
+
+    expect(await screen.findByText(latestEvents[0].summary)).toBeVisible();
+    expect(loadAuditAction).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(events[0].summary)).not.toBeInTheDocument();
   });
 
   it("uses roving focus and linked tab and panel IDs", async () => {

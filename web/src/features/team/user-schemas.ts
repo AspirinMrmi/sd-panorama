@@ -11,9 +11,12 @@ export const loginSchema = z
   .max(50)
   .regex(/^[A-Za-z0-9._-]+$/);
 
+export const bcryptPasswordByteLimitMessage =
+  "密码不能超过 72 个 UTF-8 字节";
+
 const bcryptCompatible = (schema: z.ZodString) =>
   schema.refine((password) => !truncates(password), {
-    message: "密码不能超过 72 个 UTF-8 字节",
+    message: bcryptPasswordByteLimitMessage,
   });
 
 export const passwordSchema = bcryptCompatible(
