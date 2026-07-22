@@ -4,6 +4,7 @@ import {
   assertSupervisor,
   AuthenticationError,
   AuthorizationError,
+  isAuthenticationError,
   requireUser,
   type Actor,
 } from "./authorization";
@@ -125,6 +126,14 @@ describe("requireUser", () => {
     await expect(requireUser()).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
   });
 
+  it("propagates a database failure for a valid session", async () => {
+    const databaseError = new Error("database unavailable");
+    authMock.mockResolvedValue(staleSession("MEMBER", "team-1"));
+    findUnique.mockRejectedValue(databaseError);
+
+    await expect(requireUser()).rejects.toBe(databaseError);
+  });
+
   it("keeps a current active member working", async () => {
     authMock.mockResolvedValue(staleSession("MEMBER", "team-1"));
     findUnique.mockResolvedValue({
@@ -141,6 +150,17 @@ describe("requireUser", () => {
       role: "MEMBER",
       teamId: "team-1",
     });
+  });
+});
+
+describe("isAuthenticationError", () => {
+  it("recognizes typed and structured unauthenticated errors without reading messages", () => {
+    expect(isAuthenticationError(new AuthenticationError())).toBe(true);
+    expect(isAuthenticationError({ code: "UNAUTHENTICATED" })).toBe(true);
+    expect(
+      isAuthenticationError({ code: "OTHER", message: "UNAUTHENTICATED" }),
+    ).toBe(false);
+    expect(isAuthenticationError(new Error("UNAUTHENTICATED"))).toBe(false);
   });
 });
 

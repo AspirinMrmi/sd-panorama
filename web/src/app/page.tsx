@@ -1,7 +1,15 @@
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/authorization";
+import {
+  isAuthenticationError,
+  requireUser,
+} from "@/lib/authorization";
 
 export default async function Home() {
-  const actor = await requireUser().catch(() => null);
-  redirect(actor ? "/projects" : "/login");
+  try {
+    await requireUser();
+  } catch (error) {
+    if (isAuthenticationError(error)) redirect("/login");
+    throw error;
+  }
+  redirect("/projects");
 }

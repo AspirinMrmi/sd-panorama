@@ -30,6 +30,18 @@ export class AuthenticationError extends Error {
   }
 }
 
+export function isAuthenticationError(
+  error: unknown,
+): error is AuthenticationError | { code: "UNAUTHENTICATED" } {
+  return (
+    error instanceof AuthenticationError ||
+    (typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "UNAUTHENTICATED")
+  );
+}
+
 export const requireUser = cache(async (): Promise<Actor> => {
   const { auth } = await import("@/auth");
   const session = await auth();

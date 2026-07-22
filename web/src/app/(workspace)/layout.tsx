@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Role } from "@/generated/prisma/enums";
-import { requireUser } from "@/lib/authorization";
+import {
+  isAuthenticationError,
+  requireUser,
+} from "@/lib/authorization";
 import { WorkspaceNavigation } from "./workspace-navigation";
 
 type NavigationItem = {
@@ -21,8 +24,13 @@ const navigation: NavigationItem[] = [
 export default async function WorkspaceLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const actor = await requireUser().catch(() => null);
-  if (!actor) redirect("/login");
+  let actor: Awaited<ReturnType<typeof requireUser>>;
+  try {
+    actor = await requireUser();
+  } catch (error) {
+    if (isAuthenticationError(error)) redirect("/login");
+    throw error;
+  }
 
   const visibleNavigation = navigation.filter(
     (item) => !item.roles || item.roles.includes(actor.role),

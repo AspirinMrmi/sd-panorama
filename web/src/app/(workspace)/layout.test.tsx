@@ -2,9 +2,14 @@ import { render, screen } from "@testing-library/react";
 import { requireUser } from "@/lib/authorization";
 import WorkspaceLayout from "./layout";
 
-vi.mock("@/lib/authorization", () => ({ requireUser: vi.fn() }));
+const { redirectMock } = vi.hoisted(() => ({ redirectMock: vi.fn() }));
+
+vi.mock("@/lib/authorization", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/authorization")>();
+  return { ...actual, requireUser: vi.fn() };
+});
 vi.mock("next/navigation", () => ({
-  redirect: vi.fn(),
+  redirect: redirectMock,
   usePathname: () => "/projects",
 }));
 
@@ -17,6 +22,30 @@ function actor(role: "MEMBER" | "SUPERVISOR" | "ADMIN") {
 }
 
 describe("WorkspaceLayout team navigation", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("redirects only an unauthenticated request to login", async () => {
+    vi.mocked(requireUser).mockRejectedValue({ code: "UNAUTHENTICATED" });
+    redirectMock.mockImplementation(() => {
+      throw new Error("NEXT_REDIRECT");
+    });
+
+    await expect(
+      WorkspaceLayout({ children: <div>内容</div> }),
+    ).rejects.toThrow("NEXT_REDIRECT");
+    expect(redirectMock).toHaveBeenCalledWith("/login");
+  });
+
+  it("propagates a database failure without redirecting", async () => {
+    const databaseError = new Error("database unavailable");
+    vi.mocked(requireUser).mockRejectedValue(databaseError);
+
+    await expect(
+      WorkspaceLayout({ children: <div>内容</div> }),
+    ).rejects.toBe(databaseError);
+    expect(redirectMock).not.toHaveBeenCalled();
+  });
+
   it("hides the team projects entry from members", async () => {
     vi.mocked(requireUser).mockResolvedValue(actor("MEMBER"));
 
