@@ -18,16 +18,25 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     jwt({ token, user }) {
       if (user?.id) {
         token.id = user.id;
-        token.role = user.role;
-        token.teamId = user.teamId;
       }
+
+      const legacyToken = token as typeof token & {
+        role?: unknown;
+        teamId?: unknown;
+      };
+      delete legacyToken.role;
+      delete legacyToken.teamId;
 
       return token;
     },
     session({ session, token }) {
-      session.user.id = token.id;
-      session.user.role = token.role;
-      session.user.teamId = token.teamId;
+      const safeUser = { ...session.user } as typeof session.user & {
+        role?: unknown;
+        teamId?: unknown;
+      };
+      delete safeUser.role;
+      delete safeUser.teamId;
+      session.user = { ...safeUser, id: token.id };
       return session;
     },
   },

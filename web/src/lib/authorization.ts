@@ -1,5 +1,8 @@
+import { cache } from "react";
+
 export type Actor = {
   id: string;
+  name?: string | null;
   role: "MEMBER" | "SUPERVISOR" | "ADMIN";
   teamId: string;
 };
@@ -18,18 +21,36 @@ export class AuthorizationError extends Error {
   }
 }
 
-export async function requireUser(): Promise<Actor> {
+export class AuthenticationError extends Error {
+  readonly code = "UNAUTHENTICATED";
+
+  constructor() {
+    super("UNAUTHENTICATED");
+    this.name = "AuthenticationError";
+  }
+}
+
+export const requireUser = cache(async (): Promise<Actor> => {
   const { auth } = await import("@/auth");
   const session = await auth();
 
-  if (!session?.user) throw new AuthorizationError();
+  if (!session?.user?.id) throw new AuthenticationError();
+
+  const { db } = await import("@/lib/db");
+  const user = await db.user.findUnique({
+    where: { id: session.user.id },
+    select: { id: true, name: true, role: true, teamId: true, active: true },
+  });
+
+  if (!user?.active) throw new AuthenticationError();
 
   return {
-    id: session.user.id,
-    role: session.user.role,
-    teamId: session.user.teamId,
+    id: user.id,
+    name: user.name,
+    role: user.role,
+    teamId: user.teamId,
   };
-}
+});
 
 export function assertProjectAccess(actor: Actor, project: ProjectOwnership) {
   if (actor.teamId !== project.teamId) throw new AuthorizationError();

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Role } from "@/generated/prisma/enums";
-import { auth } from "@/auth";
+import { requireUser } from "@/lib/authorization";
 import { WorkspaceNavigation } from "./workspace-navigation";
 
 type NavigationItem = {
@@ -21,11 +21,11 @@ const navigation: NavigationItem[] = [
 export default async function WorkspaceLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const session = await auth();
-  if (!session?.user) redirect("/login");
+  const actor = await requireUser().catch(() => null);
+  if (!actor) redirect("/login");
 
   const visibleNavigation = navigation.filter(
-    (item) => !item.roles || item.roles.includes(session.user.role),
+    (item) => !item.roles || item.roles.includes(actor.role),
   );
 
   return (
@@ -37,9 +37,9 @@ export default async function WorkspaceLayout({
         <WorkspaceNavigation items={visibleNavigation} />
         <div
           className="ml-auto grid size-7 place-items-center rounded-full bg-blue-50 text-[11px] font-bold text-blue-700"
-          title={session.user.name ?? "当前用户"}
+          title={actor.name ?? "当前用户"}
         >
-          {session.user.name?.slice(0, 1) ?? "我"}
+          {actor.name?.slice(0, 1) ?? "我"}
         </div>
       </header>
       <main className="min-h-0 flex-1">{children}</main>

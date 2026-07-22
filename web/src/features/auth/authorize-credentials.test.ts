@@ -40,8 +40,41 @@ describe("authorizeCredentials", () => {
     ).resolves.toEqual({
       id: "user-1",
       name: "正常成员",
-      role: "MEMBER",
-      teamId: "team-1",
     });
+  });
+
+  it("rejects a different suffix when bcrypt would truncate both after 72 bytes", async () => {
+    const storedPassword = `${"a".repeat(72)}-stored-suffix`;
+    const attemptedPassword = `${"a".repeat(72)}-different-suffix`;
+    findUnique.mockResolvedValue({
+      id: "user-1",
+      name: "正常成员",
+      passwordHash: await hash(storedPassword, 4),
+      active: true,
+    });
+
+    await expect(
+      authorizeCredentials({ login: "active.member", password: attemptedPassword }),
+    ).resolves.toBeNull();
+  });
+
+  it("rejects multi-byte passwords over 72 bytes before querying the user", async () => {
+    await expect(
+      authorizeCredentials({ login: "active.member", password: "密".repeat(25) }),
+    ).resolves.toBeNull();
+    expect(findUnique).not.toHaveBeenCalled();
+  });
+
+  it("still authenticates a matching legacy password shorter than ten characters", async () => {
+    findUnique.mockResolvedValue({
+      id: "user-1",
+      name: "旧账号",
+      passwordHash: await hash("old-pass", 4),
+      active: true,
+    });
+
+    await expect(
+      authorizeCredentials({ login: "legacy.member", password: "old-pass" }),
+    ).resolves.toEqual({ id: "user-1", name: "旧账号" });
   });
 });

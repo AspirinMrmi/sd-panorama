@@ -128,6 +128,22 @@ describe("TeamMemberTable", () => {
     );
   });
 
+  it("shows the bcrypt byte-limit error without submitting a reset", async () => {
+    const user = userEvent.setup();
+    const teamActions = actions();
+    render(<TeamMemberTable actorId="admin-1" users={users} actions={teamActions} />);
+
+    const memberRow = screen.getByRole("row", { name: /王明/ });
+    await user.click(within(memberRow).getByRole("button", { name: "重置王明的密码" }));
+    await user.type(screen.getByLabelText("新密码"), "密".repeat(25));
+    await user.click(screen.getByRole("button", { name: "确认重置" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "密码不能超过 72 个 UTF-8 字节",
+    );
+    expect(teamActions.resetPassword).not.toHaveBeenCalled();
+  });
+
   it("confirms activation changes with an AlertDialog", async () => {
     const user = userEvent.setup();
     const teamActions = actions();

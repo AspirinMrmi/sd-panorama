@@ -44,7 +44,12 @@ export function TeamMemberDialog({ action }: { action: CreateUserAction }) {
       role: formData.get("role"),
     });
     if (!parsed.success) {
-      setMessage("请填写有效的姓名、登录账号、密码和角色");
+      const passwordIssue = parsed.error.issues.find(
+        (issue) => issue.path[0] === "password",
+      );
+      setMessage(
+        passwordIssue?.message ?? "请填写有效的姓名、登录账号、密码和角色",
+      );
       return;
     }
 

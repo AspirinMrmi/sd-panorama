@@ -1,9 +1,13 @@
 import { compare } from "bcryptjs";
 import { z } from "zod";
+import {
+  loginPasswordSchema,
+  loginSchema,
+} from "@/features/team/user-schemas";
 
 const credentialsSchema = z.object({
-  login: z.string().trim().min(1),
-  password: z.string().min(1),
+  login: loginSchema,
+  password: loginPasswordSchema,
 });
 
 export async function authorizeCredentials(credentials: unknown) {
@@ -17,8 +21,6 @@ export async function authorizeCredentials(credentials: unknown) {
       id: true,
       name: true,
       passwordHash: true,
-      role: true,
-      teamId: true,
       active: true,
     },
   });
@@ -26,5 +28,5 @@ export async function authorizeCredentials(credentials: unknown) {
   if (!user?.active) return null;
   if (!(await compare(parsed.data.password, user.passwordHash))) return null;
 
-  return { id: user.id, name: user.name, role: user.role, teamId: user.teamId };
+  return { id: user.id, name: user.name };
 }

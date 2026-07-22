@@ -1,12 +1,11 @@
-import type { Session } from "next-auth";
+import { requireUser } from "@/lib/authorization";
 import Home from "./page";
 
-const { authMock, redirectMock } = vi.hoisted(() => ({
-  authMock: vi.fn<() => Promise<Session | null>>(),
+const { redirectMock } = vi.hoisted(() => ({
   redirectMock: vi.fn(),
 }));
 
-vi.mock("@/auth", () => ({ auth: authMock }));
+vi.mock("@/lib/authorization", () => ({ requireUser: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: redirectMock }));
 
 describe("Home", () => {
@@ -15,7 +14,7 @@ describe("Home", () => {
   });
 
   it("redirects unauthenticated users to login", async () => {
-    authMock.mockResolvedValue(null);
+    vi.mocked(requireUser).mockRejectedValue({ code: "UNAUTHENTICATED" });
 
     await Home();
 
@@ -23,9 +22,10 @@ describe("Home", () => {
   });
 
   it("redirects authenticated users to projects", async () => {
-    authMock.mockResolvedValue({
-      user: { id: "u1", role: "MEMBER", teamId: "t1" },
-      expires: "2099-01-01T00:00:00.000Z",
+    vi.mocked(requireUser).mockResolvedValue({
+      id: "u1",
+      role: "MEMBER",
+      teamId: "t1",
     });
 
     await Home();

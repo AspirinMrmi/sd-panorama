@@ -1,32 +1,24 @@
 import { render, screen } from "@testing-library/react";
-import type { Session } from "next-auth";
+import { requireUser } from "@/lib/authorization";
 import WorkspaceLayout from "./layout";
 
-const { authMock } = vi.hoisted(() => ({
-  authMock: vi.fn<() => Promise<Session | null>>(),
-}));
-
-vi.mock("@/auth", () => ({ auth: authMock }));
+vi.mock("@/lib/authorization", () => ({ requireUser: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
   usePathname: () => "/projects",
 }));
 
-function session(role: "MEMBER" | "SUPERVISOR" | "ADMIN"): Session {
+function actor(role: "MEMBER" | "SUPERVISOR" | "ADMIN") {
   return {
-    user: {
-      id: "user-1",
-      name: "林悦",
-      role,
-      teamId: "team-1",
-    },
-    expires: "2099-01-01T00:00:00.000Z",
+    id: "user-1",
+    role,
+    teamId: "team-1",
   };
 }
 
 describe("WorkspaceLayout team navigation", () => {
   it("hides the team projects entry from members", async () => {
-    authMock.mockResolvedValue(session("MEMBER"));
+    vi.mocked(requireUser).mockResolvedValue(actor("MEMBER"));
 
     render(await WorkspaceLayout({ children: <div>内容</div> }));
 
@@ -40,7 +32,7 @@ describe("WorkspaceLayout team navigation", () => {
   });
 
   it("links supervisors to the real team projects route", async () => {
-    authMock.mockResolvedValue(session("SUPERVISOR"));
+    vi.mocked(requireUser).mockResolvedValue(actor("SUPERVISOR"));
 
     render(await WorkspaceLayout({ children: <div>内容</div> }));
 
@@ -55,7 +47,7 @@ describe("WorkspaceLayout team navigation", () => {
   });
 
   it("shows the real team administration route only to administrators", async () => {
-    authMock.mockResolvedValue(session("ADMIN"));
+    vi.mocked(requireUser).mockResolvedValue(actor("ADMIN"));
 
     render(await WorkspaceLayout({ children: <div>内容</div> }));
 

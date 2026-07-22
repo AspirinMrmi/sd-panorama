@@ -1,3 +1,4 @@
+import { truncates } from "bcryptjs";
 import { Role } from "@/generated/prisma/enums";
 import { z } from "zod";
 
@@ -10,7 +11,19 @@ export const loginSchema = z
   .max(50)
   .regex(/^[A-Za-z0-9._-]+$/);
 
-export const passwordSchema = z.string().min(10).max(100);
+const bcryptCompatible = (schema: z.ZodString) =>
+  schema.refine((password) => !truncates(password), {
+    message: "密码不能超过 72 个 UTF-8 字节",
+  });
+
+export const passwordSchema = bcryptCompatible(
+  z
+    .string()
+    .min(10, "密码至少需要 10 个字符")
+    .max(100, "密码不能超过 100 个字符"),
+);
+
+export const loginPasswordSchema = bcryptCompatible(z.string().min(1));
 
 export const roleSchema = z.enum(Role);
 

@@ -82,7 +82,11 @@ function MemberEditDialog({ user, action, mode }: MemberDialogProps) {
     const value = formData.get(mode);
     const parsed = mode === "role" ? roleSchema.safeParse(value) : passwordSchema.safeParse(value);
     if (!parsed.success) {
-      setMessage(mode === "role" ? "请选择有效角色" : "密码长度须为 10 至 100 个字符");
+      setMessage(
+        mode === "role"
+          ? "请选择有效角色"
+          : (parsed.error.issues[0]?.message ?? "请填写有效密码"),
+      );
       return;
     }
 

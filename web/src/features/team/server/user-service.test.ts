@@ -155,6 +155,18 @@ describe("team user service", () => {
     expect(state.users).toHaveLength(1);
   });
 
+  it("rejects a create password that bcrypt would truncate", async () => {
+    await expect(
+      createUser(admin, {
+        name: "超长密码成员",
+        login: "long.password",
+        password: "a".repeat(73),
+        role: "MEMBER",
+      }),
+    ).rejects.toThrow("密码不能超过 72 个 UTF-8 字节");
+    expect(state.users).toHaveLength(1);
+  });
+
   it("maps a login P2002 race to LOGIN_EXISTS", async () => {
     addUser({ login: "duplicate.login" });
 
@@ -230,6 +242,15 @@ describe("team user service", () => {
     const stored = state.users.find((user) => user.id === "member-1")!;
     expect(await compare("A-new-password-123", stored.passwordHash)).toBe(true);
     expect(updated).not.toHaveProperty("passwordHash");
+  });
+
+  it("rejects a multi-byte reset password over the bcrypt byte limit", async () => {
+    const target = addUser({ id: "member-1" });
+
+    await expect(resetPassword(admin, target.id, "密".repeat(25))).rejects.toThrow(
+      "密码不能超过 72 个 UTF-8 字节",
+    );
+    expect(target.passwordHash).toBe("old-hash");
   });
 
   it("does not reset a password across teams", async () => {

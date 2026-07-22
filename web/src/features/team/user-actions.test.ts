@@ -78,6 +78,17 @@ describe("team user actions", () => {
     expect(createUser).not.toHaveBeenCalled();
   });
 
+  it("does not leak details when a reset password exceeds bcrypt's byte limit", async () => {
+    await expect(
+      resetPasswordAction({ userId: "member-1", password: "密".repeat(25) }),
+    ).resolves.toEqual({
+      ok: false,
+      code: "VALIDATION_ERROR",
+      message: "请检查成员信息后重试",
+    });
+    expect(resetPassword).not.toHaveBeenCalled();
+  });
+
   it.each([
     [
       () => updateUserRoleAction({ userId: "member-1", role: "SUPERVISOR" }),
@@ -119,6 +130,19 @@ describe("team user actions", () => {
       code: "FORBIDDEN",
       message: "登录状态已失效，请重新登录",
     });
+  });
+
+  it("maps a revoked session to a stable non-leaking authentication result", async () => {
+    vi.mocked(requireUser).mockRejectedValueOnce({ code: "UNAUTHENTICATED" });
+
+    await expect(
+      setUserActiveAction({ userId: "admin-1", active: true }),
+    ).resolves.toEqual({
+      ok: false,
+      code: "UNAUTHENTICATED",
+      message: "登录状态已失效，请重新登录",
+    });
+    expect(setUserActive).not.toHaveBeenCalled();
   });
 
   it("turns an unexpected rejection into SAVE_FAILED", async () => {
