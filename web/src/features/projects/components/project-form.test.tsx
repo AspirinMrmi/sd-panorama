@@ -51,3 +51,54 @@ it("keeps committed metadata and warns gently when audit refresh fails", async (
   );
   expect(toast.error).not.toHaveBeenCalled();
 });
+
+it("recovers after the metadata action rejects and allows retrying", async () => {
+  const user = userEvent.setup();
+  const result = {
+    projectVersion: 5,
+    project: {
+      code: "SD-001",
+      name: "更新后的项目",
+      customer: "启明生物",
+      description: "项目说明",
+    },
+  };
+  const action = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("network unavailable"))
+    .mockResolvedValueOnce({ ok: true, result, audits: [] });
+  const onSaved = vi.fn();
+  render(
+    <ProjectForm
+      project={{
+        id: "project-1",
+        version: 4,
+        code: "SD-001",
+        name: "原项目",
+        customer: "启明生物",
+        description: "项目说明",
+      }}
+      action={action}
+      onSaved={onSaved}
+    />,
+  );
+
+  const name = screen.getByLabelText("项目名称");
+  await user.clear(name);
+  await user.type(name, "更新后的项目");
+  await user.click(screen.getByRole("button", { name: "保存项目资料" }));
+
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith("操作失败，请重试"),
+  );
+  expect(name).toHaveValue("更新后的项目");
+  expect(onSaved).not.toHaveBeenCalled();
+  expect(
+    screen.getByRole("button", { name: "保存项目资料" }),
+  ).toBeEnabled();
+
+  await user.click(screen.getByRole("button", { name: "保存项目资料" }));
+
+  await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+  expect(onSaved).toHaveBeenCalledWith(result, []);
+});

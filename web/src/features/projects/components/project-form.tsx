@@ -58,21 +58,26 @@ export function ProjectForm({
 
     setPending(true);
     setValidationMessage("");
-    const response = await action({
-      projectId: project.id,
-      expectedVersion: project.version,
-      ...parsed.data,
-    });
-    setPending(false);
-    if (!response.ok) {
-      toast.error(response.message);
-      return;
-    }
-    onSaved(response.result, response.audits);
-    if (response.auditRefreshFailed) {
-      toast.warning("项目资料已保存，操作记录暂未刷新");
-    } else {
-      toast.success("项目资料已保存");
+    try {
+      const response = await action({
+        projectId: project.id,
+        expectedVersion: project.version,
+        ...parsed.data,
+      });
+      if (!response.ok) {
+        toast.error(response.message);
+        return;
+      }
+      onSaved(response.result, response.audits);
+      if (response.auditRefreshFailed) {
+        toast.warning("项目资料已保存，操作记录暂未刷新");
+      } else {
+        toast.success("项目资料已保存");
+      }
+    } catch {
+      toast.error("操作失败，请重试");
+    } finally {
+      setPending(false);
     }
   }
 
