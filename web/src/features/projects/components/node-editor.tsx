@@ -286,81 +286,97 @@ export function NodeEditor({
     const name = newNodeName.trim();
     if (!name) return;
     setPending(true);
-    const response = await addAction({
-      projectId,
-      expectedVersion: version,
-      name,
-    });
-    setPending(false);
-    if (!response.ok) {
-      toast.error(response.message);
-      return;
+    try {
+      const response = await addAction({
+        projectId,
+        expectedVersion: version,
+        name,
+      });
+      if (!response.ok) {
+        toast.error(response.message);
+        return;
+      }
+      const member = members.find(
+        (item) => item.id === response.result.node.responsibleUserId,
+      );
+      const node: ProjectTimelineNodeView = {
+        ...response.result.node,
+        responsibleUserName: member?.name ?? null,
+        plannedCompletedAt:
+          response.result.node.plannedCompletedAt?.toISOString() ?? null,
+        actualCompletedAt:
+          response.result.node.actualCompletedAt?.toISOString() ?? null,
+      };
+      commit(response.result.projectVersion, [...nodes, node], response.audits);
+      setNewNodeName("");
+    } catch {
+      toast.error("操作失败，请重试");
+    } finally {
+      setPending(false);
     }
-    const member = members.find(
-      (item) => item.id === response.result.node.responsibleUserId,
-    );
-    const node: ProjectTimelineNodeView = {
-      ...response.result.node,
-      responsibleUserName: member?.name ?? null,
-      plannedCompletedAt:
-        response.result.node.plannedCompletedAt?.toISOString() ?? null,
-      actualCompletedAt:
-        response.result.node.actualCompletedAt?.toISOString() ?? null,
-    };
-    commit(response.result.projectVersion, [...nodes, node], response.audits);
-    setNewNodeName("");
   }
 
   async function saveNode(nodeId: string, values: EditableValues) {
     setPending(true);
-    const response = await updateAction({
-      projectId,
-      nodeId,
-      expectedVersion: version,
-      ...values,
-    });
-    setPending(false);
-    if (!response.ok) {
-      toast.error(response.message);
-      return;
+    try {
+      const response = await updateAction({
+        projectId,
+        nodeId,
+        expectedVersion: version,
+        ...values,
+      });
+      if (!response.ok) {
+        toast.error(response.message);
+        return;
+      }
+      const responsibleUserName =
+        members.find(
+          (member) => member.id === response.result.node.responsibleUserId,
+        )?.name ?? null;
+      const nextNodes = nodes.map((node) =>
+        node.id === nodeId
+          ? {
+              ...node,
+              ...response.result.node,
+              responsibleUserName,
+              plannedCompletedAt:
+                response.result.node.plannedCompletedAt?.toISOString() ?? null,
+              actualCompletedAt:
+                response.result.node.actualCompletedAt?.toISOString() ?? null,
+            }
+          : node,
+      );
+      commit(response.result.projectVersion, nextNodes, response.audits);
+      toast.success("节点已保存");
+    } catch {
+      toast.error("操作失败，请重试");
+    } finally {
+      setPending(false);
     }
-    const responsibleUserName =
-      members.find((member) => member.id === response.result.node.responsibleUserId)
-        ?.name ?? null;
-    const nextNodes = nodes.map((node) =>
-      node.id === nodeId
-        ? {
-            ...node,
-            ...response.result.node,
-            responsibleUserName,
-            plannedCompletedAt:
-              response.result.node.plannedCompletedAt?.toISOString() ?? null,
-            actualCompletedAt:
-              response.result.node.actualCompletedAt?.toISOString() ?? null,
-          }
-        : node,
-    );
-    commit(response.result.projectVersion, nextNodes, response.audits);
-    toast.success("节点已保存");
   }
 
   async function confirmDelete(target: ProjectTimelineNodeView) {
     setPending(true);
-    const response = await deleteAction({
-      projectId,
-      nodeId: target.id,
-      expectedVersion: version,
-    });
-    setPending(false);
-    if (!response.ok) {
-      toast.error(response.message);
-      return;
+    try {
+      const response = await deleteAction({
+        projectId,
+        nodeId: target.id,
+        expectedVersion: version,
+      });
+      if (!response.ok) {
+        toast.error(response.message);
+        return;
+      }
+      commit(
+        response.result.projectVersion,
+        nodes.filter((node) => node.id !== response.result.deletedNodeId),
+        response.audits,
+      );
+    } catch {
+      toast.error("操作失败，请重试");
+    } finally {
+      setPending(false);
     }
-    commit(
-      response.result.projectVersion,
-      nodes.filter((node) => node.id !== response.result.deletedNodeId),
-      response.audits,
-    );
   }
 
   async function handleDragEnd(event: DragEndEvent) {
@@ -376,19 +392,71 @@ export function NodeEditor({
     }));
     setNodes(reordered);
     setPending(true);
-    const response = await reorderAction({
-      projectId,
-      expectedVersion: version,
-      orderedIds: reordered.map((node) => node.id),
-    });
-    setPending(false);
-    if (!response.ok) {
+    try {
+      const response = await reorderAction({
+        projectId,
+        expectedVersion: version,
+        orderedIds: reordered.map((node) => node.id),
+      });
+      if (!response.ok) {
+        setNodes(previousNodes);
+        toast.error(response.message);
+        return;
+      }
+      commit(response.result.projectVersion, reordered, response.audits);
+    } catch {
       setNodes(previousNodes);
-      toast.error(response.message);
-      return;
+      toast.error("操作失败，请重试");
+    } finally {
+      setPending(false);
     }
-    commit(response.result.projectVersion, reordered, response.audits);
   }
+
+  function nodeName(id: string | number) {
+    return nodes.find((node) => node.id === String(id))?.name ?? "当前节点";
+  }
+
+  function nodePosition(id: string | number) {
+    const index = nodes.findIndex((node) => node.id === String(id));
+    return index >= 0 ? index + 1 : null;
+  }
+
+  const accessibility = {
+    screenReaderInstructions: {
+      draggable:
+        "按空格键选中节点，使用方向键调整位置，再按空格键放置，按 Escape 键取消。",
+    },
+    announcements: {
+      onDragStart: ({ active }: { active: { id: string | number } }) =>
+        `已选中“${nodeName(active.id)}”。使用方向键调整位置。`,
+      onDragOver: ({
+        active,
+        over,
+      }: {
+        active: { id: string | number };
+        over: { id: string | number } | null;
+      }) => {
+        const position = over ? nodePosition(over.id) : null;
+        return position
+          ? `正在移动“${nodeName(active.id)}”，当前位置第 ${position} 位。`
+          : `“${nodeName(active.id)}”已移出可排序区域。`;
+      },
+      onDragEnd: ({
+        active,
+        over,
+      }: {
+        active: { id: string | number };
+        over: { id: string | number } | null;
+      }) => {
+        const position = over ? nodePosition(over.id) : null;
+        return position
+          ? `已将“${nodeName(active.id)}”放到第 ${position} 位。`
+          : `已放下“${nodeName(active.id)}”。`;
+      },
+      onDragCancel: ({ active }: { active: { id: string | number } }) =>
+        `已取消移动“${nodeName(active.id)}”。`,
+    },
+  };
 
   return (
     <TooltipProvider>
@@ -435,6 +503,7 @@ export function NodeEditor({
               <DndContext
                 sensors={sensors}
                 collisionDetection={closestCenter}
+                accessibility={accessibility}
                 onDragEnd={handleDragEnd}
               >
                 <SortableContext

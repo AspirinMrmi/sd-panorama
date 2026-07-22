@@ -91,9 +91,9 @@ function eventSummary(event: {
   const before = recordValue(event.beforeValue);
   const after = recordValue(event.afterValue);
   const nodeName =
-    event.projectNode?.name ??
     (typeof after.name === "string" ? after.name : null) ??
-    (typeof before.name === "string" ? before.name : null);
+    (typeof before.name === "string" ? before.name : null) ??
+    event.projectNode?.name;
 
   if (event.action === "PROJECT_NODE_ADDED") {
     return `新增节点：${nodeName ?? "未命名节点"}`;

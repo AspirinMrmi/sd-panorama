@@ -3,7 +3,11 @@ import {
   projectMetadataSchema,
   projectNodeDetailsSchema,
 } from "@/features/projects/schemas";
-import { ApplicationError, isApplicationError } from "@/lib/application-error";
+import {
+  ApplicationError,
+  isApplicationError,
+  type ApplicationErrorCode,
+} from "@/lib/application-error";
 import { assertProjectAccess, type Actor } from "@/lib/authorization";
 
 const versionedProjectSchema = z.object({
@@ -54,12 +58,42 @@ type ManagedNode = {
   actualCompletedAt: Date | null;
 };
 
-function isPrismaUniqueConstraintError(error: unknown) {
+type UniqueConstraintMapping = {
+  fields: string[];
+  code: ApplicationErrorCode;
+};
+
+function prismaUniqueTarget(error: unknown): string[] | string | null {
+  if (
+    typeof error !== "object" ||
+    error === null ||
+    !("code" in error) ||
+    error.code !== "P2002" ||
+    !("meta" in error) ||
+    typeof error.meta !== "object" ||
+    error.meta === null ||
+    !("target" in error.meta)
+  ) {
+    return null;
+  }
+  const target = error.meta.target;
+  if (typeof target === "string") return target;
+  if (Array.isArray(target) && target.every((item) => typeof item === "string")) {
+    return target;
+  }
+  return null;
+}
+
+function matchesUniqueTarget(
+  target: string[] | string | null,
+  fields: string[],
+) {
+  if (Array.isArray(target)) {
+    return fields.every((field) => target.includes(field));
+  }
   return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "P2002"
+    typeof target === "string" &&
+    fields.every((field) => target.includes(field))
   );
 }
 
@@ -141,12 +175,19 @@ async function incrementVersion(
   return expectedVersion + 1;
 }
 
-async function runMutation<T>(callback: () => Promise<T>): Promise<T> {
+async function runMutation<T>(
+  callback: () => Promise<T>,
+  uniqueConstraints: UniqueConstraintMapping[] = [],
+): Promise<T> {
   try {
     return await callback();
   } catch (error) {
-    if (isPrismaUniqueConstraintError(error)) {
-      throw new ApplicationError("PROJECT_CODE_EXISTS");
+    const target = prismaUniqueTarget(error);
+    const mapping = uniqueConstraints.find((item) =>
+      matchesUniqueTarget(target, item.fields),
+    );
+    if (mapping) {
+      throw new ApplicationError(mapping.code);
     }
     if (isKnownError(error)) throw error;
     throw new ApplicationError("SAVE_FAILED");
@@ -162,8 +203,8 @@ export async function updateProjectMetadata(
   const data = parsed.data;
   const { db } = await import("@/lib/db");
 
-  return runMutation(() =>
-    db.$transaction(async (transaction) => {
+  return runMutation(
+    () => db.$transaction(async (transaction) => {
       const project = await transaction.project.findUnique({
         where: { id: data.projectId },
       });
@@ -208,6 +249,7 @@ export async function updateProjectMetadata(
 
       return { projectVersion, project: afterValue };
     }),
+    [{ fields: ["teamId", "code"], code: "PROJECT_CODE_EXISTS" }],
   );
 }
 
@@ -217,8 +259,8 @@ export async function addProjectNode(actor: Actor, input: AddProjectNodeInput) {
   const data = parsed.data;
   const { db } = await import("@/lib/db");
 
-  return runMutation(() =>
-    db.$transaction(async (transaction) => {
+  return runMutation(
+    () => db.$transaction(async (transaction) => {
       const project = await transaction.project.findUnique({
         where: { id: data.projectId },
         include: { nodes: { orderBy: { sortOrder: "asc" } } },
@@ -232,6 +274,12 @@ export async function addProjectNode(actor: Actor, input: AddProjectNodeInput) {
         transaction,
         data.responsibleUserId,
         project.teamId,
+      );
+
+      const projectVersion = await incrementVersion(
+        transaction,
+        project.id,
+        data.expectedVersion,
       );
 
       const node = await transaction.projectNode.create({
@@ -249,11 +297,6 @@ export async function addProjectNode(actor: Actor, input: AddProjectNodeInput) {
           actualCompletedAt: null,
         },
       });
-      const projectVersion = await incrementVersion(
-        transaction,
-        project.id,
-        data.expectedVersion,
-      );
       await transaction.auditEvent.create({
         data: {
           actorId: actor.id,
@@ -267,6 +310,7 @@ export async function addProjectNode(actor: Actor, input: AddProjectNodeInput) {
 
       return { projectVersion, node };
     }),
+    [{ fields: ["projectId", "sortOrder"], code: "VERSION_CONFLICT" }],
   );
 }
 
@@ -298,6 +342,12 @@ export async function updateProjectNode(
         project.teamId,
       );
 
+      const projectVersion = await incrementVersion(
+        transaction,
+        project.id,
+        data.expectedVersion,
+      );
+
       const node = await transaction.projectNode.update({
         where: { id: currentNode.id },
         data: {
@@ -308,11 +358,6 @@ export async function updateProjectNode(
           contextOnly: data.contextOnly,
         },
       });
-      const projectVersion = await incrementVersion(
-        transaction,
-        project.id,
-        data.expectedVersion,
-      );
       await transaction.auditEvent.create({
         data: {
           actorId: actor.id,
@@ -355,12 +400,12 @@ export async function deleteProjectNode(
         throw new ApplicationError("COMPLETED_PROJECT_LOCKED");
       }
 
-      await transaction.projectNode.delete({ where: { id: node.id } });
       const projectVersion = await incrementVersion(
         transaction,
         project.id,
         data.expectedVersion,
       );
+      await transaction.projectNode.delete({ where: { id: node.id } });
       await transaction.auditEvent.create({
         data: {
           actorId: actor.id,
@@ -406,6 +451,12 @@ export async function reorderProjectNodes(
         throw new ApplicationError("VALIDATION_ERROR");
       }
 
+      const projectVersion = await incrementVersion(
+        transaction,
+        project.id,
+        data.expectedVersion,
+      );
+
       for (const [index, id] of data.orderedIds.entries()) {
         await transaction.projectNode.update({
           where: { id },
@@ -422,11 +473,6 @@ export async function reorderProjectNodes(
         nodes.push({ id, sortOrder });
       }
 
-      const projectVersion = await incrementVersion(
-        transaction,
-        project.id,
-        data.expectedVersion,
-      );
       await transaction.auditEvent.create({
         data: {
           actorId: actor.id,
@@ -441,5 +487,6 @@ export async function reorderProjectNodes(
 
       return { projectVersion, nodes };
     }),
+    [{ fields: ["projectId", "sortOrder"], code: "VERSION_CONFLICT" }],
   );
 }

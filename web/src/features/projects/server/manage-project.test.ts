@@ -52,6 +52,8 @@ const database = vi.hoisted(() => {
     forceCasMiss: false,
     duplicateCode: false,
     nextNodeNumber: 10,
+    projectCodeUniqueConflict: false,
+    nodeUniqueTarget: null as string[] | null,
   };
 
   const projectResult = () =>
@@ -80,6 +82,12 @@ const database = vi.hoisted(() => {
           where: { id: string; version: number };
           data: Partial<StoredProject> & { version: { increment: number } };
         }) => {
+          if (state.projectCodeUniqueConflict && "code" in data) {
+            throw {
+              code: "P2002",
+              meta: { target: ["teamId", "code"] },
+            };
+          }
           if (
             state.forceCasMiss ||
             !state.project ||
@@ -108,6 +116,21 @@ const database = vi.hoisted(() => {
     projectNode: {
       create: vi.fn(async ({ data }: { data: Omit<StoredNode, "id"> }) => {
         if (!state.project) throw new Error("Missing project");
+        if (state.nodeUniqueTarget) {
+          throw { code: "P2002", meta: { target: state.nodeUniqueTarget } };
+        }
+        if (
+          state.project.nodes.some(
+            (node) =>
+              node.projectId === data.projectId &&
+              node.sortOrder === data.sortOrder,
+          )
+        ) {
+          throw {
+            code: "P2002",
+            meta: { target: ["projectId", "sortOrder"] },
+          };
+        }
         const created = { id: `node-${state.nextNodeNumber++}`, ...data };
         state.project.nodes.push(created);
         return structuredClone(created);
@@ -122,6 +145,18 @@ const database = vi.hoisted(() => {
         }) => {
           const node = state.project?.nodes.find((item) => item.id === where.id);
           if (!node) throw new Error("Node not found");
+          if (
+            data.sortOrder !== undefined &&
+            state.project?.nodes.some(
+              (item) =>
+                item.id !== where.id && item.sortOrder === data.sortOrder,
+            )
+          ) {
+            throw {
+              code: "P2002",
+              meta: { target: ["projectId", "sortOrder"] },
+            };
+          }
           Object.assign(node, data);
           return structuredClone(node);
         },
@@ -209,6 +244,8 @@ describe("project management services", () => {
     database.state.forceCasMiss = false;
     database.state.duplicateCode = false;
     database.state.nextNodeNumber = 10;
+    database.state.projectCodeUniqueConflict = false;
+    database.state.nodeUniqueTarget = null;
   });
 
   it("starts the first node added to a blank project", async () => {
@@ -232,6 +269,7 @@ describe("project management services", () => {
       requiresSdFollowUp: true,
     });
     expect(result.projectVersion).toBe(2);
+    expect(database.transaction.project.updateMany).toHaveBeenCalledTimes(1);
     expect(database.state.auditEvents).toHaveLength(1);
     expect(database.state.auditEvents[0].action).toBe("PROJECT_NODE_ADDED");
   });
@@ -293,6 +331,63 @@ describe("project management services", () => {
         description: "",
       }),
     ).rejects.toMatchObject({ code: "PROJECT_CODE_EXISTS" });
+    expect(database.state.project?.version).toBe(1);
+  });
+
+  it("maps only the project code P2002 target to PROJECT_CODE_EXISTS", async () => {
+    database.state.projectCodeUniqueConflict = true;
+
+    await expect(
+      updateProjectMetadata(member, {
+        projectId,
+        expectedVersion: 1,
+        code: "SD-RACE",
+        name: "项目",
+        customer: "客户",
+        description: "",
+      }),
+    ).rejects.toMatchObject({ code: "PROJECT_CODE_EXISTS" });
+    expect(database.state.project?.version).toBe(1);
+  });
+
+  it("maps a node sortOrder P2002 to VERSION_CONFLICT and rolls CAS back", async () => {
+    database.state.nodeUniqueTarget = ["projectId", "sortOrder"];
+
+    await expect(
+      addProjectNode(member, {
+        projectId,
+        expectedVersion: 1,
+        name: "并发新增节点",
+      }),
+    ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(database.state.project?.version).toBe(1);
+    expect(database.state.project?.nodes).toHaveLength(2);
+    expect(database.state.auditEvents).toEqual([]);
+  });
+
+  it("does not misreport an unrelated P2002 as a project code conflict", async () => {
+    database.state.nodeUniqueTarget = ["id"];
+
+    await expect(
+      addProjectNode(member, {
+        projectId,
+        expectedVersion: 1,
+        name: "ID 冲突节点",
+      }),
+    ).rejects.toMatchObject({ code: "SAVE_FAILED" });
+  });
+
+  it("wins the project CAS before creating a node when a concurrent write races", async () => {
+    database.state.forceCasMiss = true;
+
+    await expect(
+      addProjectNode(member, {
+        projectId,
+        expectedVersion: 1,
+        name: "竞态节点",
+      }),
+    ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(database.transaction.projectNode.create).not.toHaveBeenCalled();
     expect(database.state.project?.version).toBe(1);
   });
 

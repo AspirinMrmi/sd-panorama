@@ -80,4 +80,22 @@ describe("listProjectAudit", () => {
     });
     expect(database.auditEvent.findMany).not.toHaveBeenCalled();
   });
+
+  it("keeps the historical node name from the audit snapshot after a rename", async () => {
+    database.auditEvent.findMany.mockResolvedValue([
+      {
+        id: "audit-node-added",
+        action: "PROJECT_NODE_ADDED",
+        beforeValue: {},
+        afterValue: { id: "node-1", name: "创建时名称", sortOrder: 100 },
+        createdAt: new Date("2026-07-22T02:30:00.000Z"),
+        actor: { id: "member-1", name: "林悦" },
+        projectNode: { name: "后续改名" },
+      },
+    ]);
+
+    const result = await listProjectAudit(member, "project-1");
+
+    expect(result[0].summary).toBe("新增节点：创建时名称");
+  });
 });
