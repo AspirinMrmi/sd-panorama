@@ -12,6 +12,7 @@ import {
   requireUser,
 } from "@/lib/authorization";
 import { WorkspaceNavigation } from "./workspace-navigation";
+import { UserMenu } from "./user-menu";
 
 type NavigationItem = {
   label: string;
@@ -54,12 +55,7 @@ export default async function WorkspaceLayout({
           SD 项目工作台
         </Link>
         <WorkspaceNavigation items={visibleNavigation} />
-        <div
-          className="ml-auto grid size-7 place-items-center rounded-full bg-blue-50 text-[11px] font-bold text-blue-700"
-          title={actor.name ?? "当前用户"}
-        >
-          {actor.name?.slice(0, 1) ?? "我"}
-        </div>
+        <UserMenu name={actor.name} role={actor.role} />
       </header>
       <main className="min-h-0 flex-1">{children}</main>
     </div>
