@@ -148,8 +148,7 @@ Add scripts to `web/package.json`:
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "typecheck": "tsc --noEmit",
-    "postinstall": "prisma generate"
+    "typecheck": "tsc --noEmit"
   }
 }
 ```
@@ -476,6 +475,16 @@ model AuditEvent {
 ```
 
 Create `web/prisma.config.ts` and `web/src/lib/db.ts` using the Prisma 7 `PrismaPg` adapter and a single global development instance.
+
+After the schema and Prisma config exist, add this script to `web/package.json`:
+
+```json
+{
+  "scripts": {
+    "postinstall": "prisma generate"
+  }
+}
+```
 
 - [ ] **Step 5: Start PostgreSQL, migrate, and seed deterministic accounts**
 
