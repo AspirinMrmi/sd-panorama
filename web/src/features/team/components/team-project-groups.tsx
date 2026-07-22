@@ -13,6 +13,7 @@ type TeamProjectGroupsProps = {
   members: Array<{ id: string; name: string }>;
   auditByProjectId?: Record<string, ProjectAuditView[]>;
   onProjectMutationCommitted?: (project: ProjectTimelineView) => void;
+  onProjectCompleted?: (projectId: string) => void;
 };
 
 export function TeamProjectGroups({
@@ -21,6 +22,7 @@ export function TeamProjectGroups({
   members,
   auditByProjectId = {},
   onProjectMutationCommitted,
+  onProjectCompleted,
 }: TeamProjectGroupsProps) {
   const [collapsedMemberIds, setCollapsedMemberIds] = useState<Set<string>>(
     () => new Set(),
@@ -81,6 +83,7 @@ export function TeamProjectGroups({
                       members={members}
                       auditByProjectId={auditByProjectId}
                       onProjectMutationCommitted={onProjectMutationCommitted}
+                      onProjectCompleted={onProjectCompleted}
                     />
                   </div>
                 ) : (

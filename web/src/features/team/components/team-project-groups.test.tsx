@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import type { TeamProjectGroup } from "@/features/team/server/team-project-queries";
 import { TeamProjectGroups } from "./team-project-groups";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
 const groups: TeamProjectGroup[] = [
   {
     member: { id: "member-1", name: "林悦" },

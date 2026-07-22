@@ -4,6 +4,7 @@ import {
   updateNodeAction,
   type UpdateNodeActionResult,
 } from "@/features/timeline/actions";
+import { completeProjectAction } from "@/features/projects/complete-actions";
 import { reorderProjectNodesAction } from "@/features/projects/manage-actions";
 import type { ProjectTimelineView } from "@/features/projects/server/project-queries";
 import { ProjectTimeline } from "./project-timeline";
@@ -21,6 +22,16 @@ vi.mock("@/features/projects/manage-actions", () => ({
   deleteProjectNodeAction: vi.fn(),
   reorderProjectNodesAction: vi.fn(),
   updateProjectMetadataAction: vi.fn(),
+}));
+
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("@/features/projects/complete-actions", () => ({
+  completeProjectAction: vi.fn(),
+}));
+vi.mock("@/features/projects/components/completion-celebration", () => ({
+  CompletionCelebration: () => <div role="status">项目已完成</div>,
 }));
 
 function deferredAction() {
@@ -428,5 +439,134 @@ describe("ProjectTimeline", () => {
       "data-completion-prompt-project-id",
       "project-b",
     );
+    expect(
+      screen.getByText("所有节点已完成，确认 SD 工作已结束？"),
+    ).toBeVisible();
+    expect(completeProjectAction).not.toHaveBeenCalled();
+  });
+
+  it("keeps the completed nodes active when completion confirmation is cancelled", async () => {
+    const user = userEvent.setup();
+    vi.mocked(updateNodeAction).mockResolvedValueOnce({
+      ok: true,
+      result: {
+        projectVersion: 2,
+        changedNodes: [
+          {
+            id: "node-b-1",
+            status: "COMPLETED",
+            plannedCompletedAt: new Date("2026-07-18T09:00:00.000Z"),
+            actualCompletedAt: new Date("2026-07-22T02:30:00.000Z"),
+          },
+        ],
+        shouldPromptProjectCompletion: true,
+      },
+    });
+    render(<ProjectTimeline actorId="member-1" projects={[projectB]} />);
+
+    const node = screen.getByTestId("timeline-node-node-b-1");
+    await user.click(
+      within(node).getByRole("combobox", { name: "节点状态：阻塞" }),
+    );
+    await user.click(screen.getByRole("option", { name: "已完成" }));
+    await user.click(
+      screen.getByRole("button", { name: "暂不结束" }),
+    );
+
+    expect(completeProjectAction).not.toHaveBeenCalled();
+    expect(screen.getByText("BCT-26065 小鼠模型")).toBeVisible();
+    expect(
+      within(node).getByRole("combobox", { name: "节点状态：已完成" }),
+    ).toBeVisible();
+  });
+
+  it("confirms with the latest version, removes the project, refreshes, and celebrates", async () => {
+    const user = userEvent.setup();
+    const onProjectCompleted = vi.fn();
+    vi.mocked(updateNodeAction).mockResolvedValueOnce({
+      ok: true,
+      result: {
+        projectVersion: 2,
+        changedNodes: [
+          {
+            id: "node-b-1",
+            status: "COMPLETED",
+            plannedCompletedAt: new Date("2026-07-18T09:00:00.000Z"),
+            actualCompletedAt: new Date("2026-07-22T02:30:00.000Z"),
+          },
+        ],
+        shouldPromptProjectCompletion: true,
+      },
+    });
+    vi.mocked(completeProjectAction).mockResolvedValueOnce({
+      ok: true,
+      result: {
+        projectId: "project-b",
+        projectVersion: 3,
+        status: "COMPLETED",
+        completedAt: new Date("2026-07-22T02:31:00.000Z"),
+      },
+    });
+    render(
+      <ProjectTimeline
+        actorId="member-1"
+        projects={[projectB]}
+        onProjectCompleted={onProjectCompleted}
+      />,
+    );
+
+    const node = screen.getByTestId("timeline-node-node-b-1");
+    await user.click(
+      within(node).getByRole("combobox", { name: "节点状态：阻塞" }),
+    );
+    await user.click(screen.getByRole("option", { name: "已完成" }));
+    await user.click(screen.getByRole("button", { name: "确认完成" }));
+
+    await waitFor(() =>
+      expect(completeProjectAction).toHaveBeenCalledWith({
+        projectId: "project-b",
+        expectedVersion: 2,
+      }),
+    );
+    expect(screen.queryByText("BCT-26065 小鼠模型")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("项目已完成");
+    expect(onProjectCompleted).toHaveBeenCalledWith("project-b");
+    expect(router.refresh).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the confirmation open and reusable when the completion action rejects", async () => {
+    const user = userEvent.setup();
+    vi.mocked(updateNodeAction).mockResolvedValueOnce({
+      ok: true,
+      result: {
+        projectVersion: 2,
+        changedNodes: [
+          {
+            id: "node-b-1",
+            status: "COMPLETED",
+            plannedCompletedAt: null,
+            actualCompletedAt: new Date("2026-07-22T02:30:00.000Z"),
+          },
+        ],
+        shouldPromptProjectCompletion: true,
+      },
+    });
+    vi.mocked(completeProjectAction).mockRejectedValueOnce(
+      new Error("network failed"),
+    );
+    render(<ProjectTimeline actorId="member-1" projects={[projectB]} />);
+
+    const node = screen.getByTestId("timeline-node-node-b-1");
+    await user.click(
+      within(node).getByRole("combobox", { name: "节点状态：阻塞" }),
+    );
+    await user.click(screen.getByRole("option", { name: "已完成" }));
+    await user.click(screen.getByRole("button", { name: "确认完成" }));
+
+    expect(
+      await screen.findByText("操作失败，请重试"),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "确认完成" })).toBeEnabled();
+    expect(screen.getByText("BCT-26065 小鼠模型")).toBeVisible();
   });
 });

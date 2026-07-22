@@ -7,7 +7,10 @@ const { authMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/auth", () => ({ auth: authMock }));
-vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  redirect: vi.fn(),
+  usePathname: () => "/projects",
+}));
 
 function session(role: "MEMBER" | "SUPERVISOR"): Session {
   return {
@@ -40,6 +43,10 @@ describe("WorkspaceLayout team navigation", () => {
     expect(screen.getByRole("link", { name: "团队项目" })).toHaveAttribute(
       "href",
       "/team-projects",
+    );
+    expect(screen.getByRole("link", { name: "已完成项目" })).toHaveAttribute(
+      "href",
+      "/completed",
     );
   });
 });

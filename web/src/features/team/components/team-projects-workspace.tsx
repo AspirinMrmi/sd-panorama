@@ -106,6 +106,22 @@ export function TeamProjectsWorkspace({
     router.refresh();
   }
 
+  function completeProject(projectId: string) {
+    setGroupOverride((current) => {
+      const currentGroups = current.source === groups ? current.value : groups;
+      return {
+        source: groups,
+        value: currentGroups.map((group) =>
+          summarizeGroup(
+            group,
+            group.projects.filter((project) => project.id !== projectId),
+            now,
+          ),
+        ),
+      };
+    });
+  }
+
   return (
     <div className="flex min-h-full flex-col bg-slate-100">
       <div className="flex h-14 items-center border-b border-slate-200 bg-white px-4">
@@ -126,6 +142,7 @@ export function TeamProjectsWorkspace({
             members={members}
             auditByProjectId={auditByProjectId}
             onProjectMutationCommitted={commitProject}
+            onProjectCompleted={completeProject}
           />
         </div>
       ) : (

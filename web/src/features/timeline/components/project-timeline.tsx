@@ -1,7 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ProjectAuditView } from "@/features/audit/server/audit-queries";
+import { completeProjectAction } from "@/features/projects/complete-actions";
+import { CompleteProjectDialog } from "@/features/projects/components/complete-project-dialog";
+import { CompletionCelebration } from "@/features/projects/components/completion-celebration";
 import type { ProjectTimelineView } from "@/features/projects/server/project-queries";
 import type { UpdateNodeResult } from "@/features/timeline/server/update-node";
 import { ProjectCell, ProjectRow } from "./project-row";
@@ -16,6 +20,7 @@ type ProjectTimelineProps = {
     result: UpdateNodeResult,
   ) => void;
   onProjectMutationCommitted?: (project: ProjectTimelineView) => void;
+  onProjectCompleted?: (projectId: string) => void;
 };
 
 type ProjectOverride = {
@@ -59,19 +64,30 @@ export function ProjectTimeline({
   auditByProjectId = {},
   onProjectCompletionPrompt,
   onProjectMutationCommitted,
+  onProjectCompleted,
 }: ProjectTimelineProps) {
+  const router = useRouter();
   const [projectOverrides, setProjectOverrides] = useState<
     Record<string, ProjectOverride>
   >({});
-  const [completionPromptProjectId, setCompletionPromptProjectId] = useState<
-    string | null
-  >(null);
-  const timelineProjects = projects.map((project) => {
-    const override = projectOverrides[project.id];
-    return override?.sourceVersion === project.version
-      ? override.project
-      : project;
-  });
+  const [completionPrompt, setCompletionPrompt] = useState<{
+    projectId: string;
+    expectedVersion: number;
+  } | null>(null);
+  const [completionPending, setCompletionPending] = useState(false);
+  const [completionError, setCompletionError] = useState<string | null>(null);
+  const [completedProjectIds, setCompletedProjectIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [celebrationCount, setCelebrationCount] = useState(0);
+  const timelineProjects = projects
+    .map((project) => {
+      const override = projectOverrides[project.id];
+      return override?.sourceVersion === project.version
+        ? override.project
+        : project;
+    })
+    .filter((project) => !completedProjectIds.has(project.id));
   const slotCount = Math.max(
     6,
     ...timelineProjects.map((project) => project.nodes.length),
@@ -95,8 +111,41 @@ export function ProjectTimeline({
     onProjectMutationCommitted?.(nextProject);
 
     if (result.shouldPromptProjectCompletion) {
-      setCompletionPromptProjectId(projectId);
+      setCompletionError(null);
+      setCompletionPrompt({
+        projectId,
+        expectedVersion: result.projectVersion,
+      });
       onProjectCompletionPrompt?.(projectId, result);
+    }
+  }
+
+  async function confirmProjectCompletion() {
+    if (!completionPrompt || completionPending) return;
+    setCompletionPending(true);
+    setCompletionError(null);
+
+    try {
+      const response = await completeProjectAction(completionPrompt);
+      if (!response.ok) {
+        setCompletionError(response.message);
+        return;
+      }
+
+      const completedProjectId = completionPrompt.projectId;
+      setCompletedProjectIds((current) => {
+        const next = new Set(current);
+        next.add(completedProjectId);
+        return next;
+      });
+      setCompletionPrompt(null);
+      setCelebrationCount((current) => current + 1);
+      onProjectCompleted?.(completedProjectId);
+      router.refresh();
+    } catch {
+      setCompletionError("操作失败，请重试");
+    } finally {
+      setCompletionPending(false);
     }
   }
 
@@ -118,13 +167,14 @@ export function ProjectTimeline({
   }
 
   return (
-    <div
-      data-testid="project-timeline-grid"
-      data-completion-prompt-project-id={
-        completionPromptProjectId ?? undefined
-      }
-      className="grid min-w-[1180px] grid-cols-[240px_minmax(960px,1fr)] bg-white"
-    >
+    <>
+      <div
+        data-testid="project-timeline-grid"
+        data-completion-prompt-project-id={
+          completionPrompt?.projectId ?? undefined
+        }
+        className="grid min-w-[1180px] grid-cols-[240px_minmax(960px,1fr)] bg-white"
+      >
       <aside className="sticky left-0 z-20 border-r border-slate-200 bg-white shadow-[4px_0_10px_rgba(15,23,42,0.04)]">
         <div className="flex h-12 items-center border-b border-slate-200 bg-slate-50 px-4 text-[11px] font-semibold text-slate-500">
           项目 / 负责人
@@ -165,6 +215,22 @@ export function ProjectTimeline({
           ))}
         </div>
       </section>
-    </div>
+      </div>
+      <CompleteProjectDialog
+        open={completionPrompt !== null}
+        pending={completionPending}
+        errorMessage={completionError}
+        onOpenChange={(open) => {
+          if (!open && !completionPending) {
+            setCompletionPrompt(null);
+            setCompletionError(null);
+          }
+        }}
+        onConfirm={() => void confirmProjectCompletion()}
+      />
+      {celebrationCount > 0 ? (
+        <CompletionCelebration key={celebrationCount} />
+      ) : null}
+    </>
   );
 }

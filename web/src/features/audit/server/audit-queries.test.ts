@@ -98,4 +98,34 @@ describe("listProjectAudit", () => {
 
     expect(result[0].summary).toBe("新增节点：创建时名称");
   });
+
+  it("labels project completion and restoration audit events in Chinese", async () => {
+    database.auditEvent.findMany.mockResolvedValue([
+      {
+        id: "audit-completed",
+        action: "PROJECT_COMPLETED",
+        beforeValue: { status: "ACTIVE" },
+        afterValue: { status: "COMPLETED" },
+        createdAt: new Date("2026-07-22T02:30:00.000Z"),
+        actor: { id: "member-1", name: "林悦" },
+        projectNode: null,
+      },
+      {
+        id: "audit-restored",
+        action: "PROJECT_RESTORED",
+        beforeValue: { status: "COMPLETED" },
+        afterValue: { status: "ACTIVE" },
+        createdAt: new Date("2026-07-22T03:30:00.000Z"),
+        actor: { id: "supervisor-1", name: "陈序" },
+        projectNode: null,
+      },
+    ]);
+
+    const result = await listProjectAudit(member, "project-1");
+
+    expect(result.map((event) => event.actionLabel)).toEqual([
+      "完成项目",
+      "恢复项目",
+    ]);
+  });
 });

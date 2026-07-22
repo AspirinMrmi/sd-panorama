@@ -10,6 +10,7 @@ import { requireUser } from "@/lib/authorization";
 import ProjectsPage from "./page";
 
 vi.mock("@/lib/authorization", () => ({ requireUser: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/features/projects/server/project-queries", () => ({
   listOwnedActiveProjectOverview: vi.fn(),
   listTeamMemberOptions: vi.fn(),

@@ -4,6 +4,7 @@ export type ApplicationErrorCode =
   | "VALIDATION_ERROR"
   | "VERSION_CONFLICT"
   | "PROJECT_CODE_EXISTS"
+  | "PROJECT_HAS_OPEN_NODES"
   | "COMPLETED_PROJECT_LOCKED"
   | "SAVE_FAILED";
 

@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { updateProjectMetadataAction, deleteProjectNodeAction } from "@/features/projects/manage-actions";
 import { updateNodeAction } from "@/features/timeline/actions";
+import { completeProjectAction } from "@/features/projects/complete-actions";
 import type { ProjectTimelineNodeView } from "@/features/projects/server/project-queries";
 import type { TeamProjectGroup, TeamProjectFilters } from "@/features/team/server/team-project-queries";
 import { TeamProjectsWorkspace } from "./team-projects-workspace";
@@ -10,6 +11,12 @@ const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/features/timeline/actions", () => ({ updateNodeAction: vi.fn() }));
+vi.mock("@/features/projects/complete-actions", () => ({
+  completeProjectAction: vi.fn(),
+}));
+vi.mock("@/features/projects/components/completion-celebration", () => ({
+  CompletionCelebration: () => <div role="status">项目已完成</div>,
+}));
 vi.mock("@/features/projects/manage-actions", () => ({
   updateProjectMetadataAction: vi.fn(),
   addProjectNodeAction: vi.fn(),
@@ -177,5 +184,47 @@ describe("TeamProjectsWorkspace mutation convergence", () => {
     expect(screen.getByText("林悦 · 0 个项目 · 0 个异常")).toBeVisible();
     expect(screen.getByText("1 名成员 · 0 个项目 · 0 个异常")).toBeVisible();
     expect(router.refresh).toHaveBeenCalledOnce();
+  });
+
+  it("removes a completed project and synchronizes active totals after confirmation", async () => {
+    const user = userEvent.setup();
+    vi.mocked(updateNodeAction).mockResolvedValueOnce({
+      ok: true,
+      result: {
+        projectVersion: 3,
+        changedNodes: [
+          {
+            id: "node-blocked",
+            status: "COMPLETED",
+            plannedCompletedAt: new Date("2026-07-23T16:00:00.000Z"),
+            actualCompletedAt: new Date("2026-07-22T06:30:00.000Z"),
+          },
+        ],
+        shouldPromptProjectCompletion: true,
+      },
+    });
+    vi.mocked(completeProjectAction).mockResolvedValueOnce({
+      ok: true,
+      result: {
+        projectId: "project-1",
+        projectVersion: 4,
+        status: "COMPLETED",
+        completedAt: new Date("2026-07-22T06:31:00.000Z"),
+      },
+    });
+    renderWorkspace({});
+
+    const node = screen.getByTestId("timeline-node-node-blocked");
+    await user.click(
+      within(node).getByRole("combobox", { name: "节点状态：阻塞" }),
+    );
+    await user.click(screen.getByRole("option", { name: "已完成" }));
+    await user.click(screen.getByRole("button", { name: "确认完成" }));
+
+    await waitFor(() =>
+      expect(screen.getByText("林悦 · 0 个项目 · 0 个异常")).toBeVisible(),
+    );
+    expect(screen.getByText("1 名成员 · 0 个项目 · 0 个异常")).toBeVisible();
+    expect(screen.queryByText("SD-001 抗体项目")).not.toBeInTheDocument();
   });
 });

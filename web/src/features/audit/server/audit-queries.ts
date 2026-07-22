@@ -20,6 +20,8 @@ const actionLabels: Record<string, string> = {
   NODE_AUTO_ADVANCED: "自动推进节点",
   NODE_PLANNED_DATE_CHANGED: "更新计划时间",
   NODE_ACTUAL_DATE_CHANGED: "更新完成时间",
+  PROJECT_COMPLETED: "完成项目",
+  PROJECT_RESTORED: "恢复项目",
 };
 
 const fieldLabels: Record<string, string> = {

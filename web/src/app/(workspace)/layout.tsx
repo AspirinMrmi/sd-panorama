@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Role } from "@/generated/prisma/enums";
 import { auth } from "@/auth";
+import { WorkspaceNavigation } from "./workspace-navigation";
 
 type NavigationItem = {
   label: string;
@@ -12,7 +13,7 @@ type NavigationItem = {
 const navigation: NavigationItem[] = [
   { label: "我的项目", href: "/projects" },
   { label: "团队项目", href: "/team-projects", roles: ["SUPERVISOR"] },
-  { label: "已完成项目", href: "/completed-projects" },
+  { label: "已完成项目", href: "/completed" },
   { label: "节点模板", href: "/templates" },
   { label: "团队管理", href: "/team", roles: ["ADMIN"] },
 ];
@@ -33,25 +34,7 @@ export default async function WorkspaceLayout({
         <Link href="/projects" className="text-sm font-bold text-blue-800">
           SD 项目工作台
         </Link>
-        <nav className="ml-10 flex h-full items-center gap-7" aria-label="工作台主导航">
-          {visibleNavigation.map((item) => {
-            const active = item.href === "/projects";
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={
-                  active
-                    ? "flex h-full items-center border-b-2 border-blue-600 text-[13px] font-semibold text-blue-700"
-                    : "flex h-full items-center border-b-2 border-transparent text-[13px] text-slate-500 hover:text-slate-800"
-                }
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
+        <WorkspaceNavigation items={visibleNavigation} />
         <div
           className="ml-auto grid size-7 place-items-center rounded-full bg-blue-50 text-[11px] font-bold text-blue-700"
           title={session.user.name ?? "当前用户"}
