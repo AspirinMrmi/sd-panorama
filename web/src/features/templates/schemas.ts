@@ -1,0 +1,18 @@
+import { z } from "zod";
+
+const templateNameSchema = z.string().trim().min(1).max(120);
+const templateNodeNameSchema = z.string().trim().min(1).max(80);
+
+export const createTemplateSchema = z.object({
+  name: templateNameSchema,
+  nodes: z.array(templateNodeNameSchema).min(1).max(20),
+});
+
+export const updateTemplateSchema = createTemplateSchema.extend({
+  id: z.string().cuid(),
+});
+
+export const deleteTemplateSchema = z.string().cuid();
+
+export type CreateTemplateInput = z.input<typeof createTemplateSchema>;
+export type UpdateTemplateInput = z.input<typeof updateTemplateSchema>;
