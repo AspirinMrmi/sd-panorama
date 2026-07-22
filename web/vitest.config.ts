@@ -4,6 +4,17 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
-  test: { environment: "jsdom", globals: true, setupFiles: ["./src/test/setup.ts"] },
-  resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
+  test: {
+    environment: "jsdom",
+    globals: true,
+    setupFiles: ["./src/test/setup.ts"],
+    server: { deps: { inline: ["next-auth"] } },
+  },
+  resolve: {
+    alias: {
+      "@": path.resolve(__dirname, "./src"),
+      "next/headers": path.resolve(__dirname, "./node_modules/next/headers.js"),
+      "next/server": path.resolve(__dirname, "./node_modules/next/server.js"),
+    },
+  },
 });
