@@ -3,11 +3,17 @@ import { pathToFileURL } from "node:url";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { hash } from "bcryptjs";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { validateDemoSeedEnvironment } from "./database-safety";
 
 const seedUsers = [
-  { name: "系统管理员", login: "admin", role: "ADMIN" },
-  { name: "林悦", login: "supervisor", role: "SUPERVISOR" },
-  { name: "王明", login: "member", role: "MEMBER" },
+  { id: "e2e-admin-user", name: "系统管理员", login: "admin", role: "ADMIN" },
+  {
+    id: "e2e-supervisor-user",
+    name: "林悦",
+    login: "supervisor",
+    role: "SUPERVISOR",
+  },
+  { id: "e2e-member-user", name: "王明", login: "member", role: "MEMBER" },
 ] as const;
 
 const teamName = "百奥赛图 SD 试用团队";
@@ -101,7 +107,9 @@ async function resetE2eProject(db: PrismaClient, input: {
 export async function resetCompletionFixture(
   db: PrismaClient,
   fixtureName: CompletionFixtureName,
+  env: NodeJS.ProcessEnv = process.env,
 ) {
+  validateDemoSeedEnvironment(env);
   const fixture = completionFixtures[fixtureName];
   const [member, template] = await Promise.all([
     db.user.findUnique({ where: { login: "member" } }),
@@ -137,7 +145,35 @@ export async function resetCompletionFixture(
   });
 }
 
-export async function seedDatabase(db: PrismaClient) {
+export async function seedDatabase(
+  db: PrismaClient,
+  env: NodeJS.ProcessEnv = process.env,
+) {
+  validateDemoSeedEnvironment(env);
+  const existingSeedIdentities = await db.user.findMany({
+    where: {
+      OR: [
+        { id: { in: seedUsers.map((user) => user.id) } },
+        { login: { in: seedUsers.map((user) => user.login) } },
+      ],
+    },
+    select: { id: true, login: true },
+  });
+  for (const existing of existingSeedIdentities) {
+    const expectedByLogin = seedUsers.find(
+      (fixture) => fixture.login === existing.login,
+    );
+    if (expectedByLogin && expectedByLogin.id !== existing.id) {
+      throw new Error(
+        `Refusing to overwrite non-fixture seed login: ${existing.login}`,
+      );
+    }
+    const expectedById = seedUsers.find((fixture) => fixture.id === existing.id);
+    if (expectedById && expectedById.login !== existing.login) {
+      throw new Error(`Refusing to reuse seed fixture id: ${existing.id}`);
+    }
+  }
+
   const passwordHash = await hash(developmentPassword, 12);
   const team = await db.team.upsert({
     where: { id: "seed-team" },
@@ -148,13 +184,14 @@ export async function seedDatabase(db: PrismaClient) {
   const users = await Promise.all(
     seedUsers.map((user) =>
       db.user.upsert({
-        where: { login: user.login },
+        where: { id: user.id },
         update: {
           name: user.name,
           passwordHash,
           role: user.role,
           active: true,
           teamId: team.id,
+          sessionVersion: { increment: 1 },
         },
         create: {
           ...user,
@@ -257,12 +294,13 @@ export async function seedDatabase(db: PrismaClient) {
   for (const fixtureName of Object.keys(
     completionFixtures,
   ) as CompletionFixtureName[]) {
-    await resetCompletionFixture(db, fixtureName);
+    await resetCompletionFixture(db, fixtureName, env);
   }
 }
 
 async function runSeed() {
-  const db = createSeedClient();
+  const connectionString = validateDemoSeedEnvironment(process.env);
+  const db = createSeedClient(connectionString);
   try {
     await seedDatabase(db);
   } finally {

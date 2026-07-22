@@ -27,12 +27,16 @@ describe("container runtime contract", () => {
     const packageJson = JSON.parse(readWebFile("package.json")) as {
       dependencies: Record<string, string>;
       devDependencies: Record<string, string>;
+      scripts: Record<string, string>;
     };
 
     expect(packageJson.dependencies).toHaveProperty("prisma");
     expect(packageJson.dependencies).toHaveProperty("tsx");
     expect(packageJson.devDependencies).not.toHaveProperty("prisma");
     expect(packageJson.devDependencies).not.toHaveProperty("tsx");
+    expect(packageJson.scripts["bootstrap:admin"]).toBe(
+      "tsx prisma/bootstrap-admin.ts",
+    );
     expect(dockerfile).toContain("FROM base AS prod-deps");
     expect(dockerfile).toContain("npm ci --omit=dev");
     expect(dockerfile).toContain("/app/src/generated/prisma ./src/generated/prisma");
@@ -92,6 +96,7 @@ describe("portable deployment configuration", () => {
     const env = { ...process.env };
     delete env.TEST_DATABASE_URL;
     env.E2E_ALLOW_DATABASE_RESET = "true";
+    env.SEED_DEMO_DATA = "true";
     const result = spawnSync(
       process.execPath,
       [tsxCli, "e2e/prepare-database.ts"],
@@ -149,6 +154,7 @@ describe("portable deployment configuration", () => {
     expect(e2eRunner).toContain("Dockerfile.e2e");
     expect(e2eRunner).toContain("TEST_DATABASE_URL:");
     expect(e2eRunner).toContain('E2E_ALLOW_DATABASE_RESET: "true"');
+    expect(e2eRunner).toContain('SEED_DEMO_DATA: "true"');
     expect(e2eRunner).toContain("db-e2e:");
     expect(e2eRunner).not.toMatch(/^\s+ports:/m);
 
@@ -178,8 +184,16 @@ describe("portable deployment configuration", () => {
 
   it("documents empty-database initialization and non-empty baselining", () => {
     const readme = readFileSync(path.join(repositoryRoot, "README.md"), "utf8");
+    const emptyDatabaseSection = readme.slice(
+      readme.indexOf("### 空数据库初始化"),
+      readme.indexOf("### 已有 db push 或非空数据库"),
+    );
 
     expect(readme).toContain("仅适用于空数据库");
+    expect(emptyDatabaseSection).toContain("npm run bootstrap:admin");
+    expect(emptyDatabaseSection).not.toContain("npm run db:seed");
+    expect(readme).toContain("SEED_DEMO_DATA=true");
+    expect(readme).not.toContain("初始密码均为 `ChangeMe123!`");
     expect(readme).toContain(
       "prisma migrate resolve --applied 20260722000000_init",
     );

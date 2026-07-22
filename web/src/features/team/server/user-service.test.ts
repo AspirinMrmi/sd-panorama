@@ -17,6 +17,7 @@ type StoredUser = {
   passwordHash: string;
   role: Role;
   active: boolean;
+  sessionVersion: number;
   teamId: string;
   createdAt: Date;
   updatedAt: Date;
@@ -57,6 +58,7 @@ const { state, transaction, dbMock } = vi.hoisted(() => {
         const user: StoredUser = {
           id: `user-${state.nextId++}`,
           active: true,
+          sessionVersion: 0,
           createdAt: now,
           updatedAt: now,
           ...data,
@@ -69,6 +71,23 @@ const { state, transaction, dbMock } = vi.hoisted(() => {
         if (!user) throw new Error("missing test user");
         Object.assign(user, data, { updatedAt: new Date("2026-07-22T09:00:00.000Z") });
         return safeSelect(user, select);
+      }),
+      updateMany: vi.fn(async ({ where, data }) => {
+        const user = state.users.find((candidate) => matches(candidate, where));
+        if (!user) return { count: 0 };
+        const nextData = { ...data };
+        if (
+          typeof nextData.sessionVersion === "object" &&
+          nextData.sessionVersion !== null &&
+          "increment" in nextData.sessionVersion
+        ) {
+          user.sessionVersion += Number(nextData.sessionVersion.increment);
+          delete nextData.sessionVersion;
+        }
+        Object.assign(user, nextData, {
+          updatedAt: new Date("2026-07-22T09:00:00.000Z"),
+        });
+        return { count: 1 };
       }),
     },
   };
@@ -100,6 +119,7 @@ function addUser(overrides: Partial<StoredUser> = {}) {
     passwordHash: "old-hash",
     role: "MEMBER",
     active: true,
+    sessionVersion: 0,
     teamId: "team-1",
     createdAt: now,
     updatedAt: now,
@@ -211,6 +231,12 @@ describe("team user service", () => {
 
     expect(updated).toMatchObject({ id: "member-1", role: "SUPERVISOR" });
     expect(updated).not.toHaveProperty("passwordHash");
+    expect(updated).not.toHaveProperty("sessionVersion");
+    expect(state.users.find((user) => user.id === "member-1")?.sessionVersion).toBe(1);
+    expect(transaction.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "member-1", teamId: "team-1", sessionVersion: 0 },
+      data: { role: "SUPERVISOR", sessionVersion: { increment: 1 } },
+    });
     expect(dbMock.$transaction).toHaveBeenCalledWith(
       expect.any(Function),
       { isolationLevel: "Serializable" },
@@ -241,7 +267,9 @@ describe("team user service", () => {
 
     const stored = state.users.find((user) => user.id === "member-1")!;
     expect(await compare("A-new-password-123", stored.passwordHash)).toBe(true);
+    expect(stored.sessionVersion).toBe(1);
     expect(updated).not.toHaveProperty("passwordHash");
+    expect(updated).not.toHaveProperty("sessionVersion");
   });
 
   it("rejects a multi-byte reset password over the bcrypt byte limit", async () => {
@@ -266,6 +294,7 @@ describe("team user service", () => {
 
     expect(await setUserActive(admin, "member-1", false)).toMatchObject({ active: false });
     expect(await setUserActive(admin, "member-1", true)).toMatchObject({ active: true });
+    expect(state.users.find((user) => user.id === "member-1")?.sessionVersion).toBe(2);
     expect(dbMock.$transaction).toHaveBeenCalledWith(
       expect.any(Function),
       { isolationLevel: "Serializable" },

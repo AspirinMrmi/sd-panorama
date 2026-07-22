@@ -32,6 +32,7 @@ describe("authorizeCredentials", () => {
       passwordHash: await hash("ChangeMe123!", 4),
       role: "MEMBER",
       teamId: "team-1",
+      sessionVersion: 3,
       active: true,
     });
 
@@ -40,6 +41,7 @@ describe("authorizeCredentials", () => {
     ).resolves.toEqual({
       id: "user-1",
       name: "正常成员",
+      sessionVersion: 3,
     });
   });
 
@@ -50,6 +52,7 @@ describe("authorizeCredentials", () => {
       id: "user-1",
       name: "正常成员",
       passwordHash: await hash(storedPassword, 4),
+      sessionVersion: 0,
       active: true,
     });
 
@@ -70,11 +73,12 @@ describe("authorizeCredentials", () => {
       id: "user-1",
       name: "旧账号",
       passwordHash: await hash("old-pass", 4),
+      sessionVersion: 5,
       active: true,
     });
 
     await expect(
       authorizeCredentials({ login: "legacy.member", password: "old-pass" }),
-    ).resolves.toEqual({ id: "user-1", name: "旧账号" });
+    ).resolves.toEqual({ id: "user-1", name: "旧账号", sessionVersion: 5 });
   });
 });

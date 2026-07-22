@@ -22,11 +22,16 @@ export async function authorizeCredentials(credentials: unknown) {
       name: true,
       passwordHash: true,
       active: true,
+      sessionVersion: true,
     },
   });
 
   if (!user?.active) return null;
   if (!(await compare(parsed.data.password, user.passwordHash))) return null;
 
-  return { id: user.id, name: user.name };
+  return {
+    id: user.id,
+    name: user.name,
+    sessionVersion: user.sessionVersion,
+  };
 }

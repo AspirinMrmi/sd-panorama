@@ -5,6 +5,7 @@ import { prepareE2eDatabase } from "../../e2e/prepare-database";
 const safeEnvironment: NodeJS.ProcessEnv = {
   NODE_ENV: "test",
   E2E_ALLOW_DATABASE_RESET: "true",
+  SEED_DEMO_DATA: "true",
   TEST_DATABASE_URL:
     "postgresql://e2e_user:test-password@db-e2e:5432/sd_projects_test",
   DATABASE_URL:
@@ -259,6 +260,18 @@ describe("E2E database reset guard", () => {
     expect(runCommand).not.toHaveBeenCalled();
   });
 
+  it("rejects a missing demo seed permit before spawning database commands", () => {
+    const runCommand = vi.fn();
+
+    expect(() =>
+      prepareE2eDatabase(
+        { ...safeEnvironment, SEED_DEMO_DATA: undefined },
+        runCommand,
+      ),
+    ).toThrow("SEED_DEMO_DATA=true is required");
+    expect(runCommand).not.toHaveBeenCalled();
+  });
+
   it("runs migrate and seed only for a permitted isolated test database", () => {
     const runCommand = vi.fn();
 
@@ -273,6 +286,7 @@ describe("E2E database reset guard", () => {
         env: expect.objectContaining({
           NODE_ENV: "test",
           DATABASE_URL: safeEnvironment.TEST_DATABASE_URL,
+          SEED_DEMO_DATA: "true",
         }),
       }),
     );

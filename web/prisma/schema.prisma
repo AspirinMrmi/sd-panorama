@@ -43,6 +43,7 @@ model User {
   passwordHash     String
   role             Role          @default(MEMBER)
   active           Boolean       @default(true)
+  sessionVersion   Int           @default(0)
   teamId           String
   team             Team          @relation(fields: [teamId], references: [id])
   ownedProjects    Project[]     @relation("ProjectOwner")

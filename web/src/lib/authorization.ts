@@ -43,18 +43,40 @@ export function isAuthenticationError(
 }
 
 export const requireUser = cache(async (): Promise<Actor> => {
-  const { auth } = await import("@/auth");
-  const session = await auth();
+  const { readSessionToken } = await import(
+    "@/features/auth/server/read-session-token"
+  );
+  const token = await readSessionToken();
 
-  if (!session?.user?.id) throw new AuthenticationError();
+  if (
+    !token ||
+    typeof token.id !== "string" ||
+    typeof token.sessionVersion !== "number" ||
+    !Number.isInteger(token.sessionVersion) ||
+    token.sessionVersion < 0
+  ) {
+    throw new AuthenticationError();
+  }
 
   const { db } = await import("@/lib/db");
   const user = await db.user.findUnique({
-    where: { id: session.user.id },
-    select: { id: true, name: true, role: true, teamId: true, active: true },
+    where: { id: token.id },
+    select: {
+      id: true,
+      name: true,
+      role: true,
+      teamId: true,
+      active: true,
+      sessionVersion: true,
+    },
   });
 
-  if (!user?.active) throw new AuthenticationError();
+  if (
+    !user?.active ||
+    user.sessionVersion !== token.sessionVersion
+  ) {
+    throw new AuthenticationError();
+  }
 
   return {
     id: user.id,

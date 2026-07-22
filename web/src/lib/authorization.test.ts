@@ -10,39 +10,56 @@ import {
 } from "./authorization";
 import { createUser } from "@/features/team/server/user-service";
 
-const { authMock, findUnique } = vi.hoisted(() => ({
-  authMock: vi.fn(),
+const { readSessionTokenMock, findUnique } = vi.hoisted(() => ({
+  readSessionTokenMock: vi.fn(),
   findUnique: vi.fn(),
 }));
 
-vi.mock("@/auth", () => ({ auth: authMock }));
+vi.mock("@/features/auth/server/read-session-token", () => ({
+  readSessionToken: readSessionTokenMock,
+}));
 vi.mock("@/lib/db", () => ({ db: { user: { findUnique } } }));
 
 describe("requireUser", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  function staleSession(role: Actor["role"] = "ADMIN", teamId = "old-team") {
+  function staleSession(
+    role: Actor["role"] = "ADMIN",
+    teamId = "old-team",
+    sessionVersion = 0,
+  ) {
     return {
-      user: { id: "user-1", name: "旧会话", role, teamId },
-      expires: "2099-01-01T00:00:00.000Z",
+      id: "user-1",
+      name: "旧会话",
+      role,
+      teamId,
+      sessionVersion,
     };
   }
 
   it("uses the database role and team instead of stale JWT claims", async () => {
-    authMock.mockResolvedValue(staleSession("ADMIN", "team-1"));
+    readSessionTokenMock.mockResolvedValue(staleSession("ADMIN", "team-1"));
     findUnique.mockResolvedValue({
       id: "user-1",
       name: "当前成员",
       role: "MEMBER",
       teamId: "team-2",
       active: true,
+      sessionVersion: 0,
     });
 
     const actor = await requireUser();
 
     expect(findUnique).toHaveBeenCalledWith({
       where: { id: "user-1" },
-      select: { id: true, name: true, role: true, teamId: true, active: true },
+      select: {
+        id: true,
+        name: true,
+        role: true,
+        teamId: true,
+        active: true,
+        sessionVersion: true,
+      },
     });
     expect(actor).toEqual({
       id: "user-1",
@@ -57,13 +74,14 @@ describe("requireUser", () => {
   });
 
   it("rejects an admin service after the database has downgraded the old JWT admin", async () => {
-    authMock.mockResolvedValue(staleSession("ADMIN", "team-1"));
+    readSessionTokenMock.mockResolvedValue(staleSession("ADMIN", "team-1"));
     findUnique.mockResolvedValue({
       id: "user-1",
       name: "已降级成员",
       role: "MEMBER",
       teamId: "team-1",
       active: true,
+      sessionVersion: 0,
     });
 
     await expect(
@@ -77,13 +95,14 @@ describe("requireUser", () => {
   });
 
   it("rejects template supervision after a stale supervisor is demoted or moved", async () => {
-    authMock.mockResolvedValue(staleSession("SUPERVISOR", "team-1"));
+    readSessionTokenMock.mockResolvedValue(staleSession("SUPERVISOR", "team-1"));
     findUnique.mockResolvedValue({
       id: "user-1",
       name: "已调整成员",
       role: "MEMBER",
       teamId: "team-2",
       active: true,
+      sessionVersion: 0,
     });
 
     const actor = await requireUser();
@@ -91,13 +110,14 @@ describe("requireUser", () => {
   });
 
   it("applies a current supervisor promotion to template permissions", async () => {
-    authMock.mockResolvedValue(staleSession("MEMBER", "team-1"));
+    readSessionTokenMock.mockResolvedValue(staleSession("MEMBER", "team-1"));
     findUnique.mockResolvedValue({
       id: "user-1",
       name: "当前主管",
       role: "SUPERVISOR",
       teamId: "team-2",
       active: true,
+      sessionVersion: 0,
     });
 
     const actor = await requireUser();
@@ -105,43 +125,59 @@ describe("requireUser", () => {
   });
 
   it("prevents a disabled stale admin from obtaining an actor to reactivate itself", async () => {
-    authMock.mockResolvedValue(staleSession());
+    readSessionTokenMock.mockResolvedValue(staleSession());
     findUnique.mockResolvedValue({
       id: "user-1",
       name: "停用管理员",
       role: "ADMIN",
       teamId: "old-team",
       active: false,
+      sessionVersion: 1,
+    });
+
+    await expect(requireUser()).rejects.toEqual(new AuthenticationError());
+  });
+
+  it("rejects an active user when the JWT session version is stale", async () => {
+    readSessionTokenMock.mockResolvedValue(staleSession("MEMBER", "team-1", 2));
+    findUnique.mockResolvedValue({
+      id: "user-1",
+      name: "已重置密码成员",
+      role: "MEMBER",
+      teamId: "team-1",
+      active: true,
+      sessionVersion: 3,
     });
 
     await expect(requireUser()).rejects.toEqual(new AuthenticationError());
   });
 
   it("rejects a deleted user and a session without a stable user id", async () => {
-    authMock.mockResolvedValueOnce(staleSession());
+    readSessionTokenMock.mockResolvedValueOnce(staleSession());
     findUnique.mockResolvedValueOnce(null);
     await expect(requireUser()).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
 
-    authMock.mockResolvedValueOnce(null);
+    readSessionTokenMock.mockResolvedValueOnce(null);
     await expect(requireUser()).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
   });
 
   it("propagates a database failure for a valid session", async () => {
     const databaseError = new Error("database unavailable");
-    authMock.mockResolvedValue(staleSession("MEMBER", "team-1"));
+    readSessionTokenMock.mockResolvedValue(staleSession("MEMBER", "team-1"));
     findUnique.mockRejectedValue(databaseError);
 
     await expect(requireUser()).rejects.toBe(databaseError);
   });
 
   it("keeps a current active member working", async () => {
-    authMock.mockResolvedValue(staleSession("MEMBER", "team-1"));
+    readSessionTokenMock.mockResolvedValue(staleSession("MEMBER", "team-1"));
     findUnique.mockResolvedValue({
       id: "user-1",
       name: "当前成员",
       role: "MEMBER",
       teamId: "team-1",
       active: true,
+      sessionVersion: 0,
     });
 
     await expect(requireUser()).resolves.toEqual({

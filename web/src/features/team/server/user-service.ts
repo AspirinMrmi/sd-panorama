@@ -35,7 +35,8 @@ export type UserServiceErrorCode =
   | "USER_NOT_FOUND"
   | "CANNOT_DISABLE_SELF"
   | "CANNOT_DEMOTE_SELF"
-  | "LAST_ACTIVE_ADMIN";
+  | "LAST_ACTIVE_ADMIN"
+  | "USER_VERSION_CONFLICT";
 
 export class UserServiceError extends Error {
   constructor(readonly code: UserServiceErrorCode) {
@@ -106,7 +107,7 @@ export async function updateUserRole(
     async (transaction) => {
       const target = await transaction.user.findFirst({
         where: { id: targetId, teamId: actor.teamId },
-        select: { id: true, role: true, active: true },
+        select: { id: true, role: true, active: true, sessionVersion: true },
       });
       if (!target) throw new UserServiceError("USER_NOT_FOUND");
 
@@ -120,11 +121,26 @@ export async function updateUserRole(
         if (activeAdminCount <= 1) throw new UserServiceError("LAST_ACTIVE_ADMIN");
       }
 
-      return transaction.user.update({
-        where: { id: target.id },
-        data: { role: nextRole },
+      if (target.role !== nextRole) {
+        const updated = await transaction.user.updateMany({
+          where: {
+            id: target.id,
+            teamId: actor.teamId,
+            sessionVersion: target.sessionVersion,
+          },
+          data: { role: nextRole, sessionVersion: { increment: 1 } },
+        });
+        if (updated.count !== 1) {
+          throw new UserServiceError("USER_VERSION_CONFLICT");
+        }
+      }
+
+      const user = await transaction.user.findFirst({
+        where: { id: target.id, teamId: actor.teamId },
         select: safeUserSelect,
       });
+      if (!user) throw new UserServiceError("USER_NOT_FOUND");
+      return user;
     },
     { isolationLevel: "Serializable" },
   );
@@ -143,15 +159,30 @@ export async function resetPassword(
   return db.$transaction(async (transaction) => {
     const target = await transaction.user.findFirst({
       where: { id: targetId, teamId: actor.teamId },
-      select: { id: true },
+      select: { id: true, sessionVersion: true },
     });
     if (!target) throw new UserServiceError("USER_NOT_FOUND");
 
-    return transaction.user.update({
-      where: { id: target.id },
-      data: { passwordHash: await hash(nextPassword, 12) },
+    const updated = await transaction.user.updateMany({
+      where: {
+        id: target.id,
+        teamId: actor.teamId,
+        sessionVersion: target.sessionVersion,
+      },
+      data: {
+        passwordHash: await hash(nextPassword, 12),
+        sessionVersion: { increment: 1 },
+      },
+    });
+    if (updated.count !== 1) {
+      throw new UserServiceError("USER_VERSION_CONFLICT");
+    }
+    const user = await transaction.user.findFirst({
+      where: { id: target.id, teamId: actor.teamId },
       select: safeUserSelect,
     });
+    if (!user) throw new UserServiceError("USER_NOT_FOUND");
+    return user;
   });
 }
 
@@ -168,7 +199,7 @@ export async function setUserActive(
     async (transaction) => {
       const target = await transaction.user.findFirst({
         where: { id: targetId, teamId: actor.teamId },
-        select: { id: true, role: true, active: true },
+        select: { id: true, role: true, active: true, sessionVersion: true },
       });
       if (!target) throw new UserServiceError("USER_NOT_FOUND");
 
@@ -182,11 +213,26 @@ export async function setUserActive(
         if (activeAdminCount <= 1) throw new UserServiceError("LAST_ACTIVE_ADMIN");
       }
 
-      return transaction.user.update({
-        where: { id: target.id },
-        data: { active },
+      if (target.active !== active) {
+        const updated = await transaction.user.updateMany({
+          where: {
+            id: target.id,
+            teamId: actor.teamId,
+            sessionVersion: target.sessionVersion,
+          },
+          data: { active, sessionVersion: { increment: 1 } },
+        });
+        if (updated.count !== 1) {
+          throw new UserServiceError("USER_VERSION_CONFLICT");
+        }
+      }
+
+      const user = await transaction.user.findFirst({
+        where: { id: target.id, teamId: actor.teamId },
         select: safeUserSelect,
       });
+      if (!user) throw new UserServiceError("USER_NOT_FOUND");
+      return user;
     },
     { isolationLevel: "Serializable" },
   );

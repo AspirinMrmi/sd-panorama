@@ -18,6 +18,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     jwt({ token, user }) {
       if (user?.id) {
         token.id = user.id;
+        token.sessionVersion = user.sessionVersion;
       }
 
       const legacyToken = token as typeof token & {

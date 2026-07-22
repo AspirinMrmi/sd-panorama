@@ -18,6 +18,7 @@ npm run db:generate
 - `DATABASE_URL`：本地开发 PostgreSQL 连接串。
 - `TEST_DATABASE_URL`：只供 E2E 使用的独立 PostgreSQL 数据库，不得指向生产库或共享业务库。
 - `E2E_ALLOW_DATABASE_RESET`：只有显式设为 `true` 才允许 E2E migrate、seed 或 fixture reset；平时保持 `false`。
+- `SEED_DEMO_DATA`：只有显式设为 `true` 才允许 demo/E2E seed；目标数据库名还必须以 `_test` 或 `_demo` 结尾。
 - `AUTH_SECRET`：至少 32 个随机字符，生产环境不得使用示例值。
 - `AUTH_TRUST_HOST=true`：仅在可信反向代理正确覆盖 Host/Forwarded 头时启用。
 - `APP_TIMEZONE=Asia/Shanghai`：首版固定团队时区。
@@ -33,10 +34,15 @@ initial migration **仅适用于空数据库**。新建数据库第一次初始�
 ```bash
 cd web
 npm run db:migrate:deploy
-npm run db:seed
+export BOOTSTRAP_ADMIN_LOGIN='your-admin-login'
+export BOOTSTRAP_ADMIN_NAME='首位管理员'
+read -s BOOTSTRAP_ADMIN_PASSWORD
+export BOOTSTRAP_ADMIN_PASSWORD
+npm run bootstrap:admin
+unset BOOTSTRAP_ADMIN_PASSWORD
 ```
 
-后续正常发布只执行已提交的 `npm run db:migrate:deploy`。生产环境禁止使用 `prisma db push`。
+`bootstrap:admin` 不含默认账号或密码，仅在指定 login 不存在且数据库中没有启用的管理员时创建账号；已有 login 永不更新。后续正常发布只执行已提交的 `npm run db:migrate:deploy`。生产环境禁止使用 `prisma db push`，也禁止运行 demo seed。
 
 ### 已有 db push 或非空数据库
 
@@ -64,17 +70,16 @@ npm run db:migrate:deploy
 
 该操作只写入 migration 历史，不会替代备份、drift 审核或恢复演练。
 
-## Seed 账号
+## Demo / E2E Seed
 
-`npm run db:seed` 可重复执行，会创建或更新以下试用账号，初始密码均为 `ChangeMe123!`：
+`npm run db:seed` 仅用于自动化测试或隔离 demo 数据库。执行前必须同时满足：
 
-| 账号 | 角色 |
-| --- | --- |
-| `member` | SD 成员 |
-| `supervisor` | SD 主管 |
-| `admin` | 系统管理员 |
+- `SEED_DEMO_DATA=true`。
+- 数据库名严格以 `_test` 或 `_demo` 结尾；`production`、`staging` 和普通业务库名会在任何 mutation 前拒绝。
+- `_test` 数据库还必须设置 `E2E_ALLOW_DATABASE_RESET=true`。
+- 与 `APPLICATION_DATABASE_URL` 指向同一 host、port 和 database 时拒绝。
 
-首次登录后必须由管理员立即重置全部 seed 密码。不得在生产环境保留默认密码。Seed 会把固定的 `e2e-*` fixture 恢复到确定状态，因此只能在开发、测试或专用验收数据库执行。
+Seed 用户使用稳定的 `e2e-*` ID 标识。若同名 login 已属于其他账号，seed 会在写入团队、用户或 fixture 前退出，绝不会覆盖其密码、角色、团队或启停状态。生产空库必须使用上一节的 `bootstrap:admin`。
 
 ## 测试
 
@@ -86,12 +91,13 @@ npm run lint
 npm run build
 npx playwright install chromium
 npx playwright test --list
-E2E_ALLOW_DATABASE_RESET=true npm run test:e2e
+SEED_DEMO_DATA=true E2E_ALLOW_DATABASE_RESET=true npm run test:e2e
 ```
 
 `npm run test:e2e` 的 pretest 会读取 `.env.local` 或进程环境，自动对 `TEST_DATABASE_URL` 执行 `prisma migrate deploy` 和 seed，再启动连接同一数据库的 Next.js。任何命令执行前必须同时满足以下 guard：
 
 - `E2E_ALLOW_DATABASE_RESET` 必须精确为 `true`。
+- `SEED_DEMO_DATA` 必须精确为 `true`。
 - 测试数据库名必须以 `_test` 结尾；`production`、`staging` 和普通业务库名均会被拒绝。
 - `TEST_DATABASE_URL` 和应用库 URL 的 query 仅允许唯一的 `sslmode`、`schema`、`application_name`、`connect_timeout`。`schema` 经 query 解码后必须精确为小写 `public`；缺省也表示 `public`。其余三项只控制 TLS 模式、连接超时或连接标识，不改变 host、port、database 或用户身份。
 - `host`、`hostaddr`、`port`、`db`、`dbname`、`database`、`service`、`user`、`password` 等 routing/身份覆盖，以及任何未知 key，均在 key 大小写和百分号解码后拒绝；任何重复 key 也拒绝。
@@ -103,7 +109,7 @@ E2E_ALLOW_DATABASE_RESET=true npm run test:e2e
 Playwright 使用真实登录、真实路由和 seeded PostgreSQL，不提供 API stub。套件使用 Chromium、默认视口 `1440x1000`、单 worker；completion 用例在每次 retry/repeat attempt 前由 Node 侧 helper 单独重置自己的 fixture。数据库环境可用时应额外执行：
 
 ```bash
-E2E_ALLOW_DATABASE_RESET=true npm run test:e2e -- --repeat-each=2
+SEED_DEMO_DATA=true E2E_ALLOW_DATABASE_RESET=true npm run test:e2e -- --repeat-each=2
 ```
 
 默认由 Playwright 启动本地 WebServer，且不会复用偶然占用 3000 端口的服务。若要测试已经启动的外部服务，必须显式设置：
@@ -112,6 +118,7 @@ E2E_ALLOW_DATABASE_RESET=true npm run test:e2e -- --repeat-each=2
 PLAYWRIGHT_EXTERNAL_SERVER=1 \
 PLAYWRIGHT_BASE_URL=https://test.example.internal \
 TEST_DATABASE_URL=postgresql://.../sd_projects_test \
+SEED_DEMO_DATA=true \
 E2E_ALLOW_DATABASE_RESET=true \
 npm run test:e2e
 ```
@@ -135,13 +142,17 @@ docker compose ps
 
 PostgreSQL 不发布宿主机 5432 端口，只在 Compose 内部网络供 Web 访问。Web 镜像基于 `node:24-bookworm-slim`，统一安装 Prisma 所需 OpenSSL/CA，使用 production dependencies 和非 root 用户运行。entrypoint 先执行 `prisma migrate deploy`，成功后以 `exec` 启动 Next.js，保证停止信号传给主进程；不会自动 seed，也不会执行 `db push`。
 
-需要试用数据时，只在空白或专用测试部署执行以下实际 runner 命令：
+生产首次部署可在实际 runner 中执行一次 bootstrap，三个变量均须由部署方提供，密码不得使用示例值：
 
 ```bash
-docker compose run --rm web npm run db:seed
+docker compose run --rm \
+  -e BOOTSTRAP_ADMIN_LOGIN \
+  -e BOOTSTRAP_ADMIN_NAME \
+  -e BOOTSTRAP_ADMIN_PASSWORD \
+  web npm run bootstrap:admin
 ```
 
-Runner 包含 Prisma CLI、tsx、`prisma/seed.ts`、`prisma.config.ts`、`tsconfig.json` 和生成的 Prisma Client。接入已有非空库前必须先完成上文 baseline，不能直接启动容器。
+Runner 包含 Prisma CLI、tsx、bootstrap 脚本、`prisma.config.ts`、`tsconfig.json` 和生成的 Prisma Client。接入已有非空库前必须先完成上文 baseline，不能直接启动容器。Demo seed 只能连接另建的 `_demo`/`_test` 数据库，并显式设置对应安全开关。
 
 ### Compose 一键 E2E
 
@@ -151,7 +162,7 @@ Runner 包含 Prisma CLI、tsx、`prisma/seed.ts`、`prisma.config.ts`、`tsconf
 docker compose --profile e2e run --rm e2e
 ```
 
-该命令只启动目标 `e2e` 及其依赖 `db-e2e`。测试镜像固定为与 lockfile `@playwright/test` 匹配的官方 `v1.61.1-noble`，包含 Chromium、dev dependencies、源码、Prisma schema/migrations 和测试。容器内 Playwright WebServer 启动真实 Next.js，并只连接 `db-e2e/sd_projects_test`；prepare 会先 migrate 和幂等 seed。它不连接或修改生产 `db`，`db-e2e` 也没有宿主端口。
+该命令只启动目标 `e2e` 及其依赖 `db-e2e`。测试镜像固定为与 lockfile `@playwright/test` 匹配的官方 `v1.61.1-noble`，包含 Chromium、dev dependencies、源码、Prisma schema/migrations 和测试。容器内 Playwright WebServer 启动真实 Next.js，并只连接 `db-e2e/sd_projects_test`；profile 显式设置 `SEED_DEMO_DATA=true` 和 reset permit，prepare 会先 migrate 和幂等 seed。它不连接或修改生产 `db`，`db-e2e` 也没有宿主端口。
 
 `--rm` 会在测试退出后删除 E2E runner。测试数据库容器及其容器内数据使用以下命令清理，不会删除生产 `postgres_data` 卷：
 

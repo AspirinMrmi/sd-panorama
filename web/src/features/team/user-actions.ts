@@ -50,6 +50,7 @@ const errorMessages: Record<UserActionErrorCode, string> = {
   CANNOT_DISABLE_SELF: "不能停用当前登录账号",
   CANNOT_DEMOTE_SELF: "不能降低当前登录账号的管理员角色",
   LAST_ACTIVE_ADMIN: "团队必须至少保留一个启用中的管理员",
+  USER_VERSION_CONFLICT: "成员信息已被更新，请刷新后重试",
   UNAUTHENTICATED: "登录状态已失效，请重新登录",
   FORBIDDEN: "登录状态已失效，请重新登录",
   VALIDATION_ERROR: "请检查成员信息后重试",

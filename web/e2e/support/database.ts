@@ -12,7 +12,10 @@ export async function resetCompletionFixtureForAttempt(
 
   const db = createSeedClient(connectionString);
   try {
-    await resetCompletionFixture(db, fixtureName);
+    await resetCompletionFixture(db, fixtureName, {
+      ...process.env,
+      DATABASE_URL: connectionString,
+    });
   } finally {
     await db.$disconnect();
   }
