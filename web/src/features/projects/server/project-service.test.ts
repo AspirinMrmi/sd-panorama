@@ -301,6 +301,31 @@ describe("project creation", () => {
     });
   });
 
+  it("maps an insert-time unique constraint race to a duplicate project code", async () => {
+    const input = {
+      code: "BCT-26076",
+      name: "并发项目",
+      customer: "启明生物",
+      description: "",
+      templateId: null,
+    };
+    database.transaction.project.create.mockRejectedValueOnce({
+      code: "P2002",
+    });
+
+    await expect(createProject(supervisor, input)).rejects.toMatchObject({
+      code: "PROJECT_CODE_EXISTS",
+    });
+    expect(database.transaction.project.findUnique).toHaveBeenCalledWith({
+      where: {
+        teamId_code: { teamId: supervisor.teamId, code: input.code },
+      },
+      select: { id: true },
+    });
+    expect(database.transaction.project.create).toHaveBeenCalledOnce();
+    expect(database.state.projects).toHaveLength(0);
+  });
+
   it("creates a blank project with no nodes", async () => {
     const project = await createProject(supervisor, {
       code: "BCT-26075",
