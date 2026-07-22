@@ -1,6 +1,12 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Role } from "@/generated/prisma/enums";
+import {
+  loginPath,
+  safeCallbackUrl,
+  WORKSPACE_CALLBACK_HEADER,
+} from "@/features/auth/callback-url";
 import {
   isAuthenticationError,
   requireUser,
@@ -28,7 +34,12 @@ export default async function WorkspaceLayout({
   try {
     actor = await requireUser();
   } catch (error) {
-    if (isAuthenticationError(error)) redirect("/login");
+    if (isAuthenticationError(error)) {
+      const callbackUrl = safeCallbackUrl(
+        (await headers()).get(WORKSPACE_CALLBACK_HEADER),
+      );
+      redirect(loginPath(callbackUrl));
+    }
     throw error;
   }
 

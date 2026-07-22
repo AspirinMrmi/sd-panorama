@@ -30,18 +30,35 @@ describe("CompletionCelebration", () => {
     vi.useRealTimers();
   });
 
-  it("announces completion, runs confetti exactly once, and unmounts after two seconds", () => {
+  it("announces completion, offers both next steps, and ends animation after two seconds", () => {
     mockReducedMotion(false);
     render(<CompletionCelebration />);
 
     expect(screen.getByRole("status")).toHaveTextContent("项目已完成");
     expect(screen.getByRole("status")).toHaveAttribute("aria-live", "polite");
-    expect(confetti).toHaveBeenCalledOnce();
+    expect(screen.getByRole("link", { name: "查看已完成项目" })).toHaveAttribute(
+      "href",
+      "/completed",
+    );
+    expect(screen.getByRole("link", { name: "返回在行项目" })).toHaveAttribute(
+      "href",
+      "/projects",
+    );
+    expect(confetti).toHaveBeenCalledWith(
+      expect.objectContaining({ ticks: 120 }),
+    );
 
     act(() => vi.advanceTimersByTime(1999));
-    expect(screen.getByRole("status")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveAttribute(
+      "data-celebrating",
+      "true",
+    );
     act(() => vi.advanceTimersByTime(1));
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveAttribute(
+      "data-celebrating",
+      "false",
+    );
+    expect(screen.getByRole("link", { name: "查看已完成项目" })).toBeVisible();
   });
 
   it("keeps the static success status but skips animation under reduced motion", () => {

@@ -6,7 +6,6 @@ import {
   listTeamMemberOptions,
   listTeamTemplateOptions,
 } from "@/features/projects/server/project-queries";
-import { listProjectAudit } from "@/features/audit/server/audit-queries";
 import { ProjectTimeline } from "@/features/timeline/components/project-timeline";
 import { requireUser } from "@/lib/authorization";
 
@@ -69,15 +68,6 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
     typeof rawFilters.exception === "string"
       ? rawFilters.exception
       : undefined;
-  const auditByProjectId = Object.fromEntries(
-    await Promise.all(
-      projects.map(async (project) => [
-        project.id,
-        await listProjectAudit(actor, project.id),
-      ] as const),
-    ),
-  );
-
   return (
     <div className="flex min-h-full flex-col bg-slate-100">
       <div className="flex h-14 items-center border-b border-slate-200 bg-white px-4">
@@ -121,7 +111,6 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
             actorId={actor.id}
             projects={projects}
             members={members}
-            auditByProjectId={auditByProjectId}
           />
         </div>
       ) : (

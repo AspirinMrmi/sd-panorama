@@ -2,7 +2,10 @@ import { render, screen } from "@testing-library/react";
 import { requireUser } from "@/lib/authorization";
 import WorkspaceLayout from "./layout";
 
-const { redirectMock } = vi.hoisted(() => ({ redirectMock: vi.fn() }));
+const { headersMock, redirectMock } = vi.hoisted(() => ({
+  headersMock: vi.fn(),
+  redirectMock: vi.fn(),
+}));
 
 vi.mock("@/lib/authorization", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/authorization")>();
@@ -12,6 +15,7 @@ vi.mock("next/navigation", () => ({
   redirect: redirectMock,
   usePathname: () => "/projects",
 }));
+vi.mock("next/headers", () => ({ headers: headersMock }));
 
 function actor(role: "MEMBER" | "SUPERVISOR" | "ADMIN") {
   return {
@@ -22,7 +26,14 @@ function actor(role: "MEMBER" | "SUPERVISOR" | "ADMIN") {
 }
 
 describe("WorkspaceLayout team navigation", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    headersMock.mockResolvedValue(
+      new Headers({
+        "x-workspace-callback-url": "/projects?exception=overdue",
+      }),
+    );
+  });
 
   it("redirects only an unauthenticated request to login", async () => {
     vi.mocked(requireUser).mockRejectedValue({ code: "UNAUTHENTICATED" });
@@ -33,7 +44,26 @@ describe("WorkspaceLayout team navigation", () => {
     await expect(
       WorkspaceLayout({ children: <div>内容</div> }),
     ).rejects.toThrow("NEXT_REDIRECT");
-    expect(redirectMock).toHaveBeenCalledWith("/login");
+    expect(redirectMock).toHaveBeenCalledWith(
+      "/login?callbackUrl=%2Fprojects%3Fexception%3Doverdue",
+    );
+  });
+
+  it("falls back to projects when the callback header is unsafe", async () => {
+    headersMock.mockResolvedValue(
+      new Headers({ "x-workspace-callback-url": "//evil.example" }),
+    );
+    vi.mocked(requireUser).mockRejectedValue({ code: "UNAUTHENTICATED" });
+    redirectMock.mockImplementation(() => {
+      throw new Error("NEXT_REDIRECT");
+    });
+
+    await expect(
+      WorkspaceLayout({ children: <div>内容</div> }),
+    ).rejects.toThrow("NEXT_REDIRECT");
+    expect(redirectMock).toHaveBeenCalledWith(
+      "/login?callbackUrl=%2Fprojects",
+    );
   });
 
   it("propagates a database failure without redirecting", async () => {

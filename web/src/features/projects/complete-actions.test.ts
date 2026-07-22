@@ -113,4 +113,25 @@ describe("project completion actions", () => {
     });
     expect(completeProject).not.toHaveBeenCalled();
   });
+
+  it("returns a distinct result when the session expires at mutation time", async () => {
+    vi.mocked(requireUser).mockRejectedValue({ code: "UNAUTHENTICATED" });
+
+    await expect(completeProjectAction(input)).resolves.toEqual({
+      ok: false,
+      code: "UNAUTHENTICATED",
+      message: "登录状态已失效，请重新登录",
+    });
+    expect(completeProject).not.toHaveBeenCalled();
+  });
+
+  it("does not turn an unexpected failure into an authentication result", async () => {
+    vi.mocked(completeProject).mockRejectedValue(new Error("database offline"));
+
+    await expect(completeProjectAction(input)).resolves.toEqual({
+      ok: false,
+      code: "SAVE_FAILED",
+      message: "操作失败，请重试",
+    });
+  });
 });

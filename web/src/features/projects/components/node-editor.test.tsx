@@ -1,11 +1,18 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
+import { redirectToLogin } from "@/features/auth/client/redirect-to-login";
 import { NodeEditor } from "./node-editor";
 
 vi.mock("sonner", () => ({
   toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
 }));
+vi.mock("@/features/auth/client/redirect-to-login", async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import("@/features/auth/client/redirect-to-login")
+  >();
+  return { ...actual, redirectToLogin: vi.fn() };
+});
 
 const nodes = [
   {
@@ -58,7 +65,6 @@ describe("NodeEditor", () => {
           { id: "node-1", sortOrder: 200 },
         ],
       },
-      audits: [],
     });
 
     render(
@@ -100,7 +106,6 @@ describe("NodeEditor", () => {
     const deleteAction = vi.fn().mockResolvedValue({
       ok: true,
       result: { projectVersion: 5, deletedNodeId: "node-2" },
-      audits: [],
     });
 
     render(
@@ -282,7 +287,6 @@ describe("NodeEditor", () => {
           { id: "node-1", sortOrder: 200 },
         ],
       },
-      audits: [],
     });
     render(
       <NodeEditor
@@ -311,7 +315,7 @@ describe("NodeEditor", () => {
     expect(screen.getByRole("status")).not.toHaveTextContent("node-2");
   });
 
-  it("keeps a committed reorder when only audit refresh fails", async () => {
+  it("keeps a committed reorder without receiving audit data", async () => {
     const user = userEvent.setup();
     const reorderAction = vi.fn().mockResolvedValue({
       ok: true,
@@ -322,8 +326,6 @@ describe("NodeEditor", () => {
           { id: "node-1", sortOrder: 200 },
         ],
       },
-      audits: [],
-      auditRefreshFailed: true,
     });
     render(
       <NodeEditor
@@ -346,9 +348,30 @@ describe("NodeEditor", () => {
         screen.getAllByTestId(/node-editor-row-/).map((row) => row.dataset.nodeId),
       ).toEqual(["node-2", "node-1"]),
     );
-    expect(toast.warning).toHaveBeenCalledWith(
-      "更改已保存，操作记录暂未刷新",
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("redirects to login when a node mutation reports an expired session", async () => {
+    const user = userEvent.setup();
+    const addAction = vi.fn().mockResolvedValue({
+      ok: false,
+      code: "UNAUTHENTICATED",
+      message: "登录状态已失效，请重新登录",
+    });
+    render(
+      <NodeEditor
+        projectId="project-1"
+        projectVersion={4}
+        nodes={nodes}
+        members={[]}
+        addAction={addAction}
+      />,
     );
+
+    await user.type(screen.getByLabelText("新节点名称"), "商务确认");
+    await user.click(screen.getByRole("button", { name: "新增节点" }));
+
+    await waitFor(() => expect(redirectToLogin).toHaveBeenCalledOnce());
     expect(toast.error).not.toHaveBeenCalled();
   });
 });

@@ -1,12 +1,19 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
+import { redirectToLogin } from "@/features/auth/client/redirect-to-login";
 import { TemplateEditor } from "./template-editor";
 import { TemplateList } from "./template-list";
 
 vi.mock("sonner", () => ({
   toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
 }));
+vi.mock("@/features/auth/client/redirect-to-login", async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import("@/features/auth/client/redirect-to-login")
+  >();
+  return { ...actual, redirectToLogin: vi.fn() };
+});
 
 const template = {
   id: "template-1",
@@ -187,5 +194,42 @@ describe("Template management UI", () => {
     );
     expect(screen.getByText("标准 SD 流程")).toBeVisible();
     expect(toast.error).toHaveBeenCalledWith("操作失败，请重试");
+  });
+
+  it("redirects to login when template save reports an expired session", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue({
+      ok: false,
+      code: "UNAUTHENTICATED",
+      message: "登录状态已失效，请重新登录",
+    });
+    render(<TemplateEditor template={template} onSave={onSave} />);
+
+    await user.click(screen.getByRole("button", { name: "保存模板" }));
+
+    await waitFor(() => expect(redirectToLogin).toHaveBeenCalledOnce());
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("redirects to login when template deletion reports an expired session", async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn().mockResolvedValue({
+      ok: false,
+      code: "UNAUTHENTICATED",
+      message: "登录状态已失效，请重新登录",
+    });
+    render(
+      <TemplateList role="SUPERVISOR" templates={[template]} onDelete={onDelete} />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "删除模板：标准 SD 流程" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "确认删除",
+      }),
+    );
+
+    await waitFor(() => expect(redirectToLogin).toHaveBeenCalledOnce());
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

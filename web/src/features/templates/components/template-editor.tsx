@@ -20,6 +20,10 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  isUnauthenticatedActionResult,
+  redirectToLogin,
+} from "@/features/auth/client/redirect-to-login";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -167,6 +171,10 @@ export function TemplateEditor({ template, onSave }: Props) {
         nodes: trimmedNodes,
       });
       if (!result.ok) {
+        if (isUnauthenticatedActionResult(result)) {
+          redirectToLogin();
+          return;
+        }
         setError(result.message);
         toast.error(result.message);
         return;

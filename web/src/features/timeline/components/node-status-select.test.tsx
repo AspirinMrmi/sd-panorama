@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
+import { redirectToLogin } from "@/features/auth/client/redirect-to-login";
 import {
   updateNodeAction,
   type UpdateNodeActionResult,
@@ -14,6 +15,12 @@ vi.mock("@/features/timeline/actions", async (importOriginal) => {
   return { ...actual, updateNodeAction: vi.fn() };
 });
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("@/features/auth/client/redirect-to-login", async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import("@/features/auth/client/redirect-to-login")
+  >();
+  return { ...actual, redirectToLogin: vi.fn() };
+});
 
 const baseProps = {
   projectId: "project-1",
@@ -103,5 +110,21 @@ describe("NodeStatusSelect", () => {
       expectedVersion: 1,
       status: "IN_PROGRESS",
     });
+  });
+
+  it("redirects to login when the session expires during an edit", async () => {
+    const user = userEvent.setup();
+    vi.mocked(updateNodeAction).mockResolvedValue({
+      ok: false,
+      code: "UNAUTHENTICATED",
+      message: "登录状态已失效，请重新登录",
+    });
+    render(<NodeStatusSelect {...baseProps} value="IN_PROGRESS" />);
+
+    await user.click(screen.getByRole("combobox", { name: "节点状态：进行中" }));
+    await user.click(screen.getByRole("option", { name: "已完成" }));
+
+    await waitFor(() => expect(redirectToLogin).toHaveBeenCalledOnce());
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

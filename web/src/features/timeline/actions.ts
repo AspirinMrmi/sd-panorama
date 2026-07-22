@@ -37,6 +37,7 @@ export type UpdateNodeAction = (
 ) => Promise<UpdateNodeActionResult>;
 
 const errorMessages: Record<ApplicationErrorCode, string> = {
+  UNAUTHENTICATED: "登录状态已失效，请重新登录",
   FORBIDDEN: "无权编辑该项目",
   NOT_FOUND: "项目或节点不存在",
   VALIDATION_ERROR: "请检查节点修改内容",

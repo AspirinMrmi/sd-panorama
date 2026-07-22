@@ -17,6 +17,7 @@ import {
 import { requireUser } from "@/lib/authorization";
 
 export type TemplateActionErrorCode =
+  | "UNAUTHENTICATED"
   | "FORBIDDEN"
   | "NOT_FOUND"
   | "NAME_EXISTS"
@@ -29,6 +30,7 @@ export type TemplateActionResult =
   | { ok: false; code: TemplateActionErrorCode; message: string };
 
 const errorMessages: Record<TemplateActionErrorCode, string> = {
+  UNAUTHENTICATED: "登录状态已失效，请重新登录",
   FORBIDDEN: "无权维护节点模板",
   NOT_FOUND: "模板不存在或不属于当前团队",
   NAME_EXISTS: "当前团队已存在同名模板",
@@ -37,6 +39,14 @@ const errorMessages: Record<TemplateActionErrorCode, string> = {
 };
 
 function errorCode(error: unknown): TemplateActionErrorCode {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "UNAUTHENTICATED"
+  ) {
+    return "UNAUTHENTICATED";
+  }
   if (
     typeof error === "object" &&
     error !== null &&

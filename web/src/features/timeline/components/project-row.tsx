@@ -1,5 +1,6 @@
+import { CheckCircle2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { ProjectTimelineView } from "@/features/projects/server/project-queries";
-import type { ProjectAuditView } from "@/features/audit/server/audit-queries";
 import { ProjectDrawer } from "@/features/projects/components/project-drawer";
 import type { UpdateNodeResult } from "@/features/timeline/server/update-node";
 import { TimelineNode } from "./timeline-node";
@@ -19,15 +20,18 @@ function formatUpdatedAt(value: string) {
 export function ProjectCell({
   project,
   members,
-  audits,
   onProjectChanged,
+  onRequestCompletion,
 }: {
   project: ProjectTimelineView;
   members: Array<{ id: string; name: string }>;
-  audits: ProjectAuditView[];
   onProjectChanged: (project: ProjectTimelineView) => void;
+  onRequestCompletion: (project: ProjectTimelineView) => void;
 }) {
   const blockedCount = project.nodes.filter((node) => node.status === "BLOCKED").length;
+  const canComplete =
+    project.nodes.length > 0 &&
+    project.nodes.every((node) => node.status === "COMPLETED");
 
   return (
     <div
@@ -37,7 +41,6 @@ export function ProjectCell({
       <ProjectDrawer
         project={project}
         members={members}
-        audits={audits}
         onProjectChanged={onProjectChanged}
       />
       <p className="mt-1 truncate text-[11px] leading-4 text-slate-500">
@@ -54,6 +57,18 @@ export function ProjectCell({
           {blockedCount} 个阻塞节点
         </span>
       )}
+      {canComplete ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mt-1 h-6 rounded-md px-2 text-[11px] text-emerald-700"
+          onClick={() => onRequestCompletion(project)}
+        >
+          <CheckCircle2 aria-hidden="true" />
+          完成项目
+        </Button>
+      ) : null}
     </div>
   );
 }

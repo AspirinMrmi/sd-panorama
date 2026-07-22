@@ -3,6 +3,10 @@
 import { LoaderCircle, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
+import {
+  isUnauthenticatedActionResult,
+  redirectToLogin,
+} from "@/features/auth/client/redirect-to-login";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -58,6 +62,10 @@ export function TeamMemberDialog({ action }: { action: CreateUserAction }) {
     try {
       const result = await action(parsed.data);
       if (!result.ok) {
+        if (isUnauthenticatedActionResult(result)) {
+          redirectToLogin();
+          return;
+        }
         setMessage(result.message);
         return;
       }

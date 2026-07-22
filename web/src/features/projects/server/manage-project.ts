@@ -131,6 +131,8 @@ function nodeValue(node: ManagedNode) {
     responsibleParty: node.responsibleParty,
     requiresSdFollowUp: node.requiresSdFollowUp,
     contextOnly: node.contextOnly,
+    plannedCompletedAt: node.plannedCompletedAt?.toISOString() ?? null,
+    actualCompletedAt: node.actualCompletedAt?.toISOString() ?? null,
   };
 }
 

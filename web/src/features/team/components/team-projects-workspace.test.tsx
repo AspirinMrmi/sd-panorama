@@ -79,7 +79,6 @@ function renderWorkspace(
       actorId="supervisor-1"
       groups={[initialGroup]}
       members={[initialGroup.member]}
-      auditByProjectId={{ "project-1": [] }}
       filters={filters}
       now="2026-07-21T16:00:00.000Z"
     />,
@@ -137,7 +136,6 @@ describe("TeamProjectsWorkspace mutation convergence", () => {
           description: "抗体药物开发支持",
         },
       },
-      audits: [],
     });
     renderWorkspace({ q: "抗体" });
 
@@ -161,7 +159,6 @@ describe("TeamProjectsWorkspace mutation convergence", () => {
     vi.mocked(deleteProjectNodeAction).mockResolvedValue({
       ok: true,
       result: { projectVersion: 3, deletedNodeId: "node-blocked" },
-      audits: [],
     });
     renderWorkspace({ exception: "blocked" }, group([blockedNode, normalNode]));
 

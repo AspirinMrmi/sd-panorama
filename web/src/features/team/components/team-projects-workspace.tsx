@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { ProjectAuditView } from "@/features/audit/server/audit-queries";
 import type { ProjectTimelineView } from "@/features/projects/server/project-queries";
 import type {
   TeamProjectFilters as TeamProjectFilterValues,
@@ -20,7 +19,6 @@ type TeamProjectsWorkspaceProps = {
   actorId: string;
   groups: TeamProjectGroup[];
   members: Array<{ id: string; name: string }>;
-  auditByProjectId: Record<string, ProjectAuditView[]>;
   filters: TeamProjectFilterValues;
   now: string;
 };
@@ -64,7 +62,6 @@ export function TeamProjectsWorkspace({
   actorId,
   groups,
   members,
-  auditByProjectId,
   filters,
   now: nowValue,
 }: TeamProjectsWorkspaceProps) {
@@ -140,7 +137,6 @@ export function TeamProjectsWorkspace({
             actorId={actorId}
             groups={visibleGroups}
             members={members}
-            auditByProjectId={auditByProjectId}
             onProjectMutationCommitted={commitProject}
             onProjectCompleted={completeProject}
           />

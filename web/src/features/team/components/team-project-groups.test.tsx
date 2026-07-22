@@ -89,7 +89,6 @@ describe("TeamProjectGroups", () => {
         actorId="supervisor-1"
         groups={groups.slice(0, 1)}
         members={groups.map(({ member }) => member)}
-        auditByProjectId={{ "project-1": [] }}
       />,
     );
 

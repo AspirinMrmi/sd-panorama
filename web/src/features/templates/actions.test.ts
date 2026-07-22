@@ -89,4 +89,29 @@ describe("template actions", () => {
     });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
+
+  it("returns a distinct authentication result for a revoked session", async () => {
+    vi.mocked(requireUser).mockRejectedValue({ code: "UNAUTHENTICATED" });
+
+    await expect(
+      createTemplateAction({ name: "标准流程", nodes: ["需求确认"] }),
+    ).resolves.toEqual({
+      ok: false,
+      code: "UNAUTHENTICATED",
+      message: "登录状态已失效，请重新登录",
+    });
+    expect(createTemplate).not.toHaveBeenCalled();
+  });
+
+  it("keeps an unexpected rejection classified as SAVE_FAILED", async () => {
+    vi.mocked(createTemplate).mockRejectedValue(new Error("database offline"));
+
+    await expect(
+      createTemplateAction({ name: "标准流程", nodes: ["需求确认"] }),
+    ).resolves.toEqual({
+      ok: false,
+      code: "SAVE_FAILED",
+      message: "保存失败，请重试",
+    });
+  });
 });

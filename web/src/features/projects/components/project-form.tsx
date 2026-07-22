@@ -3,10 +3,13 @@
 import { useState } from "react";
 import { Save } from "lucide-react";
 import { toast } from "sonner";
+import {
+  isUnauthenticatedActionResult,
+  redirectToLogin,
+} from "@/features/auth/client/redirect-to-login";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { ProjectAuditView } from "@/features/audit/server/audit-queries";
 import {
   updateProjectMetadataAction,
   type UpdateProjectMetadataAction,
@@ -30,7 +33,6 @@ type Props = {
       projectVersion: number;
       project: Omit<ProjectMetadata, "id" | "version">;
     },
-    audits: ProjectAuditView[],
   ) => void;
 };
 
@@ -65,15 +67,15 @@ export function ProjectForm({
         ...parsed.data,
       });
       if (!response.ok) {
+        if (isUnauthenticatedActionResult(response)) {
+          redirectToLogin();
+          return;
+        }
         toast.error(response.message);
         return;
       }
-      onSaved(response.result, response.audits);
-      if (response.auditRefreshFailed) {
-        toast.warning("项目资料已保存，操作记录暂未刷新");
-      } else {
-        toast.success("项目资料已保存");
-      }
+      onSaved(response.result);
+      toast.success("项目资料已保存");
     } catch {
       toast.error("操作失败，请重试");
     } finally {

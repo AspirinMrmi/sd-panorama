@@ -54,7 +54,11 @@ describe("createProjectAction", () => {
   it("returns a validation message without calling the service", async () => {
     const result = await createProjectAction(undefined, new FormData());
 
-    expect(result).toEqual({ ok: false, message: "请检查项目表单后重试" });
+    expect(result).toEqual({
+      ok: false,
+      code: "VALIDATION_ERROR",
+      message: "请检查项目表单后重试",
+    });
     expect(createProject).not.toHaveBeenCalled();
     expect(revalidatePath).not.toHaveBeenCalled();
   });
@@ -72,6 +76,39 @@ describe("createProjectAction", () => {
 
     const result = await createProjectAction(undefined, formData);
 
-    expect(result).toEqual({ ok: false, message: "项目编号已存在" });
+    expect(result).toEqual({
+      ok: false,
+      code: "PROJECT_CODE_EXISTS",
+      message: "项目编号已存在",
+    });
+  });
+
+  it("returns a distinct result when authentication expires during creation", async () => {
+    vi.mocked(requireUser).mockRejectedValue({ code: "UNAUTHENTICATED" });
+    const formData = new FormData();
+    formData.set("code", "BCT-26071");
+    formData.set("name", "抗体项目");
+    formData.set("customer", "启明生物");
+
+    await expect(createProjectAction(undefined, formData)).resolves.toEqual({
+      ok: false,
+      code: "UNAUTHENTICATED",
+      message: "登录状态已失效，请重新登录",
+    });
+    expect(createProject).not.toHaveBeenCalled();
+  });
+
+  it("does not misclassify a database failure as authentication", async () => {
+    vi.mocked(createProject).mockRejectedValue(new Error("database offline"));
+    const formData = new FormData();
+    formData.set("code", "BCT-26071");
+    formData.set("name", "抗体项目");
+    formData.set("customer", "启明生物");
+
+    await expect(createProjectAction(undefined, formData)).resolves.toEqual({
+      ok: false,
+      code: "SAVE_FAILED",
+      message: "创建项目失败，请稍后重试",
+    });
   });
 });

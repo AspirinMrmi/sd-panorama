@@ -52,7 +52,7 @@ const errorMessages: Record<UserActionErrorCode, string> = {
   LAST_ACTIVE_ADMIN: "团队必须至少保留一个启用中的管理员",
   USER_VERSION_CONFLICT: "成员信息已被更新，请刷新后重试",
   UNAUTHENTICATED: "登录状态已失效，请重新登录",
-  FORBIDDEN: "登录状态已失效，请重新登录",
+  FORBIDDEN: "无权维护团队成员",
   VALIDATION_ERROR: "请检查成员信息后重试",
   SAVE_FAILED: "保存失败，请稍后重试",
 };

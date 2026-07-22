@@ -415,6 +415,19 @@ describe("project management services", () => {
   });
 
   it("deletes an authorized node and records the versioned audit", async () => {
+    const deletedNode = storedNode("node-2", 200);
+    deletedNode.status = "COMPLETED";
+    deletedNode.responsibleUserId = "member-2";
+    deletedNode.responsibleParty = "客户医学部";
+    deletedNode.requiresSdFollowUp = true;
+    deletedNode.contextOnly = true;
+    deletedNode.plannedCompletedAt = new Date("2026-07-25T16:00:00.000Z");
+    deletedNode.actualCompletedAt = new Date("2026-07-24T03:30:00.000Z");
+    database.state.project = seedProject([
+      storedNode("node-1", 100),
+      deletedNode,
+    ]);
+
     const result = await deleteProjectNode(member, {
       projectId,
       nodeId: "node-2",
@@ -428,6 +441,19 @@ describe("project management services", () => {
     expect(database.state.auditEvents[0]).toMatchObject({
       action: "PROJECT_NODE_DELETED",
       projectNodeId: null,
+      beforeValue: {
+        id: "node-2",
+        name: "节点 node-2",
+        sortOrder: 200,
+        status: "COMPLETED",
+        responsibleUserId: "member-2",
+        responsibleParty: "客户医学部",
+        requiresSdFollowUp: true,
+        contextOnly: true,
+        plannedCompletedAt: "2026-07-25T16:00:00.000Z",
+        actualCompletedAt: "2026-07-24T03:30:00.000Z",
+      },
+      afterValue: {},
     });
   });
 

@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import {
+  isUnauthenticatedActionResult,
+  redirectToLogin,
+} from "@/features/auth/client/redirect-to-login";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -78,6 +82,10 @@ export function NodeStatusSelect({
       });
 
       if (!response.ok) {
+        if (isUnauthenticatedActionResult(response)) {
+          redirectToLogin();
+          return;
+        }
         setStatusOverride({ status: previousStatus, sourceValue: value });
         onLocalValueChange?.(previousStatus);
         toast.error(response.message);

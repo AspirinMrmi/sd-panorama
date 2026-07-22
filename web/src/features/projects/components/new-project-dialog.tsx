@@ -4,6 +4,10 @@ import { LoaderCircle, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import {
+  isUnauthenticatedActionResult,
+  redirectToLogin,
+} from "@/features/auth/client/redirect-to-login";
+import {
   createProjectAction,
   type CreateProjectAction,
 } from "@/features/projects/actions";
@@ -110,6 +114,10 @@ export function NewProjectDialog({
     try {
       const result = await action(undefined, formData);
       if (!result.ok) {
+        if (isUnauthenticatedActionResult(result)) {
+          redirectToLogin();
+          return;
+        }
         setMessage(result.message);
         return;
       }

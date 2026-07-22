@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { redirect } from "next/navigation";
 import { listProjectAudit } from "@/features/audit/server/audit-queries";
 import { listTeamMemberOptions } from "@/features/projects/server/project-queries";
@@ -46,6 +47,7 @@ it("redirects a non-supervisor before querying team projects", async () => {
 });
 
 it("provides a real supervisor page entry and forwards URL filters", async () => {
+  const user = userEvent.setup();
   const actor = {
     id: "supervisor-1",
     role: "SUPERVISOR" as const,
@@ -63,7 +65,19 @@ it("provides a real supervisor page entry and forwards URL filters", async () =>
       blockedCount: 1,
       overdueCount: 1,
       exceptionProjectCount: 1,
-      projects: [],
+      projects: [
+        {
+          id: "project-1",
+          code: "SD-001",
+          name: "抗体项目",
+          customer: "启明生物",
+          description: "抗体药物开发支持",
+          owner: { id: "clz0000000000000000000001", name: "林悦" },
+          version: 2,
+          updatedAt: "2026-07-22T02:24:00.000Z",
+          nodes: [],
+        },
+      ],
     },
   ]);
 
@@ -89,4 +103,12 @@ it("provides a real supervisor page entry and forwards URL filters", async () =>
   );
   expect(screen.getByText("1 名成员 · 1 个项目 · 1 个异常")).toBeVisible();
   expect(screen.getByText("林悦 · 1 个项目 · 1 个异常")).toBeVisible();
+  expect(listProjectAudit).not.toHaveBeenCalled();
+
+  await user.click(
+    screen.getByRole("button", { name: "打开项目详情：SD-001 抗体项目" }),
+  );
+  expect(listProjectAudit).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("tab", { name: "操作记录" }));
+  await waitFor(() => expect(listProjectAudit).toHaveBeenCalledOnce());
 });

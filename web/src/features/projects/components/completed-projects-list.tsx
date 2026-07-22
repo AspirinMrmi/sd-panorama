@@ -4,6 +4,10 @@ import { RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
+  isUnauthenticatedActionResult,
+  redirectToLogin,
+} from "@/features/auth/client/redirect-to-login";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -59,6 +63,10 @@ export function CompletedProjectsList({
         expectedVersion: restoreTarget.version,
       });
       if (!response.ok) {
+        if (isUnauthenticatedActionResult(response)) {
+          redirectToLogin();
+          return;
+        }
         setErrorMessage(response.message);
         return;
       }

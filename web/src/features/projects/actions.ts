@@ -10,7 +10,17 @@ import { requireUser } from "@/lib/authorization";
 
 export type CreateProjectActionResult =
   | { ok: true; projectId: string }
-  | { ok: false; message: string };
+  | {
+      ok: false;
+      code:
+        | "UNAUTHENTICATED"
+        | "FORBIDDEN"
+        | "VALIDATION_ERROR"
+        | "PROJECT_CODE_EXISTS"
+        | "TEMPLATE_NOT_FOUND"
+        | "SAVE_FAILED";
+      message: string;
+    };
 
 export type CreateProjectActionState = CreateProjectActionResult | undefined;
 
@@ -39,7 +49,11 @@ export async function createProjectAction(
     });
 
     if (!parsed.success) {
-      return { ok: false, message: "请检查项目表单后重试" };
+      return {
+        ok: false,
+        code: "VALIDATION_ERROR",
+        message: "请检查项目表单后重试",
+      };
     }
 
     const project = await createProject(actor, parsed.data);
@@ -51,25 +65,45 @@ export async function createProjectAction(
       error instanceof ProjectServiceError &&
       error.code === "PROJECT_CODE_EXISTS"
     ) {
-      return { ok: false, message: "项目编号已存在" };
+      return {
+        ok: false,
+        code: "PROJECT_CODE_EXISTS",
+        message: "项目编号已存在",
+      };
     }
 
     if (
       error instanceof ProjectServiceError &&
       error.code === "TEMPLATE_NOT_FOUND"
     ) {
-      return { ok: false, message: "所选节点模板不存在或不可用" };
+      return {
+        ok: false,
+        code: "TEMPLATE_NOT_FOUND",
+        message: "所选节点模板不存在或不可用",
+      };
     }
 
     if (
       typeof error === "object" &&
       error !== null &&
       "code" in error &&
-      error.code === "FORBIDDEN"
+      (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED")
     ) {
-      return { ok: false, message: "登录状态已失效，请重新登录" };
+      const code = error.code;
+      return {
+        ok: false,
+        code,
+        message:
+          code === "UNAUTHENTICATED"
+            ? "登录状态已失效，请重新登录"
+            : "无权创建项目",
+      };
     }
 
-    return { ok: false, message: "创建项目失败，请稍后重试" };
+    return {
+      ok: false,
+      code: "SAVE_FAILED",
+      message: "创建项目失败，请稍后重试",
+    };
   }
 }

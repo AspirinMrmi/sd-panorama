@@ -1,5 +1,4 @@
 import { revalidatePath } from "next/cache";
-import { listProjectAudit } from "@/features/audit/server/audit-queries";
 import { deleteProjectNode } from "@/features/projects/server/manage-project";
 import { ApplicationError } from "@/lib/application-error";
 import { requireUser } from "@/lib/authorization";
@@ -7,9 +6,6 @@ import { deleteProjectNodeAction } from "./manage-actions";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/authorization", () => ({ requireUser: vi.fn() }));
-vi.mock("@/features/audit/server/audit-queries", () => ({
-  listProjectAudit: vi.fn(),
-}));
 vi.mock("@/features/projects/server/manage-project", () => ({
   deleteProjectNode: vi.fn(),
   addProjectNode: vi.fn(),
@@ -45,15 +41,35 @@ describe("project management actions", () => {
       message: "已完成项目必须保留最后一个节点",
     });
     expect(revalidatePath).not.toHaveBeenCalled();
-    expect(listProjectAudit).not.toHaveBeenCalled();
   });
 
-  it("returns fresh audit data and revalidates personal and team projects after success", async () => {
+  it("returns only mutation data and revalidates personal and team projects after success", async () => {
     vi.mocked(deleteProjectNode).mockResolvedValue({
       projectVersion: 3,
       deletedNodeId: "node-2",
     });
-    vi.mocked(listProjectAudit).mockResolvedValue([]);
+    await expect(
+      deleteProjectNodeAction({
+        projectId: "project-1",
+        nodeId: "node-2",
+        expectedVersion: 2,
+      }),
+    ).resolves.toEqual({
+      ok: true,
+      result: { projectVersion: 3, deletedNodeId: "node-2" },
+    });
+    expect(revalidatePath).toHaveBeenNthCalledWith(1, "/projects");
+    expect(revalidatePath).toHaveBeenNthCalledWith(2, "/team-projects");
+  });
+
+  it("keeps a committed mutation successful when cache refresh rejects", async () => {
+    vi.mocked(deleteProjectNode).mockResolvedValue({
+      projectVersion: 3,
+      deletedNodeId: "node-2",
+    });
+    vi.mocked(revalidatePath).mockImplementationOnce(() => {
+      throw new Error("cache unavailable");
+    });
 
     await expect(
       deleteProjectNodeAction({
@@ -64,22 +80,13 @@ describe("project management actions", () => {
     ).resolves.toEqual({
       ok: true,
       result: { projectVersion: 3, deletedNodeId: "node-2" },
-      audits: [],
     });
-    expect(listProjectAudit).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "member-1" }),
-      "project-1",
-    );
     expect(revalidatePath).toHaveBeenNthCalledWith(1, "/projects");
     expect(revalidatePath).toHaveBeenNthCalledWith(2, "/team-projects");
   });
 
-  it("keeps a committed mutation successful when audit refresh rejects", async () => {
-    vi.mocked(deleteProjectNode).mockResolvedValue({
-      projectVersion: 3,
-      deletedNodeId: "node-2",
-    });
-    vi.mocked(listProjectAudit).mockRejectedValue(new Error("audit unavailable"));
+  it("distinguishes an expired session from a management save failure", async () => {
+    vi.mocked(requireUser).mockRejectedValue({ code: "UNAUTHENTICATED" });
 
     await expect(
       deleteProjectNodeAction({
@@ -88,15 +95,26 @@ describe("project management actions", () => {
         expectedVersion: 2,
       }),
     ).resolves.toEqual({
-      ok: true,
-      result: { projectVersion: 3, deletedNodeId: "node-2" },
-      audits: [],
-      auditRefreshFailed: true,
+      ok: false,
+      code: "UNAUTHENTICATED",
+      message: "登录状态已失效，请重新登录",
     });
-    expect(revalidatePath).toHaveBeenNthCalledWith(1, "/projects");
-    expect(revalidatePath).toHaveBeenNthCalledWith(2, "/team-projects");
-    expect(vi.mocked(revalidatePath).mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(listProjectAudit).mock.invocationCallOrder[0],
-    );
+    expect(deleteProjectNode).not.toHaveBeenCalled();
+  });
+
+  it("keeps an unexpected management rejection classified as SAVE_FAILED", async () => {
+    vi.mocked(deleteProjectNode).mockRejectedValue(new Error("database offline"));
+
+    await expect(
+      deleteProjectNodeAction({
+        projectId: "project-1",
+        nodeId: "node-2",
+        expectedVersion: 2,
+      }),
+    ).resolves.toEqual({
+      ok: false,
+      code: "SAVE_FAILED",
+      message: "保存失败，请重试",
+    });
   });
 });

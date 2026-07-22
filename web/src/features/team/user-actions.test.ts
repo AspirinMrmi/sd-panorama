@@ -128,7 +128,7 @@ describe("team user actions", () => {
     ).resolves.toEqual({
       ok: false,
       code: "FORBIDDEN",
-      message: "登录状态已失效，请重新登录",
+      message: "无权维护团队成员",
     });
   });
 

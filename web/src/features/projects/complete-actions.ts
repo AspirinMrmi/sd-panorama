@@ -17,6 +17,7 @@ const completionSchema = z.object({
 });
 
 const errorMessages: Record<ApplicationErrorCode, string> = {
+  UNAUTHENTICATED: "登录状态已失效，请重新登录",
   FORBIDDEN: "无权执行该项目操作",
   NOT_FOUND: "项目不存在",
   VALIDATION_ERROR: "请刷新后重试",

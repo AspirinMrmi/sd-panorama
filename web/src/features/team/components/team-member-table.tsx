@@ -4,6 +4,10 @@ import { KeyRound, LoaderCircle, Power, PowerOff, ShieldCheck } from "lucide-rea
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import {
+  isUnauthenticatedActionResult,
+  redirectToLogin,
+} from "@/features/auth/client/redirect-to-login";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -104,6 +108,10 @@ function MemberEditDialog({ user, action, mode }: MemberDialogProps) {
               password: parsed.data,
             });
       if (!result.ok) {
+        if (isUnauthenticatedActionResult(result)) {
+          redirectToLogin();
+          return;
+        }
         setMessage(result.message);
         return;
       }
@@ -206,6 +214,10 @@ function ActivationDialog({ user, action }: { user: TeamUser; action: SetUserAct
     try {
       const result = await action({ userId: user.id, active: nextActive });
       if (!result.ok) {
+        if (isUnauthenticatedActionResult(result)) {
+          redirectToLogin();
+          return;
+        }
         setMessage(result.message);
         return;
       }

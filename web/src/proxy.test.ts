@@ -50,18 +50,24 @@ async function runProxy(request: NextRequest) {
 }
 
 describe("workspace proxy", () => {
-  it("redirects an unauthenticated projects request to login", async () => {
-    const response = await runProxy(protectedRequest());
+  it("redirects an unauthenticated projects request to login with path and query", async () => {
+    const response = await runProxy(
+      protectedRequest("/projects?exception=blocked&q=SD"),
+    );
 
     expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toBe("http://localhost/login");
+    expect(response.headers.get("location")).toBe(
+      "http://localhost/login?callbackUrl=%2Fprojects%3Fexception%3Dblocked%26q%3DSD",
+    );
   });
 
   it("protects the templates workspace route", async () => {
     const response = await runProxy(protectedRequest("/templates"));
 
     expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toBe("http://localhost/login");
+    expect(response.headers.get("location")).toBe(
+      "http://localhost/login?callbackUrl=%2Ftemplates",
+    );
     expect(
       unstable_doesMiddlewareMatch({ config, url: "http://localhost/templates" }),
     ).toBe(true);
@@ -81,12 +87,20 @@ describe("workspace proxy", () => {
     });
 
     const response = await runProxy(
-      protectedRequest("/projects", `${sessionCookieName}=${token}`),
+      protectedRequest(
+        "/projects?exception=overdue",
+        `${sessionCookieName}=${token}`,
+      ),
     );
 
     expect(response.status).toBe(200);
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(
+      response.headers.get(
+        "x-middleware-request-x-workspace-callback-url",
+      ),
+    ).toBe("/projects?exception=overdue");
   });
 
   it("runs for projects but not login, Auth API, or static asset requests", () => {

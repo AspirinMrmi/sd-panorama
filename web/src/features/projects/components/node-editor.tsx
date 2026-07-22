@@ -21,6 +21,10 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
+  isUnauthenticatedActionResult,
+  redirectToLogin,
+} from "@/features/auth/client/redirect-to-login";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -50,7 +54,6 @@ import {
   type UpdateProjectNodeAction,
 } from "@/features/projects/manage-actions";
 import type { ProjectTimelineNodeView } from "@/features/projects/server/project-queries";
-import type { ProjectAuditView } from "@/features/audit/server/audit-queries";
 
 type MemberOption = { id: string; name: string };
 
@@ -66,7 +69,6 @@ type Props = {
   onCommitted?: (
     projectVersion: number,
     nodes: ProjectTimelineNodeView[],
-    audits: ProjectAuditView[],
   ) => void;
 };
 
@@ -275,17 +277,10 @@ export function NodeEditor({
   function commit(
     nextVersion: number,
     nextNodes: ProjectTimelineNodeView[],
-    audits: ProjectAuditView[],
   ) {
     setVersion(nextVersion);
     setNodes(nextNodes);
-    onCommitted?.(nextVersion, nextNodes, audits);
-  }
-
-  function warnIfAuditRefreshFailed(failed?: true) {
-    if (failed) {
-      toast.warning("更改已保存，操作记录暂未刷新");
-    }
+    onCommitted?.(nextVersion, nextNodes);
   }
 
   async function addNode() {
@@ -299,6 +294,10 @@ export function NodeEditor({
         name,
       });
       if (!response.ok) {
+        if (isUnauthenticatedActionResult(response)) {
+          redirectToLogin();
+          return;
+        }
         toast.error(response.message);
         return;
       }
@@ -313,8 +312,7 @@ export function NodeEditor({
         actualCompletedAt:
           response.result.node.actualCompletedAt?.toISOString() ?? null,
       };
-      warnIfAuditRefreshFailed(response.auditRefreshFailed);
-      commit(response.result.projectVersion, [...nodes, node], response.audits);
+      commit(response.result.projectVersion, [...nodes, node]);
       setNewNodeName("");
     } catch {
       toast.error("操作失败，请重试");
@@ -333,6 +331,10 @@ export function NodeEditor({
         ...values,
       });
       if (!response.ok) {
+        if (isUnauthenticatedActionResult(response)) {
+          redirectToLogin();
+          return;
+        }
         toast.error(response.message);
         return;
       }
@@ -353,8 +355,7 @@ export function NodeEditor({
             }
           : node,
       );
-      warnIfAuditRefreshFailed(response.auditRefreshFailed);
-      commit(response.result.projectVersion, nextNodes, response.audits);
+      commit(response.result.projectVersion, nextNodes);
       toast.success("节点已保存");
     } catch {
       toast.error("操作失败，请重试");
@@ -372,14 +373,16 @@ export function NodeEditor({
         expectedVersion: version,
       });
       if (!response.ok) {
+        if (isUnauthenticatedActionResult(response)) {
+          redirectToLogin();
+          return;
+        }
         toast.error(response.message);
         return;
       }
-      warnIfAuditRefreshFailed(response.auditRefreshFailed);
       commit(
         response.result.projectVersion,
         nodes.filter((node) => node.id !== response.result.deletedNodeId),
-        response.audits,
       );
     } catch {
       toast.error("操作失败，请重试");
@@ -409,11 +412,14 @@ export function NodeEditor({
       });
       if (!response.ok) {
         setNodes(previousNodes);
+        if (isUnauthenticatedActionResult(response)) {
+          redirectToLogin();
+          return;
+        }
         toast.error(response.message);
         return;
       }
-      warnIfAuditRefreshFailed(response.auditRefreshFailed);
-      commit(response.result.projectVersion, reordered, response.audits);
+      commit(response.result.projectVersion, reordered);
     } catch {
       setNodes(previousNodes);
       toast.error("操作失败，请重试");

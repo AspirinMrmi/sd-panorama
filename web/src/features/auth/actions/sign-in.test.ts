@@ -33,14 +33,34 @@ describe("signInAction", () => {
     const formData = new FormData();
     formData.set("login", "member");
     formData.set("password", "ChangeMe123!");
+    formData.set("callbackUrl", "/team-projects?exception=blocked");
 
     await signInAction(undefined, formData);
 
     expect(signInMock).toHaveBeenCalledWith("credentials", {
       login: "member",
       password: "ChangeMe123!",
-      redirectTo: "/projects",
+      redirectTo: "/team-projects?exception=blocked",
     });
+  });
+
+  it.each([
+    "//evil.example/steal",
+    "https://evil.example/steal",
+    "/%2F%2Fevil.example/steal",
+    "/%252F%252Fevil.example/steal",
+  ])("falls back to projects for an unsafe callback: %s", async (callbackUrl) => {
+    const formData = new FormData();
+    formData.set("login", "member");
+    formData.set("password", "ChangeMe123!");
+    formData.set("callbackUrl", callbackUrl);
+
+    await signInAction(undefined, formData);
+
+    expect(signInMock).toHaveBeenCalledWith(
+      "credentials",
+      expect.objectContaining({ redirectTo: "/projects" }),
+    );
   });
 
   it("returns one non-enumerating message for credential failures", async () => {

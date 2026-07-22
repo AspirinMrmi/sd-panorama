@@ -2,10 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import {
-  listProjectAudit,
-  type ProjectAuditView,
-} from "@/features/audit/server/audit-queries";
-import {
   addProjectNode,
   deleteProjectNode,
   reorderProjectNodes,
@@ -21,6 +17,7 @@ import type { ApplicationErrorCode } from "@/lib/application-error";
 import { requireUser, type Actor } from "@/lib/authorization";
 
 const errorMessages: Record<ApplicationErrorCode, string> = {
+  UNAUTHENTICATED: "登录状态已失效，请重新登录",
   FORBIDDEN: "无权编辑该项目",
   NOT_FOUND: "项目或节点不存在",
   VALIDATION_ERROR: "请检查填写内容",
@@ -32,12 +29,7 @@ const errorMessages: Record<ApplicationErrorCode, string> = {
 };
 
 export type ManageActionResult<T> =
-  | {
-      ok: true;
-      result: T;
-      audits: ProjectAuditView[];
-      auditRefreshFailed?: true;
-    }
+  | { ok: true; result: T }
   | { ok: false; code: ApplicationErrorCode; message: string };
 
 export type UpdateProjectMetadataAction = (
@@ -74,14 +66,12 @@ function applicationErrorCode(error: unknown): ApplicationErrorCode {
 }
 
 async function executeManagementAction<T>(
-  projectId: string,
   mutation: (actor: Actor) => Promise<T>,
 ): Promise<ManageActionResult<T>> {
-  let actor: Actor;
   let result: T;
 
   try {
-    actor = await requireUser();
+    const actor = await requireUser();
     result = await mutation(actor);
   } catch (error) {
     const code = applicationErrorCode(error);
@@ -96,41 +86,31 @@ async function executeManagementAction<T>(
     }
   }
 
-  try {
-    const audits = await listProjectAudit(actor, projectId);
-    return { ok: true, result, audits };
-  } catch {
-    return {
-      ok: true,
-      result,
-      audits: [],
-      auditRefreshFailed: true,
-    };
-  }
+  return { ok: true, result };
 }
 
 export async function updateProjectMetadataAction(
   input: UpdateProjectMetadataInput,
 ) {
-  return executeManagementAction(input.projectId, (actor) =>
+  return executeManagementAction((actor) =>
     updateProjectMetadata(actor, input),
   );
 }
 
 export async function addProjectNodeAction(input: AddProjectNodeInput) {
-  return executeManagementAction(input.projectId, (actor) =>
+  return executeManagementAction((actor) =>
     addProjectNode(actor, input),
   );
 }
 
 export async function updateProjectNodeAction(input: UpdateProjectNodeInput) {
-  return executeManagementAction(input.projectId, (actor) =>
+  return executeManagementAction((actor) =>
     updateProjectNode(actor, input),
   );
 }
 
 export async function deleteProjectNodeAction(input: DeleteProjectNodeInput) {
-  return executeManagementAction(input.projectId, (actor) =>
+  return executeManagementAction((actor) =>
     deleteProjectNode(actor, input),
   );
 }
@@ -138,7 +118,7 @@ export async function deleteProjectNodeAction(input: DeleteProjectNodeInput) {
 export async function reorderProjectNodesAction(
   input: ReorderProjectNodesInput,
 ) {
-  return executeManagementAction(input.projectId, (actor) =>
+  return executeManagementAction((actor) =>
     reorderProjectNodes(actor, input),
   );
 }

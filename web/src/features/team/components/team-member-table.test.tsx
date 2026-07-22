@@ -1,10 +1,17 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { redirectToLogin } from "@/features/auth/client/redirect-to-login";
 import type { TeamUserActions } from "./team-member-table";
 import { TeamMemberTable } from "./team-member-table";
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("@/features/auth/client/redirect-to-login", async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import("@/features/auth/client/redirect-to-login")
+  >();
+  return { ...actual, redirectToLogin: vi.fn() };
+});
 
 const users = [
   {
@@ -169,5 +176,26 @@ describe("TeamMemberTable", () => {
 
     expect(within(ownRow).queryByRole("button", { name: /修改.*角色/ })).toBeNull();
     expect(within(ownRow).queryByRole("button", { name: /停用/ })).toBeNull();
+  });
+
+  it("redirects to login when a member action reports an expired session", async () => {
+    const user = userEvent.setup();
+    const teamActions = actions({
+      createUser: vi.fn().mockResolvedValue({
+        ok: false,
+        code: "UNAUTHENTICATED",
+        message: "登录状态已失效，请重新登录",
+      }),
+    });
+    render(<TeamMemberTable actorId="admin-1" users={users} actions={teamActions} />);
+
+    await user.click(screen.getByRole("button", { name: "新增成员" }));
+    await user.type(screen.getByLabelText("姓名"), "林悦");
+    await user.type(screen.getByLabelText("登录账号"), "lin.yue");
+    await user.type(screen.getByLabelText("初始密码"), "ChangeMe123!");
+    await user.click(screen.getByRole("button", { name: "创建账号" }));
+
+    await waitFor(() => expect(redirectToLogin).toHaveBeenCalledOnce());
+    expect(screen.queryByText("登录状态已失效，请重新登录")).not.toBeInTheDocument();
   });
 });

@@ -3,6 +3,10 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, X } from "lucide-react";
 import { toast } from "sonner";
+import {
+  isUnauthenticatedActionResult,
+  redirectToLogin,
+} from "@/features/auth/client/redirect-to-login";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import {
@@ -122,6 +126,10 @@ export function NodeDatePicker({
       });
 
       if (!response.ok) {
+        if (isUnauthenticatedActionResult(response)) {
+          redirectToLogin();
+          return;
+        }
         setDateOverride({
           plannedDate: previousPlannedDate,
           actualDate: previousActualDate,

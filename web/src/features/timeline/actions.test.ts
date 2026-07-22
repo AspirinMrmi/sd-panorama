@@ -91,4 +91,25 @@ describe("updateNodeAction", () => {
     });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
+
+  it("distinguishes an expired session from a save failure", async () => {
+    vi.mocked(requireUser).mockRejectedValue({ code: "UNAUTHENTICATED" });
+
+    await expect(updateNodeAction(input)).resolves.toEqual({
+      ok: false,
+      code: "UNAUTHENTICATED",
+      message: "登录状态已失效，请重新登录",
+    });
+    expect(updateNode).not.toHaveBeenCalled();
+  });
+
+  it("keeps an unexpected rejection classified as SAVE_FAILED", async () => {
+    vi.mocked(updateNode).mockRejectedValue(new Error("database offline"));
+
+    await expect(updateNodeAction(input)).resolves.toEqual({
+      ok: false,
+      code: "SAVE_FAILED",
+      message: "保存失败，请重试",
+    });
+  });
 });

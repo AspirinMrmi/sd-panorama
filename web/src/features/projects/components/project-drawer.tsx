@@ -1,8 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { LoaderCircle, RefreshCw } from "lucide-react";
+import { useRef, useState } from "react";
+import { Tabs as TabsPrimitive } from "radix-ui";
+import {
+  isUnauthenticatedActionResult,
+  redirectToLogin,
+} from "@/features/auth/client/redirect-to-login";
+import {
+  loadProjectAuditAction,
+  type LoadProjectAuditAction,
+} from "@/features/audit/actions";
 import { AuditList } from "@/features/audit/components/audit-list";
 import type { ProjectAuditView } from "@/features/audit/server/audit-queries";
+import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
@@ -26,32 +37,75 @@ const tabs: Array<{ id: Tab; label: string }> = [
 type Props = {
   project: ProjectTimelineView;
   members: Array<{ id: string; name: string }>;
-  audits: ProjectAuditView[];
+  loadAuditAction?: LoadProjectAuditAction;
   onProjectChanged: (project: ProjectTimelineView) => void;
+};
+
+type AuditState = {
+  status: "idle" | "loading" | "loaded" | "error";
+  events: ProjectAuditView[];
+  message?: string;
 };
 
 export function ProjectDrawer({
   project,
   members,
-  audits: initialAudits,
+  loadAuditAction = loadProjectAuditAction,
   onProjectChanged,
 }: Props) {
-  const [auditOverride, setAuditOverride] = useState({
-    source: initialAudits,
-    value: initialAudits,
+  const [auditState, setAuditState] = useState<AuditState>({
+    status: "idle",
+    events: [],
   });
   const [tab, setTab] = useState<Tab>("metadata");
-  const audits =
-    auditOverride.source === initialAudits
-      ? auditOverride.value
-      : initialAudits;
+  const auditRequestPending = useRef(false);
 
-  function updateAudits(nextAudits: ProjectAuditView[]) {
-    setAuditOverride({ source: initialAudits, value: nextAudits });
+  async function loadAudits(force = false) {
+    if (auditRequestPending.current) return;
+    if (!force && auditState.status !== "idle" && auditState.status !== "error") {
+      return;
+    }
+
+    auditRequestPending.current = true;
+    setAuditState((current) => ({
+      status: "loading",
+      events: current.events,
+    }));
+    try {
+      const result = await loadAuditAction(project.id);
+      if (!result.ok) {
+        if (isUnauthenticatedActionResult(result)) {
+          redirectToLogin();
+          return;
+        }
+        setAuditState((current) => ({
+          status: "error",
+          events: current.events,
+          message: result.message,
+        }));
+        return;
+      }
+      setAuditState({ status: "loaded", events: result.events });
+    } catch {
+      setAuditState((current) => ({
+        status: "error",
+        events: current.events,
+        message: "操作记录加载失败，请重试",
+      }));
+    } finally {
+      auditRequestPending.current = false;
+    }
   }
 
   function commitProject(nextProject: ProjectTimelineView) {
     onProjectChanged(nextProject);
+    if (auditState.status === "loaded") void loadAudits(true);
+  }
+
+  function selectTab(value: string) {
+    const nextTab = value as Tab;
+    setTab(nextTab);
+    if (nextTab === "audit") void loadAudits();
   }
 
   return (
@@ -76,32 +130,38 @@ export function ProjectDrawer({
             {project.code} · {project.customer} · 负责人 {project.owner.name}
           </SheetDescription>
         </SheetHeader>
-        <div role="tablist" className="flex h-10 border-b border-slate-200 px-5">
-          {tabs.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.id}
-              aria-controls={`project-drawer-panel-${item.id}`}
-              onClick={() => setTab(item.id)}
-              className={`mr-6 border-b-2 px-0 text-xs font-medium ${
-                tab === item.id
-                  ? "border-blue-600 text-blue-700"
-                  : "border-transparent text-slate-500 hover:text-slate-800"
-              }`}
+        <TabsPrimitive.Root
+          value={tab}
+          onValueChange={selectTab}
+          className="contents"
+        >
+          <TabsPrimitive.List className="flex h-10 border-b border-slate-200 px-5">
+            {tabs.map((item) => {
+              const tabId = `project-drawer-tab-${project.id}-${item.id}`;
+              const panelId = `project-drawer-panel-${project.id}-${item.id}`;
+              return (
+                <TabsPrimitive.Trigger
+                  key={item.id}
+                  id={tabId}
+                  value={item.id}
+                  aria-controls={panelId}
+                  className="mr-6 border-b-2 border-transparent px-0 text-xs font-medium text-slate-500 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 data-[state=active]:border-blue-600 data-[state=active]:text-blue-700"
+                >
+                  {item.label}
+                </TabsPrimitive.Trigger>
+              );
+            })}
+          </TabsPrimitive.List>
+          <div className="min-h-0 flex-1 overflow-y-auto p-5">
+            <TabsPrimitive.Content
+              id={`project-drawer-panel-${project.id}-metadata`}
+              value="metadata"
+              aria-labelledby={`project-drawer-tab-${project.id}-metadata`}
+              className="outline-none"
             >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-5">
-          {tab === "metadata" && (
-            <section id="project-drawer-panel-metadata" role="tabpanel">
               <ProjectForm
                 project={project}
-                onSaved={(result, nextAudits) => {
-                  updateAudits(nextAudits);
+                onSaved={(result) => {
                   commitProject({
                     ...project,
                     ...result.project,
@@ -109,28 +169,60 @@ export function ProjectDrawer({
                   });
                 }}
               />
-            </section>
-          )}
-          {tab === "nodes" && (
-            <section id="project-drawer-panel-nodes" role="tabpanel">
+            </TabsPrimitive.Content>
+            <TabsPrimitive.Content
+              id={`project-drawer-panel-${project.id}-nodes`}
+              value="nodes"
+              aria-labelledby={`project-drawer-tab-${project.id}-nodes`}
+              className="outline-none"
+            >
               <NodeEditor
                 projectId={project.id}
                 projectVersion={project.version}
                 nodes={project.nodes}
                 members={members}
-                onCommitted={(projectVersion, nodes, nextAudits) => {
-                  updateAudits(nextAudits);
+                onCommitted={(projectVersion, nodes) => {
                   commitProject({ ...project, version: projectVersion, nodes });
                 }}
               />
-            </section>
-          )}
-          {tab === "audit" && (
-            <section id="project-drawer-panel-audit" role="tabpanel">
-              <AuditList events={audits} />
-            </section>
-          )}
-        </div>
+            </TabsPrimitive.Content>
+            <TabsPrimitive.Content
+              id={`project-drawer-panel-${project.id}-audit`}
+              value="audit"
+              aria-labelledby={`project-drawer-tab-${project.id}-audit`}
+              className="outline-none"
+            >
+              {auditState.status === "loading" ? (
+                <div
+                  role="status"
+                  className="flex h-44 items-center justify-center gap-2 text-xs text-slate-500"
+                >
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                  正在加载操作记录
+                </div>
+              ) : null}
+              {auditState.status === "error" ? (
+                <div className="mb-3 flex items-center justify-between gap-3 border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  <p role="alert">{auditState.message}</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label="重试加载操作记录"
+                    onClick={() => void loadAudits(true)}
+                  >
+                    <RefreshCw aria-hidden="true" />
+                    重试
+                  </Button>
+                </div>
+              ) : null}
+              {auditState.status === "loaded" ||
+              (auditState.status === "error" && auditState.events.length > 0) ? (
+                <AuditList events={auditState.events} />
+              ) : null}
+            </TabsPrimitive.Content>
+          </div>
+        </TabsPrimitive.Root>
       </SheetContent>
     </Sheet>
   );

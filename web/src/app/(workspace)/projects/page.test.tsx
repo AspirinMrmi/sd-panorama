@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { listProjectAudit } from "@/features/audit/server/audit-queries";
 import {
@@ -61,10 +61,16 @@ it("opens the project management drawer from the actual projects page", async ()
   expect(screen.getByRole("tab", { name: "项目资料" })).toBeVisible();
   expect(screen.getByRole("tab", { name: "节点设置" })).toBeVisible();
   expect(screen.getByRole("tab", { name: "操作记录" })).toBeVisible();
-  expect(listProjectAudit).toHaveBeenCalledWith(
-    expect.objectContaining({ id: "member-1" }),
-    "project-1",
+  expect(listProjectAudit).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole("tab", { name: "操作记录" }));
+  await waitFor(() =>
+    expect(listProjectAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "member-1" }),
+      "project-1",
+    ),
   );
+  expect(listProjectAudit).toHaveBeenCalledOnce();
 });
 
 it("forwards only the personal exception URL filter and renders overview counts", async () => {

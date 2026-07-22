@@ -2,7 +2,6 @@
 
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
-import type { ProjectAuditView } from "@/features/audit/server/audit-queries";
 import type { ProjectTimelineView } from "@/features/projects/server/project-queries";
 import type { TeamProjectGroup } from "@/features/team/server/team-project-queries";
 import { ProjectTimeline } from "@/features/timeline/components/project-timeline";
@@ -11,7 +10,6 @@ type TeamProjectGroupsProps = {
   actorId: string;
   groups: TeamProjectGroup[];
   members: Array<{ id: string; name: string }>;
-  auditByProjectId?: Record<string, ProjectAuditView[]>;
   onProjectMutationCommitted?: (project: ProjectTimelineView) => void;
   onProjectCompleted?: (projectId: string) => void;
 };
@@ -20,7 +18,6 @@ export function TeamProjectGroups({
   actorId,
   groups,
   members,
-  auditByProjectId = {},
   onProjectMutationCommitted,
   onProjectCompleted,
 }: TeamProjectGroupsProps) {
@@ -81,7 +78,6 @@ export function TeamProjectGroups({
                       actorId={actorId}
                       projects={group.projects}
                       members={members}
-                      auditByProjectId={auditByProjectId}
                       onProjectMutationCommitted={onProjectMutationCommitted}
                       onProjectCompleted={onProjectCompleted}
                     />

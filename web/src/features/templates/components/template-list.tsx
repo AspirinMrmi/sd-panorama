@@ -4,6 +4,10 @@ import { useState } from "react";
 import { FilePlus2, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
+  isUnauthenticatedActionResult,
+  redirectToLogin,
+} from "@/features/auth/client/redirect-to-login";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -97,6 +101,10 @@ export function TemplateList({
     try {
       const result = await onDelete(id);
       if (!result.ok) {
+        if (isUnauthenticatedActionResult(result)) {
+          redirectToLogin();
+          return;
+        }
         toast.error(result.message);
         return;
       }

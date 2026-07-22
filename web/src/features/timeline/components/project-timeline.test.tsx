@@ -5,6 +5,7 @@ import {
   type UpdateNodeActionResult,
 } from "@/features/timeline/actions";
 import { completeProjectAction } from "@/features/projects/complete-actions";
+import { redirectToLogin } from "@/features/auth/client/redirect-to-login";
 import { reorderProjectNodesAction } from "@/features/projects/manage-actions";
 import type { ProjectTimelineView } from "@/features/projects/server/project-queries";
 import { ProjectTimeline } from "./project-timeline";
@@ -33,6 +34,12 @@ vi.mock("@/features/projects/complete-actions", () => ({
 vi.mock("@/features/projects/components/completion-celebration", () => ({
   CompletionCelebration: () => <div role="status">项目已完成</div>,
 }));
+vi.mock("@/features/auth/client/redirect-to-login", async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import("@/features/auth/client/redirect-to-login")
+  >();
+  return { ...actual, redirectToLogin: vi.fn() };
+});
 
 function deferredAction() {
   let resolve!: (result: UpdateNodeActionResult) => void;
@@ -161,7 +168,6 @@ describe("ProjectTimeline", () => {
           { id: "member-1", name: "林悦" },
           { id: "member-2", name: "陈序" },
         ]}
-        auditByProjectId={{ "project-a": [] }}
       />,
     );
 
@@ -320,7 +326,6 @@ describe("ProjectTimeline", () => {
           { id: "node-a-3", sortOrder: 400 },
         ],
       },
-      audits: [],
     });
     render(
       <ProjectTimeline
@@ -445,7 +450,7 @@ describe("ProjectTimeline", () => {
     expect(completeProjectAction).not.toHaveBeenCalled();
   });
 
-  it("keeps the completed nodes active when completion confirmation is cancelled", async () => {
+  it("can reopen completion after cancelling without reverting completed nodes", async () => {
     const user = userEvent.setup();
     vi.mocked(updateNodeAction).mockResolvedValueOnce({
       ok: true,
@@ -460,6 +465,15 @@ describe("ProjectTimeline", () => {
           },
         ],
         shouldPromptProjectCompletion: true,
+      },
+    });
+    vi.mocked(completeProjectAction).mockResolvedValueOnce({
+      ok: true,
+      result: {
+        projectId: "project-b",
+        projectVersion: 3,
+        status: "COMPLETED",
+        completedAt: new Date("2026-07-22T02:31:00.000Z"),
       },
     });
     render(<ProjectTimeline actorId="member-1" projects={[projectB]} />);
@@ -478,6 +492,20 @@ describe("ProjectTimeline", () => {
     expect(
       within(node).getByRole("combobox", { name: "节点状态：已完成" }),
     ).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "完成项目" }));
+    expect(
+      screen.getByText("所有节点已完成，确认 SD 工作已结束？"),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "确认完成" }));
+
+    await waitFor(() =>
+      expect(completeProjectAction).toHaveBeenCalledWith({
+        projectId: "project-b",
+        expectedVersion: 2,
+      }),
+    );
+    expect(completeProjectAction).toHaveBeenCalledTimes(1);
   });
 
   it("confirms with the latest version, removes the project, refreshes, and celebrates", async () => {
@@ -568,5 +596,40 @@ describe("ProjectTimeline", () => {
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "确认完成" })).toBeEnabled();
     expect(screen.getByText("BCT-26065 小鼠模型")).toBeVisible();
+  });
+
+  it("redirects to login when completion sees an expired session", async () => {
+    const user = userEvent.setup();
+    vi.mocked(updateNodeAction).mockResolvedValueOnce({
+      ok: true,
+      result: {
+        projectVersion: 2,
+        changedNodes: [
+          {
+            id: "node-b-1",
+            status: "COMPLETED",
+            plannedCompletedAt: null,
+            actualCompletedAt: new Date("2026-07-22T02:30:00.000Z"),
+          },
+        ],
+        shouldPromptProjectCompletion: true,
+      },
+    });
+    vi.mocked(completeProjectAction).mockResolvedValueOnce({
+      ok: false,
+      code: "UNAUTHENTICATED",
+      message: "登录状态已失效，请重新登录",
+    });
+    render(<ProjectTimeline actorId="member-1" projects={[projectB]} />);
+
+    const node = screen.getByTestId("timeline-node-node-b-1");
+    await user.click(
+      within(node).getByRole("combobox", { name: "节点状态：阻塞" }),
+    );
+    await user.click(screen.getByRole("option", { name: "已完成" }));
+    await user.click(screen.getByRole("button", { name: "确认完成" }));
+
+    await waitFor(() => expect(redirectToLogin).toHaveBeenCalledOnce());
+    expect(screen.queryByText("登录状态已失效，请重新登录")).not.toBeInTheDocument();
   });
 });
