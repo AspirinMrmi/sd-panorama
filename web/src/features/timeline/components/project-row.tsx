@@ -1,4 +1,5 @@
 import type { ProjectTimelineView } from "@/features/projects/server/project-queries";
+import type { UpdateNodeResult } from "@/features/timeline/server/update-node";
 import { TimelineNode } from "./timeline-node";
 
 function formatUpdatedAt(value: string) {
@@ -46,9 +47,15 @@ type ProjectRowProps = {
   actorId: string;
   project: ProjectTimelineView;
   slotCount: number;
+  onCommitted: (result: UpdateNodeResult) => void;
 };
 
-export function ProjectRow({ actorId, project, slotCount }: ProjectRowProps) {
+export function ProjectRow({
+  actorId,
+  project,
+  slotCount,
+  onCommitted,
+}: ProjectRowProps) {
   const completedPrefixLength = project.nodes.findIndex(
     (node) => node.status !== "COMPLETED",
   );
@@ -68,7 +75,14 @@ export function ProjectRow({ actorId, project, slotCount }: ProjectRowProps) {
         </>
       )}
       {project.nodes.map((node) => (
-        <TimelineNode key={node.id} actorId={actorId} node={node} />
+        <TimelineNode
+          key={node.id}
+          actorId={actorId}
+          projectId={project.id}
+          projectVersion={project.version}
+          node={node}
+          onCommitted={onCommitted}
+        />
       ))}
       {Array.from({ length: Math.max(slotCount - project.nodes.length, 0) }).map(
         (_, index) => (

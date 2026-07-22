@@ -29,6 +29,8 @@ type Props = {
   projectVersion: number;
   nodeId: string;
   value: NodeStatus;
+  showIcon?: boolean;
+  onLocalValueChange?: (status: NodeStatus) => void;
   onCommitted: (result: UpdateNodeResult) => void;
 };
 
@@ -48,6 +50,8 @@ export function NodeStatusSelect({
   projectVersion,
   nodeId,
   value,
+  showIcon = true,
+  onLocalValueChange,
   onCommitted,
 }: Props) {
   const [statusOverride, setStatusOverride] = useState<{
@@ -62,6 +66,7 @@ export function NodeStatusSelect({
   async function commit(nextStatus: NodeStatus) {
     const previousStatus = status;
     setStatusOverride({ status: nextStatus, sourceValue: value });
+    onLocalValueChange?.(nextStatus);
     setIsSaving(true);
 
     try {
@@ -74,6 +79,7 @@ export function NodeStatusSelect({
 
       if (!response.ok) {
         setStatusOverride({ status: previousStatus, sourceValue: value });
+        onLocalValueChange?.(previousStatus);
         toast.error(response.message);
         return;
       }
@@ -85,9 +91,11 @@ export function NodeStatusSelect({
         status: committedNode?.status ?? nextStatus,
         sourceValue: value,
       });
+      onLocalValueChange?.(committedNode?.status ?? nextStatus);
       onCommitted(response.result);
     } catch {
       setStatusOverride({ status: previousStatus, sourceValue: value });
+      onLocalValueChange?.(previousStatus);
       toast.error("保存失败，请重试");
     } finally {
       setIsSaving(false);
@@ -114,13 +122,15 @@ export function NodeStatusSelect({
         >
           <SelectValue>
             <span className="flex items-center gap-2">
-              <span
-                data-testid="node-status-icon"
-                data-status={status}
-                className="scale-75"
-              >
-                <StatusIcon status={status} />
-              </span>
+              {showIcon ? (
+                <span
+                  data-testid="node-status-icon"
+                  data-status={status}
+                  className="scale-75"
+                >
+                  <StatusIcon status={status} />
+                </span>
+              ) : null}
               {statusLabels[status]}
             </span>
           </SelectValue>
