@@ -12,7 +12,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/projects",
 }));
 
-function session(role: "MEMBER" | "SUPERVISOR"): Session {
+function session(role: "MEMBER" | "SUPERVISOR" | "ADMIN"): Session {
   return {
     user: {
       id: "user-1",
@@ -52,5 +52,17 @@ describe("WorkspaceLayout team navigation", () => {
       "href",
       "/completed",
     );
+  });
+
+  it("shows the real team administration route only to administrators", async () => {
+    authMock.mockResolvedValue(session("ADMIN"));
+
+    render(await WorkspaceLayout({ children: <div>内容</div> }));
+
+    expect(screen.getByRole("link", { name: "团队管理" })).toHaveAttribute(
+      "href",
+      "/team",
+    );
+    expect(screen.queryByRole("link", { name: "团队项目" })).toBeNull();
   });
 });

@@ -5,4 +5,4 @@ web/.env
 web/playwright-report/
 web/test-results/
 web/src/generated/prisma/
-task-10-report.md
+task-*-report.md

@@ -1,0 +1,276 @@
+import { compare } from "bcryptjs";
+import type { Role } from "@/generated/prisma/enums";
+import type { Actor } from "@/lib/authorization";
+import {
+  createUser,
+  listTeamUsers,
+  resetPassword,
+  setUserActive,
+  updateUserRole,
+  UserServiceError,
+} from "./user-service";
+
+type StoredUser = {
+  id: string;
+  name: string;
+  login: string;
+  passwordHash: string;
+  role: Role;
+  active: boolean;
+  teamId: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+const { state, transaction, dbMock } = vi.hoisted(() => {
+  const state = { users: [] as StoredUser[], nextId: 1 };
+  const safeSelect = (user: StoredUser, select?: Record<string, boolean>) => {
+    if (!select) return { ...user };
+    return Object.fromEntries(
+      Object.entries(select)
+        .filter(([, included]) => included)
+        .map(([key]) => [key, user[key as keyof StoredUser]]),
+    );
+  };
+  const matches = (user: StoredUser, where: Record<string, unknown>) =>
+    Object.entries(where).every(([key, value]) => user[key as keyof StoredUser] === value);
+
+  const transaction = {
+    user: {
+      findMany: vi.fn(async ({ where, select, orderBy }) => {
+        const users = state.users.filter((user) => matches(user, where));
+        if (orderBy) users.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+        return users.map((user) => safeSelect(user, select));
+      }),
+      findFirst: vi.fn(async ({ where, select }) => {
+        const user = state.users.find((candidate) => matches(candidate, where));
+        return user ? safeSelect(user, select) : null;
+      }),
+      count: vi.fn(async ({ where }) =>
+        state.users.filter((user) => matches(user, where)).length,
+      ),
+      create: vi.fn(async ({ data, select }) => {
+        if (state.users.some((user) => user.login === data.login)) {
+          throw { code: "P2002", meta: { target: ["login"] } };
+        }
+        const now = new Date("2026-07-22T08:00:00.000Z");
+        const user: StoredUser = {
+          id: `user-${state.nextId++}`,
+          active: true,
+          createdAt: now,
+          updatedAt: now,
+          ...data,
+        };
+        state.users.push(user);
+        return safeSelect(user, select);
+      }),
+      update: vi.fn(async ({ where, data, select }) => {
+        const user = state.users.find((candidate) => candidate.id === where.id);
+        if (!user) throw new Error("missing test user");
+        Object.assign(user, data, { updatedAt: new Date("2026-07-22T09:00:00.000Z") });
+        return safeSelect(user, select);
+      }),
+    },
+  };
+  return {
+    state,
+    transaction,
+    dbMock: {
+      user: transaction.user,
+      $transaction: vi.fn(async (callback) => callback(transaction)),
+    },
+  };
+});
+
+vi.mock("@/lib/db", () => ({ db: dbMock }));
+
+const admin: Actor = { id: "admin-1", role: "ADMIN", teamId: "team-1" };
+const supervisor: Actor = {
+  id: "supervisor-1",
+  role: "SUPERVISOR",
+  teamId: "team-1",
+};
+
+function addUser(overrides: Partial<StoredUser> = {}) {
+  const now = new Date("2026-07-22T08:00:00.000Z");
+  const user: StoredUser = {
+    id: `seed-${state.nextId++}`,
+    name: "测试成员",
+    login: `member.${state.nextId}`,
+    passwordHash: "old-hash",
+    role: "MEMBER",
+    active: true,
+    teamId: "team-1",
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+  state.users.push(user);
+  return user;
+}
+
+describe("team user service", () => {
+  beforeEach(() => {
+    state.users.length = 0;
+    state.nextId = 1;
+    vi.clearAllMocks();
+    addUser({ id: admin.id, name: "当前管理员", login: "admin", role: "ADMIN" });
+  });
+
+  it("creates an active team member with a bcrypt hash and returns no passwordHash", async () => {
+    const created = await createUser(admin, {
+      name: "王明",
+      login: "wang.ming_01",
+      password: "ChangeMe123!",
+      role: "MEMBER",
+    });
+
+    const stored = state.users.find((user) => user.id === created.id);
+    expect(stored?.passwordHash).not.toBe("ChangeMe123!");
+    expect(await compare("ChangeMe123!", stored?.passwordHash ?? "")).toBe(true);
+    expect(stored).toMatchObject({ teamId: "team-1", active: true });
+    expect(created).not.toHaveProperty("passwordHash");
+  });
+
+  it("authorizes before validating or touching the database", async () => {
+    await expect(
+      createUser(supervisor, {
+        name: "",
+        login: "bad login",
+        password: "short",
+        role: "MEMBER",
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(transaction.user.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["ab", "ChangeMe123!"],
+    ["has space", "ChangeMe123!"],
+    ["valid.login", "too-short"],
+  ])("validates login %s and password length", async (login, password) => {
+    await expect(
+      createUser(admin, { name: "成员", login, password, role: "MEMBER" }),
+    ).rejects.toThrow();
+    expect(state.users).toHaveLength(1);
+  });
+
+  it("maps a login P2002 race to LOGIN_EXISTS", async () => {
+    addUser({ login: "duplicate.login" });
+
+    await expect(
+      createUser(admin, {
+        name: "重复成员",
+        login: "duplicate.login",
+        password: "ChangeMe123!",
+        role: "MEMBER",
+      }),
+    ).rejects.toEqual(new UserServiceError("LOGIN_EXISTS"));
+  });
+
+  it("lists only safe users from the actor team", async () => {
+    addUser({ id: "member-1", name: "乙成员", login: "member1" });
+    addUser({ id: "other-1", name: "甲成员", login: "other1", teamId: "team-2" });
+
+    const users = await listTeamUsers(admin);
+
+    expect(transaction.user.findMany).toHaveBeenCalledWith({
+      where: { teamId: "team-1" },
+      orderBy: [{ active: "desc" }, { name: "asc" }],
+      select: expect.not.objectContaining({ passwordHash: true }),
+    });
+    expect(users.map((user) => user.id)).toEqual(["admin-1", "member-1"]);
+    expect(users[0]).not.toHaveProperty("passwordHash");
+  });
+
+  it("does not update roles across teams", async () => {
+    addUser({ id: "other-1", teamId: "team-2" });
+
+    await expect(updateUserRole(admin, "other-1", "SUPERVISOR")).rejects.toEqual(
+      new UserServiceError("USER_NOT_FOUND"),
+    );
+    expect(transaction.user.update).not.toHaveBeenCalled();
+  });
+
+  it("updates a team member to the exact Prisma role", async () => {
+    addUser({ id: "member-1" });
+
+    const updated = await updateUserRole(admin, "member-1", "SUPERVISOR");
+
+    expect(updated).toMatchObject({ id: "member-1", role: "SUPERVISOR" });
+    expect(updated).not.toHaveProperty("passwordHash");
+    expect(dbMock.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      { isolationLevel: "Serializable" },
+    );
+  });
+
+  it("prevents an administrator from demoting themself", async () => {
+    addUser({ id: "admin-2", login: "admin2", role: "ADMIN" });
+
+    await expect(updateUserRole(admin, admin.id, "MEMBER")).rejects.toEqual(
+      new UserServiceError("CANNOT_DEMOTE_SELF"),
+    );
+  });
+
+  it("prevents demoting the last active administrator", async () => {
+    const onlyAdmin = addUser({ id: "admin-2", login: "admin2", role: "ADMIN" });
+    state.users.find((user) => user.id === admin.id)!.active = false;
+
+    await expect(updateUserRole(admin, onlyAdmin.id, "MEMBER")).rejects.toEqual(
+      new UserServiceError("LAST_ACTIVE_ADMIN"),
+    );
+  });
+
+  it("resets a same-team password with bcrypt and returns no sensitive field", async () => {
+    addUser({ id: "member-1" });
+
+    const updated = await resetPassword(admin, "member-1", "A-new-password-123");
+
+    const stored = state.users.find((user) => user.id === "member-1")!;
+    expect(await compare("A-new-password-123", stored.passwordHash)).toBe(true);
+    expect(updated).not.toHaveProperty("passwordHash");
+  });
+
+  it("does not reset a password across teams", async () => {
+    addUser({ id: "other-1", teamId: "team-2" });
+
+    await expect(resetPassword(admin, "other-1", "A-new-password-123")).rejects.toEqual(
+      new UserServiceError("USER_NOT_FOUND"),
+    );
+  });
+
+  it("disables and reactivates a same-team member", async () => {
+    addUser({ id: "member-1" });
+
+    expect(await setUserActive(admin, "member-1", false)).toMatchObject({ active: false });
+    expect(await setUserActive(admin, "member-1", true)).toMatchObject({ active: true });
+    expect(dbMock.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      { isolationLevel: "Serializable" },
+    );
+  });
+
+  it("rejects disabling the current administrator", async () => {
+    await expect(setUserActive(admin, admin.id, false)).rejects.toEqual(
+      new UserServiceError("CANNOT_DISABLE_SELF"),
+    );
+  });
+
+  it("prevents disabling the last active administrator", async () => {
+    const onlyAdmin = addUser({ id: "admin-2", login: "admin2", role: "ADMIN" });
+    state.users.find((user) => user.id === admin.id)!.active = false;
+
+    await expect(setUserActive(admin, onlyAdmin.id, false)).rejects.toEqual(
+      new UserServiceError("LAST_ACTIVE_ADMIN"),
+    );
+  });
+
+  it("does not change activation across teams", async () => {
+    addUser({ id: "other-1", teamId: "team-2" });
+
+    await expect(setUserActive(admin, "other-1", false)).rejects.toEqual(
+      new UserServiceError("USER_NOT_FOUND"),
+    );
+  });
+});
