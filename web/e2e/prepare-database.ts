@@ -22,6 +22,24 @@ export type CommandRunner = (
 const runCommand: CommandRunner = (executable, args, options) =>
   execFileSync(executable, args, options);
 
+const allowedPostgresQueryParameters = new Set([
+  "application_name",
+  "connect_timeout",
+  "schema",
+  "sslmode",
+]);
+
+function validatePostgresQuery(url: URL, variableName: string) {
+  for (const [rawKey] of url.searchParams) {
+    const key = rawKey.toLowerCase();
+    if (!allowedPostgresQueryParameters.has(key)) {
+      throw new Error(
+        `${variableName} query parameter "${key}" is not allowed`,
+      );
+    }
+  }
+}
+
 function parsePostgresUrl(value: string, variableName: string) {
   let url: URL;
   try {
@@ -33,16 +51,31 @@ function parsePostgresUrl(value: string, variableName: string) {
     throw new Error(`${variableName} must be a PostgreSQL connection URL`);
   }
 
-  const databaseName = decodeURIComponent(url.pathname.slice(1));
+  validatePostgresQuery(url, variableName);
+
+  let databaseName: string;
+  try {
+    databaseName = decodeURIComponent(url.pathname.slice(1));
+  } catch {
+    throw new Error(`${variableName} has an invalid encoded database name`);
+  }
   if (!url.hostname || !databaseName || databaseName.includes("/")) {
     throw new Error(`${variableName} must include one database name`);
   }
   return { url, databaseName };
 }
 
+function normalizeHostname(hostname: string) {
+  const lower = hostname.toLowerCase();
+  if (lower.startsWith("[") && lower.endsWith("]")) {
+    return lower.slice(1, -1);
+  }
+  return lower.replace(/\.+$/, "");
+}
+
 function databaseIdentity(url: URL, databaseName: string) {
   const port = url.port || "5432";
-  return `${url.hostname.toLowerCase()}:${port}/${databaseName}`;
+  return `${normalizeHostname(url.hostname)}:${port}/${databaseName}`;
 }
 
 export function validateE2eDatabaseReset(
