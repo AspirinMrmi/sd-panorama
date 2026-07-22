@@ -282,6 +282,12 @@ export function NodeEditor({
     onCommitted?.(nextVersion, nextNodes, audits);
   }
 
+  function warnIfAuditRefreshFailed(failed?: true) {
+    if (failed) {
+      toast.warning("更改已保存，操作记录暂未刷新");
+    }
+  }
+
   async function addNode() {
     const name = newNodeName.trim();
     if (!name) return;
@@ -307,6 +313,7 @@ export function NodeEditor({
         actualCompletedAt:
           response.result.node.actualCompletedAt?.toISOString() ?? null,
       };
+      warnIfAuditRefreshFailed(response.auditRefreshFailed);
       commit(response.result.projectVersion, [...nodes, node], response.audits);
       setNewNodeName("");
     } catch {
@@ -346,6 +353,7 @@ export function NodeEditor({
             }
           : node,
       );
+      warnIfAuditRefreshFailed(response.auditRefreshFailed);
       commit(response.result.projectVersion, nextNodes, response.audits);
       toast.success("节点已保存");
     } catch {
@@ -367,6 +375,7 @@ export function NodeEditor({
         toast.error(response.message);
         return;
       }
+      warnIfAuditRefreshFailed(response.auditRefreshFailed);
       commit(
         response.result.projectVersion,
         nodes.filter((node) => node.id !== response.result.deletedNodeId),
@@ -403,6 +412,7 @@ export function NodeEditor({
         toast.error(response.message);
         return;
       }
+      warnIfAuditRefreshFailed(response.auditRefreshFailed);
       commit(response.result.projectVersion, reordered, response.audits);
     } catch {
       setNodes(previousNodes);

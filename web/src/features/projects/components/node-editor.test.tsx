@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { NodeEditor } from "./node-editor";
 
 vi.mock("sonner", () => ({
-  toast: { error: vi.fn(), success: vi.fn() },
+  toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
 }));
 
 const nodes = [
@@ -309,5 +309,46 @@ describe("NodeEditor", () => {
       ),
     );
     expect(screen.getByRole("status")).not.toHaveTextContent("node-2");
+  });
+
+  it("keeps a committed reorder when only audit refresh fails", async () => {
+    const user = userEvent.setup();
+    const reorderAction = vi.fn().mockResolvedValue({
+      ok: true,
+      result: {
+        projectVersion: 5,
+        nodes: [
+          { id: "node-2", sortOrder: 100 },
+          { id: "node-1", sortOrder: 200 },
+        ],
+      },
+      audits: [],
+      auditRefreshFailed: true,
+    });
+    render(
+      <NodeEditor
+        projectId="project-1"
+        projectVersion={4}
+        nodes={nodes}
+        members={[]}
+        reorderAction={reorderAction}
+      />,
+    );
+
+    const secondHandle = screen.getByRole("button", {
+      name: "拖动排序：方案评审",
+    });
+    await user.click(secondHandle);
+    await user.keyboard("{Space}{ArrowUp}{Space}");
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByTestId(/node-editor-row-/).map((row) => row.dataset.nodeId),
+      ).toEqual(["node-2", "node-1"]),
+    );
+    expect(toast.warning).toHaveBeenCalledWith(
+      "更改已保存，操作记录暂未刷新",
+    );
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

@@ -1,0 +1,53 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
+import { ProjectForm } from "./project-form";
+
+vi.mock("sonner", () => ({
+  toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
+}));
+
+it("keeps committed metadata and warns gently when audit refresh fails", async () => {
+  const user = userEvent.setup();
+  const result = {
+    projectVersion: 5,
+    project: {
+      code: "SD-001",
+      name: "更新后的项目",
+      customer: "启明生物",
+      description: "项目说明",
+    },
+  };
+  const action = vi.fn().mockResolvedValue({
+    ok: true,
+    result,
+    audits: [],
+    auditRefreshFailed: true,
+  });
+  const onSaved = vi.fn();
+  render(
+    <ProjectForm
+      project={{
+        id: "project-1",
+        version: 4,
+        code: "SD-001",
+        name: "原项目",
+        customer: "启明生物",
+        description: "项目说明",
+      }}
+      action={action}
+      onSaved={onSaved}
+    />,
+  );
+
+  const name = screen.getByLabelText("项目名称");
+  await user.clear(name);
+  await user.type(name, "更新后的项目");
+  await user.click(screen.getByRole("button", { name: "保存项目资料" }));
+
+  await waitFor(() => expect(onSaved).toHaveBeenCalledWith(result, []));
+  expect(toast.warning).toHaveBeenCalledWith(
+    "项目资料已保存，操作记录暂未刷新",
+  );
+  expect(toast.error).not.toHaveBeenCalled();
+});

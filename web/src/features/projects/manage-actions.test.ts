@@ -44,6 +44,8 @@ describe("project management actions", () => {
       code: "COMPLETED_PROJECT_LOCKED",
       message: "已完成项目必须保留最后一个节点",
     });
+    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(listProjectAudit).not.toHaveBeenCalled();
   });
 
   it("returns fresh audit data and revalidates the projects page after success", async () => {
@@ -69,5 +71,30 @@ describe("project management actions", () => {
       "project-1",
     );
     expect(revalidatePath).toHaveBeenCalledWith("/projects");
+  });
+
+  it("keeps a committed mutation successful when audit refresh rejects", async () => {
+    vi.mocked(deleteProjectNode).mockResolvedValue({
+      projectVersion: 3,
+      deletedNodeId: "node-2",
+    });
+    vi.mocked(listProjectAudit).mockRejectedValue(new Error("audit unavailable"));
+
+    await expect(
+      deleteProjectNodeAction({
+        projectId: "project-1",
+        nodeId: "node-2",
+        expectedVersion: 2,
+      }),
+    ).resolves.toEqual({
+      ok: true,
+      result: { projectVersion: 3, deletedNodeId: "node-2" },
+      audits: [],
+      auditRefreshFailed: true,
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/projects");
+    expect(vi.mocked(revalidatePath).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(listProjectAudit).mock.invocationCallOrder[0],
+    );
   });
 });

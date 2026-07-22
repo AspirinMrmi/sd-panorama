@@ -69,7 +69,11 @@ export function ProjectForm({
       return;
     }
     onSaved(response.result, response.audits);
-    toast.success("项目资料已保存");
+    if (response.auditRefreshFailed) {
+      toast.warning("项目资料已保存，操作记录暂未刷新");
+    } else {
+      toast.success("项目资料已保存");
+    }
   }
 
   return (

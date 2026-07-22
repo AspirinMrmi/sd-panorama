@@ -31,7 +31,12 @@ const errorMessages: Record<ApplicationErrorCode, string> = {
 };
 
 export type ManageActionResult<T> =
-  | { ok: true; result: T; audits: ProjectAuditView[] }
+  | {
+      ok: true;
+      result: T;
+      audits: ProjectAuditView[];
+      auditRefreshFailed?: true;
+    }
   | { ok: false; code: ApplicationErrorCode; message: string };
 
 export type UpdateProjectMetadataAction = (
@@ -71,15 +76,33 @@ async function executeManagementAction<T>(
   projectId: string,
   mutation: (actor: Actor) => Promise<T>,
 ): Promise<ManageActionResult<T>> {
+  let actor: Actor;
+  let result: T;
+
   try {
-    const actor = await requireUser();
-    const result = await mutation(actor);
-    const audits = await listProjectAudit(actor, projectId);
-    revalidatePath("/projects");
-    return { ok: true, result, audits };
+    actor = await requireUser();
+    result = await mutation(actor);
   } catch (error) {
     const code = applicationErrorCode(error);
     return { ok: false, code, message: errorMessages[code] };
+  }
+
+  try {
+    revalidatePath("/projects");
+  } catch {
+    // The mutation is already committed; cache refresh cannot change its result.
+  }
+
+  try {
+    const audits = await listProjectAudit(actor, projectId);
+    return { ok: true, result, audits };
+  } catch {
+    return {
+      ok: true,
+      result,
+      audits: [],
+      auditRefreshFailed: true,
+    };
   }
 }
 
