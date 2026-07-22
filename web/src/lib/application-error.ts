@@ -1,0 +1,17 @@
+export type ApplicationErrorCode =
+  | "FORBIDDEN"
+  | "NOT_FOUND"
+  | "VALIDATION_ERROR"
+  | "VERSION_CONFLICT"
+  | "SAVE_FAILED";
+
+export class ApplicationError extends Error {
+  constructor(readonly code: ApplicationErrorCode) {
+    super(code);
+    this.name = "ApplicationError";
+  }
+}
+
+export function isApplicationError(error: unknown): error is ApplicationError {
+  return error instanceof ApplicationError;
+}

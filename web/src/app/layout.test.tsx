@@ -22,5 +22,7 @@ describe("RootLayout", () => {
     );
 
     expect(html).toContain('<html lang="zh-CN"');
+    expect(html).toContain('<section aria-label="Notifications alt+T"');
+    expect(html).toContain('aria-live="polite"');
   });
 });

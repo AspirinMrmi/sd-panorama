@@ -1,0 +1,82 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import {
+  updateNode,
+  type UpdateNodeInput,
+  type UpdateNodeResult,
+} from "@/features/timeline/server/update-node";
+import type { ApplicationErrorCode } from "@/lib/application-error";
+import { requireUser } from "@/lib/authorization";
+
+const updateNodeSchema = z
+  .object({
+    projectId: z.string().min(1),
+    nodeId: z.string().min(1),
+    expectedVersion: z.number().int().positive(),
+    status: z
+      .enum(["NOT_STARTED", "IN_PROGRESS", "BLOCKED", "COMPLETED"])
+      .optional(),
+    plannedCompletedAt: z.date().nullable().optional(),
+    actualCompletedAt: z.date().nullable().optional(),
+  })
+  .refine(
+    (input) =>
+      input.status !== undefined ||
+      input.plannedCompletedAt !== undefined ||
+      input.actualCompletedAt !== undefined,
+  );
+
+export type UpdateNodeActionResult =
+  | { ok: true; result: UpdateNodeResult }
+  | { ok: false; code: ApplicationErrorCode; message: string };
+
+export type UpdateNodeAction = (
+  input: UpdateNodeInput,
+) => Promise<UpdateNodeActionResult>;
+
+const errorMessages: Record<ApplicationErrorCode, string> = {
+  FORBIDDEN: "无权编辑该项目",
+  NOT_FOUND: "项目或节点不存在",
+  VALIDATION_ERROR: "请检查节点修改内容",
+  VERSION_CONFLICT: "数据已被他人更新，请刷新后重试",
+  SAVE_FAILED: "保存失败，请重试",
+};
+
+function applicationErrorCode(error: unknown): ApplicationErrorCode {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof error.code === "string" &&
+    error.code in errorMessages
+  ) {
+    return error.code as ApplicationErrorCode;
+  }
+
+  return "SAVE_FAILED";
+}
+
+export async function updateNodeAction(
+  input: UpdateNodeInput,
+): Promise<UpdateNodeActionResult> {
+  const parsed = updateNodeSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "VALIDATION_ERROR",
+      message: errorMessages.VALIDATION_ERROR,
+    };
+  }
+
+  try {
+    const actor = await requireUser();
+    const result = await updateNode(actor, parsed.data);
+    revalidatePath("/projects");
+    return { ok: true, result };
+  } catch (error) {
+    const code = applicationErrorCode(error);
+    return { ok: false, code, message: errorMessages[code] };
+  }
+}
