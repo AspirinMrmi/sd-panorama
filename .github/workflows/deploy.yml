@@ -1,0 +1,46 @@
+name: Deploy to Lighthouse (self-hosted)
+
+on:
+  push:
+    branches: [main]
+
+# 防止两次 push 叠加部署
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    # 路径固定为你服务器上的项目目录（ubuntu 用户的 clone 位置）
+    defaults:
+      run:
+        working-directory: /home/ubuntu/sd-panorama
+    steps:
+      - name: Sync repo to origin/main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 用作业自带的 GITHUB_TOKEN 拉取，不依赖服务器上的任何 PAT / SSH 密钥
+          git -c credential.helper= \
+              -c "url.https://x-access-token:${GH_TOKEN}@github.com/.insteadOf=https://github.com/" \
+              fetch origin
+          git checkout -B main origin/main
+          git reset --hard origin/main
+
+      - name: Rebuild and restart (web)
+        run: |
+          docker compose up -d --build
+          docker image prune -f
+
+      - name: Health check
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/api/health; then
+              echo " => app is healthy"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo " => health check failed"
+          exit 1
