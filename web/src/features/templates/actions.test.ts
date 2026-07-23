@@ -24,6 +24,7 @@ const actor = { id: "supervisor-1", role: "SUPERVISOR" as const, teamId: "team-1
 const template = {
   id: "cm00000000000000000000001",
   name: "标准流程",
+  description: null,
   teamId: "team-1",
   createdAt: new Date(),
   updatedAt: new Date(),

@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { TeamProjectFilters } from "./team-project-filters";
 
 it("renders Chinese URL-backed member, exception, and keyword filters", () => {
-  render(
+  const { container } = render(
     <TeamProjectFilters
       filters={{ member: "clz0000000000000000000001", q: "抗体" }}
       members={[
@@ -12,9 +12,10 @@ it("renders Chinese URL-backed member, exception, and keyword filters", () => {
     />,
   );
 
-  expect(screen.getByRole("combobox", { name: "团队成员" })).toHaveValue(
-    "clz0000000000000000000001",
-  );
+  const memberInput =
+    container.querySelector<HTMLInputElement>('input[name="member"]');
+  expect(memberInput).not.toBeNull();
+  expect(memberInput).toHaveValue("clz0000000000000000000001");
   expect(screen.getByRole("searchbox", { name: "搜索项目" })).toHaveValue(
     "抗体",
   );

@@ -35,7 +35,6 @@ describe("NewProjectDialog", () => {
 
     await user.click(screen.getByRole("button", { name: "新建项目" }));
     await user.click(screen.getByRole("button", { name: "创建项目" }));
-
     expect(screen.getByText("请输入项目编号")).toBeVisible();
     expect(screen.getByText("请输入项目名称")).toBeVisible();
     expect(screen.getByText("请输入客户名称")).toBeVisible();
@@ -59,7 +58,8 @@ describe("NewProjectDialog", () => {
     await user.type(screen.getByLabelText("项目名称"), "抗体项目");
     await user.type(screen.getByLabelText("客户"), "启明生物");
     await user.type(screen.getByLabelText("项目描述"), "首批项目");
-    await user.selectOptions(screen.getByLabelText("节点模板"), templateId);
+    await user.click(screen.getByLabelText("节点模板"));
+    await user.click(screen.getByRole("option", { name: "标准流程" }));
     await user.click(screen.getByRole("button", { name: "创建项目" }));
 
     await waitFor(() => expect(action).toHaveBeenCalledOnce());
@@ -78,18 +78,21 @@ describe("NewProjectDialog", () => {
     });
   });
 
-  it("offers creating a project without a template", async () => {
+  it("blocks creation when no template is available", async () => {
     const user = userEvent.setup();
-    const action = vi
-      .fn<CreateProjectAction>()
-      .mockResolvedValue({ ok: true, projectId: "project-2" });
+    const action = vi.fn<CreateProjectAction>();
     render(<NewProjectDialog action={action} templates={[]} />);
 
     await user.click(screen.getByRole("button", { name: "新建项目" }));
+    await user.type(screen.getByLabelText("项目编号"), "BCT-26071");
+    await user.type(screen.getByLabelText("项目名称"), "抗体项目");
+    await user.type(screen.getByLabelText("客户"), "启明生物");
+    await user.click(screen.getByRole("button", { name: "创建项目" }));
 
     expect(
-      screen.getByRole("option", { name: "不使用模板，从空白开始" }),
-    ).toHaveValue("");
+      screen.getByText("请选择节点模板", { selector: "p" }),
+    ).toBeVisible();
+    expect(action).not.toHaveBeenCalled();
   });
 
   it("redirects to login when creation reports an expired session", async () => {
@@ -99,12 +102,19 @@ describe("NewProjectDialog", () => {
       code: "UNAUTHENTICATED",
       message: "登录状态已失效，请重新登录",
     });
-    render(<NewProjectDialog action={action} templates={[]} />);
+    render(
+      <NewProjectDialog
+        action={action}
+        templates={[{ id: templateId, name: "标准流程" }]}
+      />,
+    );
 
     await user.click(screen.getByRole("button", { name: "新建项目" }));
     await user.type(screen.getByLabelText("项目编号"), "BCT-26071");
     await user.type(screen.getByLabelText("项目名称"), "抗体项目");
     await user.type(screen.getByLabelText("客户"), "启明生物");
+    await user.click(screen.getByLabelText("节点模板"));
+    await user.click(screen.getByRole("option", { name: "标准流程" }));
     await user.click(screen.getByRole("button", { name: "创建项目" }));
 
     await waitFor(() => expect(redirectToLogin).toHaveBeenCalledOnce());

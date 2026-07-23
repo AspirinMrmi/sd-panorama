@@ -72,7 +72,7 @@ describe("createProjectAction", () => {
     formData.set("name", "抗体项目");
     formData.set("customer", "启明生物");
     formData.set("description", "");
-    formData.set("templateId", "");
+    formData.set("templateId", templateId);
 
     const result = await createProjectAction(undefined, formData);
 
@@ -104,6 +104,7 @@ describe("createProjectAction", () => {
     formData.set("code", "BCT-26071");
     formData.set("name", "抗体项目");
     formData.set("customer", "启明生物");
+    formData.set("templateId", templateId);
 
     await expect(createProjectAction(undefined, formData)).resolves.toEqual({
       ok: false,

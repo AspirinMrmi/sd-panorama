@@ -20,6 +20,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { createUserSchema } from "@/features/team/user-schemas";
 import type { CreateUserAction } from "@/features/team/user-actions";
 
@@ -29,11 +36,13 @@ export function TeamMemberDialog({ action }: { action: CreateUserAction }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string>();
+  const [role, setRole] = useState("MEMBER");
 
   function handleOpenChange(nextOpen: boolean) {
     setOpen(nextOpen);
     if (!nextOpen) {
       setMessage(undefined);
+      setRole("MEMBER");
       formRef.current?.reset();
     }
   }
@@ -119,16 +128,17 @@ export function TeamMemberDialog({ action }: { action: CreateUserAction }) {
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="team-member-role">角色</Label>
-            <select
-              id="team-member-role"
-              name="role"
-              defaultValue="MEMBER"
-              className="h-8 rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <option value="MEMBER">成员</option>
-              <option value="SUPERVISOR">主管</option>
-              <option value="ADMIN">管理员</option>
-            </select>
+            <Select value={role} onValueChange={setRole}>
+              <SelectTrigger type="button" id="team-member-role" className="h-8 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="MEMBER">成员</SelectItem>
+                <SelectItem value="SUPERVISOR">主管</SelectItem>
+                <SelectItem value="ADMIN">管理员</SelectItem>
+              </SelectContent>
+            </Select>
+            <input type="hidden" name="role" value={role} />
           </div>
           {message ? (
             <p role="alert" className="text-sm text-destructive">

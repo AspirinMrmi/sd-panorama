@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { FilePlus2, Pencil, Trash2 } from "lucide-react";
+import { Fragment, useState } from "react";
+import { ChevronRight, FilePlus2, Layers, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   isUnauthenticatedActionResult,
@@ -44,7 +44,7 @@ type Props = {
   role: "MEMBER" | "SUPERVISOR" | "ADMIN";
   templates: TemplateView[];
   onCreate?: (input: Omit<TemplateEditorInput, "id">) => Promise<TemplateActionResult>;
-  onUpdate?: (input: Required<TemplateEditorInput>) => Promise<TemplateActionResult>;
+  onUpdate?: (input: TemplateEditorInput & { id: string }) => Promise<TemplateActionResult>;
   onDelete?: (id: string) => Promise<TemplateActionResult>;
 };
 
@@ -52,6 +52,7 @@ function toTemplateView(result: Extract<TemplateActionResult, { ok: true; templa
   return {
     id: result.id,
     name: result.name,
+    description: result.description ?? null,
     nodes: result.nodes.map((node) => ({
       id: node.id,
       name: node.name,
@@ -77,8 +78,17 @@ export function TemplateList({
 
   async function save(input: TemplateEditorInput): Promise<TemplateActionResult> {
     const result = input.id
-      ? await onUpdate({ id: input.id, name: input.name, nodes: input.nodes })
-      : await onCreate({ name: input.name, nodes: input.nodes });
+      ? await onUpdate({
+          id: input.id,
+          name: input.name,
+          description: input.description,
+          nodes: input.nodes,
+        })
+      : await onCreate({
+          name: input.name,
+          description: input.description,
+          nodes: input.nodes,
+        });
     if (!result.ok) return result;
 
     if ("template" in result) {
@@ -137,15 +147,31 @@ export function TemplateList({
           </div>
         ) : null}
 
-        <div className="divide-y divide-slate-200 border-y border-slate-200">
+        <div className="divide-y divide-border border-y border-border">
           {templates.map((template) => (
-            <div key={template.id} className="px-4 py-3">
+            <div
+              key={template.id}
+              className="px-4 py-3 transition-colors hover:bg-brand-muted/50"
+            >
               <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <h2 className="text-sm font-semibold text-slate-900">{template.name}</h2>
-                  <p className="mt-1 text-xs text-slate-500">
-                    责任信息在项目中单独维护
-                  </p>
+                <div className="flex min-w-0 items-start gap-3">
+                  <div
+                    className="flex size-8 shrink-0 items-center justify-center rounded-md bg-brand-muted text-brand"
+                    aria-hidden="true"
+                  >
+                    <Layers className="size-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-sm font-semibold text-foreground">{template.name}</h2>
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                        {template.nodes.length} 节点
+                      </span>
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                      {template.description || "团队公共模板 · 新建项目时选用"}
+                    </p>
+                  </div>
                 </div>
                 {isSupervisor ? (
                   <div className="flex shrink-0 items-center gap-1">
@@ -202,22 +228,45 @@ export function TemplateList({
                   </div>
                 ) : null}
               </div>
-              <ol className="mt-3 space-y-1.5 text-sm text-slate-700">
+              <ol className="mt-3 flex flex-wrap items-center gap-x-1 gap-y-2 text-sm">
                 {template.nodes.map((node, index) => (
-                  <li
-                    key={node.id}
-                    data-testid={`template-node-preview-${node.id}`}
-                    className="flex gap-2"
-                  >
-                    <span className="w-4 text-slate-400">{index + 1}</span>
-                    <span>{node.name}</span>
-                  </li>
+                  <Fragment key={node.id}>
+                    <li
+                      data-testid={`template-node-preview-${node.id}`}
+                      className="flex items-center gap-1.5 rounded-full bg-brand-muted py-1 pl-1 pr-2.5 text-brand"
+                    >
+                      <span className="flex size-5 items-center justify-center rounded-full bg-brand text-brand-fg text-xs font-semibold">
+                        {index + 1}
+                      </span>
+                      <span>{node.name}</span>
+                    </li>
+                    {index < template.nodes.length - 1 ? (
+                      <ChevronRight aria-hidden="true" className="size-4 text-brand/50" />
+                    ) : null}
+                  </Fragment>
                 ))}
               </ol>
             </div>
           ))}
           {!templates.length ? (
-            <p className="px-4 py-8 text-center text-sm text-slate-500">暂无节点模板</p>
+            <div className="m-4 rounded-lg border border-dashed border-border px-4 py-8 text-center">
+              <p className="text-sm text-muted-foreground">暂无节点模板</p>
+              {isSupervisor ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-3 rounded-md"
+                  onClick={() => {
+                    setEditorTemplate(null);
+                    setEditorOpen(true);
+                  }}
+                >
+                  <FilePlus2 aria-hidden="true" />
+                  新建模板
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </div>

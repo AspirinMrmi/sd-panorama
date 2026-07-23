@@ -157,7 +157,7 @@ describe("NodeEditor", () => {
 
     const firstRow = screen.getByTestId("node-editor-row-node-1");
     expect(within(firstRow).getByLabelText("节点名称")).toHaveValue("需求确认");
-    expect(within(firstRow).getByLabelText("内部责任人")).toHaveValue("member-1");
+    expect(within(firstRow).getByLabelText("内部责任人")).toHaveTextContent("林悦");
     expect(within(firstRow).getByLabelText("外部责任方")).toBeVisible();
     expect(within(firstRow).getByLabelText("需要 SD 跟进")).not.toBeChecked();
     expect(within(firstRow).getByLabelText("仅作为上下文")).not.toBeChecked();

@@ -38,6 +38,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -145,24 +152,27 @@ function SortableNodeRow({
         }
         className="h-8 rounded-md"
       />
-      <select
-        aria-label="内部责任人"
-        value={values.responsibleUserId ?? ""}
-        onChange={(event) =>
+      <Select
+        value={values.responsibleUserId ?? "__none__"}
+        onValueChange={(value) =>
           setValues((current) => ({
             ...current,
-            responsibleUserId: event.target.value || null,
+            responsibleUserId: value === "__none__" ? null : value,
           }))
         }
-        className="h-8 min-w-0 rounded-md border border-input bg-white px-2 text-xs"
       >
-        <option value="">未指定</option>
-        {members.map((member) => (
-          <option key={member.id} value={member.id}>
-            {member.name}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger type="button" aria-label="内部责任人" className="h-8 w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="__none__">未指定</SelectItem>
+          {members.map((member) => (
+            <SelectItem key={member.id} value={member.id}>
+              {member.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <Input
         aria-label="外部责任方"
         value={values.responsibleParty ?? ""}

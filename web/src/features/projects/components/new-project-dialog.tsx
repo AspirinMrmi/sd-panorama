@@ -25,6 +25,14 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type TemplateOption = {
   id: string;
@@ -38,6 +46,7 @@ const requiredMessages: Partial<Record<ProjectField, string>> = {
   code: "请输入项目编号",
   name: "请输入项目名称",
   customer: "请输入客户名称",
+  templateId: "请选择节点模板",
 };
 
 const fallbackMessages: Record<ProjectField, string> = {
@@ -74,7 +83,8 @@ function validate(formData: FormData): FieldErrors {
     const projectField = field as ProjectField;
     const value = formData.get(projectField);
     errors[projectField] =
-      typeof value === "string" && value.trim() === "" && requiredMessages[projectField]
+      (value == null || (typeof value === "string" && value.trim() === "")) &&
+      requiredMessages[projectField]
         ? requiredMessages[projectField]
         : fallbackMessages[projectField];
     return errors;
@@ -91,12 +101,14 @@ export function NewProjectDialog({
   const [pending, setPending] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState<string>();
+  const [templateId, setTemplateId] = useState("");
 
   function handleOpenChange(nextOpen: boolean) {
     setOpen(nextOpen);
     if (!nextOpen) {
       setErrors({});
       setMessage(undefined);
+      setTemplateId("");
       formRef.current?.reset();
     }
   }
@@ -196,7 +208,7 @@ export function NewProjectDialog({
 
           <div className="grid gap-1.5">
             <Label htmlFor="new-project-description">项目描述</Label>
-            <textarea
+            <Textarea
               id="new-project-description"
               name="description"
               maxLength={1000}
@@ -205,7 +217,7 @@ export function NewProjectDialog({
               aria-describedby={
                 errors.description ? "new-project-description-error" : undefined
               }
-              className="w-full resize-y rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
+              className="w-full resize-y rounded-lg px-2.5 py-2 text-sm placeholder:text-muted-foreground"
             />
             {errors.description && (
               <p id="new-project-description-error" className="text-xs text-destructive">
@@ -216,21 +228,27 @@ export function NewProjectDialog({
 
           <div className="grid gap-1.5">
             <Label htmlFor="new-project-template">节点模板</Label>
-            <select
-              id="new-project-template"
-              name="templateId"
-              defaultValue=""
-              aria-invalid={Boolean(errors.templateId)}
-              aria-describedby={errors.templateId ? "new-project-template-error" : undefined}
-              className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
-            >
-              <option value="">不使用模板，从空白开始</option>
-              {templates.map((template) => (
-                <option key={template.id} value={template.id}>
-                  {template.name}
-                </option>
-              ))}
-            </select>
+            <Select value={templateId} onValueChange={setTemplateId}>
+              <SelectTrigger
+                type="button"
+                id="new-project-template"
+                aria-invalid={Boolean(errors.templateId)}
+                aria-describedby={
+                  errors.templateId ? "new-project-template-error" : undefined
+                }
+                className="h-8 w-full"
+              >
+                <SelectValue placeholder="请选择节点模板" />
+              </SelectTrigger>
+              <SelectContent>
+                {templates.map((template) => (
+                  <SelectItem key={template.id} value={template.id}>
+                    {template.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <input type="hidden" name="templateId" value={templateId} />
             {errors.templateId && (
               <p id="new-project-template-error" className="text-xs text-destructive">
                 {errors.templateId}

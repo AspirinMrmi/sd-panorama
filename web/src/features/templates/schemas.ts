@@ -2,10 +2,17 @@ import { z } from "zod";
 
 const templateNameSchema = z.string().trim().min(1).max(120);
 const templateNodeNameSchema = z.string().trim().min(1).max(80);
+const templateDescriptionSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .optional()
+  .transform((value) => (value ? value : undefined));
 
 export const createTemplateSchema = z.object({
   name: templateNameSchema,
   nodes: z.array(templateNodeNameSchema).min(1).max(20),
+  description: templateDescriptionSchema,
 });
 
 export const updateTemplateSchema = createTemplateSchema.extend({

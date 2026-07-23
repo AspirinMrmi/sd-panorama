@@ -74,7 +74,8 @@ describe("TeamMemberTable", () => {
     await user.type(within(dialog).getByLabelText("姓名"), "林悦");
     await user.type(within(dialog).getByLabelText("登录账号"), "lin.yue");
     await user.type(within(dialog).getByLabelText("初始密码"), "ChangeMe123!");
-    await user.selectOptions(within(dialog).getByLabelText("角色"), "SUPERVISOR");
+    await user.click(within(dialog).getByLabelText("角色"));
+    await user.click(screen.getByRole("option", { name: "主管" }));
     await user.click(within(dialog).getByRole("button", { name: "创建账号" }));
 
     await waitFor(() =>
@@ -115,7 +116,8 @@ describe("TeamMemberTable", () => {
 
     const memberRow = screen.getByRole("row", { name: /王明/ });
     await user.click(within(memberRow).getByRole("button", { name: "修改王明的角色" }));
-    await user.selectOptions(screen.getByLabelText("新角色"), "SUPERVISOR");
+    await user.click(screen.getByLabelText("新角色"));
+    await user.click(screen.getByRole("option", { name: "主管" }));
     await user.click(screen.getByRole("button", { name: "保存角色" }));
     await waitFor(() =>
       expect(teamActions.updateUserRole).toHaveBeenCalledWith({

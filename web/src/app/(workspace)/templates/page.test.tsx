@@ -12,6 +12,7 @@ const templates = [
   {
     id: "template-1",
     name: "团队一流程",
+    description: null,
     nodes: [{ id: "node-1", name: "需求确认", sortOrder: 100 }],
   },
 ];

@@ -236,6 +236,7 @@ describe("project creation", () => {
     });
 
     expect(project.ownerId).toBe(supervisor.id);
+    expect(project.sourceTemplateId).toBe(templateId);
     expect(project.nodes.map((node) => node.status)).toEqual([
       "IN_PROGRESS",
       "NOT_STARTED",
@@ -291,7 +292,7 @@ describe("project creation", () => {
       name: "抗体项目",
       customer: "启明生物",
       description: "",
-      templateId: null,
+      templateId,
     };
 
     await createProject(supervisor, input);
@@ -307,7 +308,7 @@ describe("project creation", () => {
       name: "并发项目",
       customer: "启明生物",
       description: "",
-      templateId: null,
+      templateId,
     };
     database.transaction.project.create.mockRejectedValueOnce({
       code: "P2002",
@@ -324,19 +325,6 @@ describe("project creation", () => {
     });
     expect(database.transaction.project.create).toHaveBeenCalledOnce();
     expect(database.state.projects).toHaveLength(0);
-  });
-
-  it("creates a blank project with no nodes", async () => {
-    const project = await createProject(supervisor, {
-      code: "BCT-26075",
-      name: "空白项目",
-      customer: "启明生物",
-      description: "",
-      templateId: null,
-    });
-
-    expect(project.nodes).toEqual([]);
-    expect(project.sourceTemplateId).toBeNull();
   });
 });
 

@@ -31,6 +31,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Table,
   TableBody,
   TableCell,
@@ -79,6 +86,7 @@ function MemberEditDialog({ user, action, mode }: MemberDialogProps) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string>();
+  const [role, setRole] = useState<TeamUser["role"]>(user.role);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -126,13 +134,14 @@ function MemberEditDialog({ user, action, mode }: MemberDialogProps) {
 
   const roleMode = mode === "role";
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(nextOpen) => {
-        setOpen(nextOpen);
-        if (!nextOpen) setMessage(undefined);
-      }}
-    >
+      <Dialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          setOpen(nextOpen);
+          if (!nextOpen) setMessage(undefined);
+          else setRole(user.role);
+        }}
+      >
       <Button
         type="button"
         size="icon-sm"
@@ -154,16 +163,24 @@ function MemberEditDialog({ user, action, mode }: MemberDialogProps) {
           {roleMode ? (
             <div className="grid gap-1.5">
               <Label htmlFor={`member-role-${user.id}`}>新角色</Label>
-              <select
-                id={`member-role-${user.id}`}
-                name="role"
-                defaultValue={user.role}
-                className="h-8 rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              <Select
+                value={role}
+                onValueChange={(value) => setRole(value as TeamUser["role"])}
               >
-                <option value="MEMBER">成员</option>
-                <option value="SUPERVISOR">主管</option>
-                <option value="ADMIN">管理员</option>
-              </select>
+                <SelectTrigger
+                  type="button"
+                  id={`member-role-${user.id}`}
+                  className="h-8 w-full"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="MEMBER">成员</SelectItem>
+                  <SelectItem value="SUPERVISOR">主管</SelectItem>
+                  <SelectItem value="ADMIN">管理员</SelectItem>
+                </SelectContent>
+              </Select>
+              <input type="hidden" name="role" value={role} />
             </div>
           ) : (
             <div className="grid gap-1.5">
