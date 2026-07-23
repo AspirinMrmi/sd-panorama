@@ -18,6 +18,7 @@ vi.mock("@/features/auth/client/redirect-to-login", async (importOriginal) => {
 const template = {
   id: "template-1",
   name: "标准 SD 流程",
+  description: null,
   nodes: [
     { id: "template-node-1", name: "需求确认", sortOrder: 100 },
     { id: "template-node-2", name: "方案评审", sortOrder: 200 },
@@ -48,7 +49,7 @@ describe("Template management UI", () => {
     expect(
       screen.getAllByTestId(/template-node-preview-/).map((row) => row.textContent),
     ).toEqual(["1需求确认", "2方案评审", "3报价确认"]);
-    expect(screen.getByText("责任信息在项目中单独维护")).toBeVisible();
+    expect(screen.getByText("团队公共模板 · 新建项目时选用")).toBeVisible();
     expect(screen.queryByRole("button", { name: "新建模板" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "编辑模板：标准 SD 流程" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "删除模板：标准 SD 流程" })).not.toBeInTheDocument();
@@ -78,9 +79,51 @@ describe("Template management UI", () => {
       expect(onSave).toHaveBeenCalledWith({
         id: "template-1",
         name: "标准 SD 流程",
+        description: undefined,
         nodes: ["方案评审", "需求确认", "报价确认"],
       }),
     );
+  });
+
+  it("renders the description field and forwards a trimmed value on save", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue({ ok: true, template });
+    render(
+      <TemplateEditor
+        template={{ ...template, description: "适用于 XX 类项目" }}
+        onSave={onSave}
+      />,
+    );
+
+    const field = screen.getByLabelText("模板描述");
+    expect(field).toHaveValue("适用于 XX 类项目");
+
+    await user.clear(field);
+    await user.type(field, "  标准 SD 接手流程  ");
+    await user.click(screen.getByRole("button", { name: "保存模板" }));
+
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith({
+        id: "template-1",
+        name: "标准 SD 流程",
+        description: "标准 SD 接手流程",
+        nodes: ["需求确认", "方案评审", "报价确认"],
+      }),
+    );
+  });
+
+  it("shows the template description instead of the fallback in the card", () => {
+    render(
+      <TemplateList
+        role="MEMBER"
+        templates={[{ ...template, description: "适用于新药上市前资料" }]}
+      />,
+    );
+
+    expect(screen.getByText("适用于新药上市前资料")).toBeVisible();
+    expect(
+      screen.queryByText("团队公共模板 · 新建项目时选用"),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps the draft and restores controls when saving rejects", async () => {
@@ -124,6 +167,7 @@ describe("Template management UI", () => {
       expect(onUpdate).toHaveBeenCalledWith({
         id: "template-1",
         name: "标准 SD 流程",
+        description: undefined,
         nodes: ["方案评审", "需求确认", "报价确认"],
       }),
     );

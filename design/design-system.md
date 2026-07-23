@@ -177,11 +177,13 @@
 
 ### 3.4 Input / Select
 
-- 高度 `h-9`，圆角 `rounded-md`，边框 `border border-ink-100`。
-- 聚焦：`focus:border-brand focus:ring-2 focus:ring-brand-muted outline-none`。
-- 错误态：`border-status-blocked/40 bg-status-blocked-bg/30`，下方 `text-xs text-status-blocked` 提示。
-- Select 触发器用 `flex items-center justify-between` + 右侧 `ChevronDown`。
-- 标签 `text-xs text-ink-700 font-medium`。
+- 高度 `h-8`（紧凑 `h-7`），圆角 `rounded-md`（6px，对齐 Ant Design 默认控件），边框 `border border-input`。
+- 聚焦（**对标 Ant Design Select**）：`focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/15`，呈现品牌色细光晕（非粗黑边，回归 Ant 的 focus glow 语言）。
+- 错误态：`aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/25`，下方 `text-xs text-destructive` 提示。
+- Select 触发器：`flex items-center justify-between` + 右侧 `ChevronDown`；**展开时箭头 `data-[state=open]:rotate-180`**（Ant 交互）；hover 边框转品牌色 `hover:border-brand`；下拉**恒从下方展开**（`side="bottom"` + 关闭碰撞翻转 `avoidCollisions={false}`），位置统一。
+- 下拉浮层：`rounded-lg bg-popover` + **Ant 风格多层投影** `shadow-[0_6px_16px_0_rgba(0,0,0,.08),0_3px_6px_-4px_rgba(0,0,0,.12),0_9px_28px_8px_rgba(0,0,0,.05)]`（暗色另有加深版 `dark:shadow-[…rgba(0,0,0,.36)…]`）。
+- 选项：hover / 键盘高亮用中性灰 `bg-muted`；**选中项** `bg-brand-muted text-brand` + 右侧品牌色 `CheckIcon`（与 Ant 选中蓝一致，此处以品牌色替代蓝）。
+- 标签 `text-xs text-muted-foreground font-medium`。
 
 ### 3.5 Table
 

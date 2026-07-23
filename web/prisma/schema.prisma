@@ -100,9 +100,10 @@ model ProjectNode {
 }
 
 model NodeTemplate {
-  id        String         @id @default(cuid())
-  name      String
-  teamId    String
+  id          String         @id @default(cuid())
+  name        String
+  description String?
+  teamId      String
   team      Team           @relation(fields: [teamId], references: [id])
   nodes     TemplateNode[]
   projects  Project[]

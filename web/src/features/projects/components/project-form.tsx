@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   updateProjectMetadataAction,
   type UpdateProjectMetadataAction,
@@ -122,7 +123,7 @@ export function ProjectForm({
       </div>
       <div className="space-y-1.5">
         <Label htmlFor={`${project.id}-description`}>项目说明</Label>
-        <textarea
+        <Textarea
           id={`${project.id}-description`}
           value={values.description}
           maxLength={1000}
@@ -133,7 +134,7 @@ export function ProjectForm({
               description: event.target.value,
             }))
           }
-          className="w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="w-full resize-y rounded-md px-3 py-2 text-sm"
         />
       </div>
       {validationMessage && (

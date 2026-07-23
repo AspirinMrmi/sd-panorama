@@ -1,6 +1,16 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import { ListFilter, Search } from "lucide-react";
 import type { TeamProjectFilters as TeamProjectFilterValues } from "@/features/team/server/team-project-queries";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type TeamProjectFiltersProps = {
   filters: TeamProjectFilterValues;
@@ -23,6 +33,8 @@ export function TeamProjectFilters({
   filters,
   members,
 }: TeamProjectFiltersProps) {
+  const [member, setMember] = useState(filters.member ?? "");
+
   const segments = [
     { label: "全部项目", value: undefined },
     { label: "仅看阻塞", value: "blocked" as const },
@@ -39,19 +51,27 @@ export function TeamProjectFilters({
         <label className="sr-only" htmlFor="team-project-member">
           团队成员
         </label>
-        <select
-          id="team-project-member"
-          name="member"
-          defaultValue={filters.member ?? ""}
-          className="h-8 min-w-32 rounded border border-slate-300 bg-white px-2 text-xs text-slate-700 outline-none focus:border-brand focus:ring-2 focus:ring-brand-muted"
+        <Select
+          value={member}
+          onValueChange={(value) => setMember(value === "__all__" ? "" : value)}
         >
-          <option value="">全部成员</option>
-          {members.map((member) => (
-            <option key={member.id} value={member.id}>
-              {member.name}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger
+            type="button"
+            id="team-project-member"
+            className="h-8 min-w-32 rounded border border-input bg-white px-2 text-xs text-slate-700 outline-none focus-visible:border-brand focus-visible:ring-0"
+          >
+            <SelectValue placeholder="全部成员" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">全部成员</SelectItem>
+            {members.map((member) => (
+              <SelectItem key={member.id} value={member.id}>
+                {member.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <input type="hidden" name="member" value={member} />
         {filters.exception ? (
           <input type="hidden" name="exception" value={filters.exception} />
         ) : null}

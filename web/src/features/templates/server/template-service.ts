@@ -50,6 +50,7 @@ export async function createTemplate(
       transaction.nodeTemplate.create({
         data: {
           name: data.name,
+          description: data.description ?? null,
           teamId: actor.teamId,
           nodes: { create: toNodeCreates(data.nodes) },
         },
@@ -86,6 +87,7 @@ export async function updateTemplate(
         where: { id: template.id },
         data: {
           name: data.name,
+          description: data.description ?? null,
           nodes: {
             deleteMany: {},
             create: toNodeCreates(data.nodes),

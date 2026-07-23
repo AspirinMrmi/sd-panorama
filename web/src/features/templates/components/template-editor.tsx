@@ -26,6 +26,7 @@ import {
 } from "@/features/auth/client/redirect-to-login";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Tooltip,
   TooltipContent,
@@ -38,6 +39,7 @@ import type { TemplateView } from "@/features/templates/server/template-queries"
 export type TemplateEditorInput = {
   id?: string;
   name: string;
+  description?: string;
   nodes: string[];
 };
 
@@ -119,6 +121,7 @@ function SortableNode({
 
 export function TemplateEditor({ template, onSave }: Props) {
   const [name, setName] = useState(template?.name ?? "");
+  const [description, setDescription] = useState(template?.description ?? "");
   const [nodes, setNodes] = useState<EditableNode[]>(
     template?.nodes.map((node) => ({ id: node.id, name: node.name })) ?? [],
   );
@@ -156,6 +159,7 @@ export function TemplateEditor({ template, onSave }: Props) {
 
   async function save() {
     const trimmedName = name.trim();
+    const trimmedDescription = description.trim();
     const trimmedNodes = nodes.map((node) => node.name.trim());
     if (!trimmedName || !trimmedNodes.length || trimmedNodes.some((node) => !node)) {
       setError("请填写模板名称并至少保留一个节点");
@@ -168,6 +172,7 @@ export function TemplateEditor({ template, onSave }: Props) {
       const result = await onSave({
         ...(template ? { id: template.id } : {}),
         name: trimmedName,
+        description: trimmedDescription || undefined,
         nodes: trimmedNodes,
       });
       if (!result.ok) {
@@ -240,6 +245,21 @@ export function TemplateEditor({ template, onSave }: Props) {
           placeholder="输入模板名称"
           onChange={(event) => setName(event.target.value)}
         />
+        <div className="space-y-1">
+          <label htmlFor="template-description" className="text-xs font-medium text-slate-700">
+            模板描述
+          </label>
+          <Textarea
+            id="template-description"
+            aria-label="模板描述"
+            className="min-h-16 resize-y rounded-md"
+            value={description}
+            maxLength={500}
+            disabled={pending}
+            placeholder="补充说明该模板的适用场景或节点顺序含义（可选）"
+            onChange={(event) => setDescription(event.target.value)}
+          />
+        </div>
         <p className="text-xs text-slate-500">
           责任信息在项目中单独维护，可设置责任类型、需 SD 跟进和仅作为上下文。
         </p>

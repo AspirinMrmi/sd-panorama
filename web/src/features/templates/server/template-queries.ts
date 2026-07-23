@@ -9,6 +9,7 @@ export type TemplateNodeView = {
 export type TemplateView = {
   id: string;
   name: string;
+  description: string | null;
   nodes: TemplateNodeView[];
 };
 
@@ -21,6 +22,7 @@ export async function listTemplates(actor: Actor): Promise<TemplateView[]> {
     select: {
       id: true,
       name: true,
+      description: true,
       nodes: {
         orderBy: { sortOrder: "asc" },
         select: { id: true, name: true, sortOrder: true },
