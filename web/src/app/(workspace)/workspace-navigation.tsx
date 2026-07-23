@@ -27,7 +27,7 @@ export function WorkspaceNavigation({
             aria-current={active ? "page" : undefined}
             className={
               active
-                ? "flex h-full items-center border-b-2 border-blue-600 text-[13px] font-semibold text-blue-700"
+                ? "flex h-full items-center border-b-2 border-brand text-[13px] font-semibold text-brand"
                 : "flex h-full items-center border-b-2 border-transparent text-[13px] text-slate-500 hover:text-slate-800"
             }
           >

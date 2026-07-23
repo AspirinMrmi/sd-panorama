@@ -160,7 +160,7 @@ export function ProjectDrawer({
         <button
           type="button"
           aria-label={`打开项目详情：${project.code} ${project.name}`}
-          className="block max-w-full truncate text-left text-[13px] font-semibold text-slate-800 outline-none hover:text-blue-700 hover:underline focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="block max-w-full truncate text-left text-[13px] font-semibold text-slate-800 outline-none hover:text-brand hover:underline focus-visible:ring-2 focus-visible:ring-brand"
         >
           {project.code} {project.name}
         </button>
@@ -191,7 +191,7 @@ export function ProjectDrawer({
                   id={tabId}
                   value={item.id}
                   aria-controls={panelId}
-                  className="mr-6 border-b-2 border-transparent px-0 text-xs font-medium text-slate-500 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 data-[state=active]:border-blue-600 data-[state=active]:text-blue-700"
+                  className="mr-6 border-b-2 border-transparent px-0 text-xs font-medium text-slate-500 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand data-[state=active]:border-brand data-[state=active]:text-brand"
                 >
                   {item.label}
                 </TabsPrimitive.Trigger>

@@ -43,7 +43,7 @@ export function TeamProjectFilters({
           id="team-project-member"
           name="member"
           defaultValue={filters.member ?? ""}
-          className="h-8 min-w-32 rounded border border-slate-300 bg-white px-2 text-xs text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+          className="h-8 min-w-32 rounded border border-slate-300 bg-white px-2 text-xs text-slate-700 outline-none focus:border-brand focus:ring-2 focus:ring-brand-muted"
         >
           <option value="">全部成员</option>
           {members.map((member) => (
@@ -67,7 +67,7 @@ export function TeamProjectFilters({
             name="q"
             defaultValue={filters.q ?? ""}
             placeholder="项目编号、名称或客户"
-            className="h-8 w-56 rounded border border-slate-300 bg-white pr-2 pl-8 text-xs text-slate-700 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            className="h-8 w-56 rounded border border-slate-300 bg-white pr-2 pl-8 text-xs text-slate-700 outline-none placeholder:text-slate-400 focus:border-brand focus:ring-2 focus:ring-brand-muted"
           />
         </label>
         <button

@@ -75,7 +75,7 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
           <h1 className="text-sm font-semibold text-slate-800">我的在行项目</h1>
           <p className="mt-0.5 text-[11px] text-slate-500">共 {projects.length} 个项目</p>
         </div>
-        <div className="ml-7 inline-flex h-7 items-center rounded border border-blue-200 bg-blue-50 px-2.5 text-xs font-medium text-blue-700">
+        <div className="ml-7 inline-flex h-7 items-center rounded border border-brand/30 bg-brand-muted px-2.5 text-xs font-medium text-brand">
           全流程时间轴
         </div>
         <div className="ml-auto">

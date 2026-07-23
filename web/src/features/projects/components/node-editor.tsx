@@ -209,7 +209,7 @@ function SortableNodeRow({
           type="button"
           variant="ghost"
           size="icon-sm"
-          className="rounded-md text-blue-600"
+          className="rounded-md text-brand"
           aria-label={`保存节点：${node.name}`}
           title="保存节点"
           disabled={pending || !values.name.trim()}

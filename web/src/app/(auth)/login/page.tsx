@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useActionState } from "react";
-import { LoaderCircle, PanelsTopLeft } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,12 +58,25 @@ function LoginForm() {
 export default function LoginPage() {
   return (
     <main className="grid min-h-screen grid-cols-[minmax(0,1fr)_30rem] bg-background">
-      <section className="flex flex-col justify-between bg-zinc-950 p-12 text-zinc-50">
-        <div className="flex items-center gap-3 text-sm font-medium">
-          <PanelsTopLeft className="size-5" aria-hidden="true" />
+      <section className="relative flex flex-col justify-between overflow-hidden bg-zinc-950 p-12 text-zinc-50">
+        <div
+          className="absolute inset-0 bg-cover bg-center"
+          style={{ backgroundImage: "url('/login-bg.jpg')" }}
+          aria-hidden="true"
+        />
+        <div
+          className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-black/40"
+          aria-hidden="true"
+        />
+        <div className="relative flex items-center gap-3 text-sm font-medium">
+          <img
+            src="https://cdn.biocytogen.com/web/frontend/Public/Images/25logo-cn.png"
+            alt="百奥赛图"
+            className="h-7 w-auto"
+          />
           百奥赛图
         </div>
-        <h1 className="max-w-xl text-4xl font-semibold leading-tight">SD 项目工作台</h1>
+        <h1 className="relative max-w-xl text-4xl font-semibold leading-tight">SD 项目工作台</h1>
       </section>
 
       <section className="flex items-center justify-center border-l bg-white px-16">

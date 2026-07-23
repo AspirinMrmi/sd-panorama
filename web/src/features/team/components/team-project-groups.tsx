@@ -49,7 +49,7 @@ export function TeamProjectGroups({
                 aria-controls={contentId}
                 aria-label={`${expanded ? "折叠" : "展开"}${group.member.name}的项目`}
                 onClick={() => toggleMember(group.member.id)}
-                className="mr-2 grid size-7 place-items-center rounded text-slate-500 hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"
+                className="mr-2 grid size-7 place-items-center rounded text-slate-500 hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand"
               >
                 {expanded ? (
                   <ChevronDown className="size-4" aria-hidden="true" />

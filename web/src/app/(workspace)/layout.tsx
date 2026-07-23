@@ -51,8 +51,13 @@ export default async function WorkspaceLayout({
   return (
     <div className="flex min-h-screen min-w-[1180px] flex-col bg-slate-100 text-slate-900">
       <header className="flex h-13 shrink-0 items-center border-b border-slate-200 bg-white px-5">
-        <Link href="/projects" className="text-sm font-bold text-blue-800">
-          SD 项目工作台
+        <Link href="/projects" className="flex items-center gap-2">
+          <img
+            src="https://cdn.biocytogen.com/web/frontend/Public/Images/25logo-cn.png"
+            alt="百奥赛图"
+            className="h-7 w-auto"
+          />
+          <span className="text-sm font-bold text-brand">SD 项目工作台</span>
         </Link>
         <WorkspaceNavigation items={visibleNavigation} />
         <UserMenu name={actor.name} role={actor.role} />

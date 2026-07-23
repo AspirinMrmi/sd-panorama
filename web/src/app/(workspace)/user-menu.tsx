@@ -45,7 +45,7 @@ export function UserMenu({
             type="button"
             aria-label="账户菜单"
             aria-expanded={open}
-            className="grid size-7 place-items-center rounded-full bg-blue-50 text-[11px] font-bold text-blue-700 outline-none ring-offset-2 transition-colors hover:bg-blue-100 focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="grid size-7 place-items-center rounded-full bg-brand-muted text-[11px] font-bold text-brand outline-none ring-offset-2 transition-colors hover:bg-brand hover:text-brand-fg focus-visible:ring-2 focus-visible:ring-brand"
           >
             {initial}
           </button>
