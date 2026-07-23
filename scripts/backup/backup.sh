@@ -23,7 +23,7 @@ DB_USER="${DB_USER:-sd_user}"
 
 COS_BUCKET="${COS_BUCKET:?未设置 COS_BUCKET：请传入你的 COS 存储桶名，如 my-bucket-1234567890}"
 COS_PREFIX="${COS_PREFIX:-sd-panorama/db}"
-COSCLI="${COSCLI:-coscli}"
+COSCLI="${COSCLI:-/usr/local/bin/coscli}"
 
 # ---------- 开始 ----------
 TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
