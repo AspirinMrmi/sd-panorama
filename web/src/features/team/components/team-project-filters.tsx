@@ -1,0 +1,106 @@
+import Link from "next/link";
+import { ListFilter, Search } from "lucide-react";
+import type { TeamProjectFilters as TeamProjectFilterValues } from "@/features/team/server/team-project-queries";
+
+type TeamProjectFiltersProps = {
+  filters: TeamProjectFilterValues;
+  members: Array<{ id: string; name: string }>;
+};
+
+function exceptionHref(
+  filters: TeamProjectFilterValues,
+  exception?: "blocked" | "overdue",
+) {
+  const params = new URLSearchParams();
+  if (filters.member) params.set("member", filters.member);
+  if (filters.q) params.set("q", filters.q);
+  if (exception) params.set("exception", exception);
+  const query = params.toString();
+  return query ? `/team-projects?${query}` : "/team-projects";
+}
+
+export function TeamProjectFilters({
+  filters,
+  members,
+}: TeamProjectFiltersProps) {
+  const segments = [
+    { label: "全部项目", value: undefined },
+    { label: "仅看阻塞", value: "blocked" as const },
+    { label: "仅看逾期", value: "overdue" as const },
+  ];
+
+  return (
+    <div className="flex h-12 items-center gap-3 border-b border-slate-200 bg-white px-4">
+      <form
+        action="/team-projects"
+        method="get"
+        className="flex items-center gap-2"
+      >
+        <label className="sr-only" htmlFor="team-project-member">
+          团队成员
+        </label>
+        <select
+          id="team-project-member"
+          name="member"
+          defaultValue={filters.member ?? ""}
+          className="h-8 min-w-32 rounded border border-slate-300 bg-white px-2 text-xs text-slate-700 outline-none focus:border-brand focus:ring-2 focus:ring-brand-muted"
+        >
+          <option value="">全部成员</option>
+          {members.map((member) => (
+            <option key={member.id} value={member.id}>
+              {member.name}
+            </option>
+          ))}
+        </select>
+        {filters.exception ? (
+          <input type="hidden" name="exception" value={filters.exception} />
+        ) : null}
+        <label className="relative" htmlFor="team-project-query">
+          <span className="sr-only">搜索项目</span>
+          <Search
+            className="pointer-events-none absolute top-2 left-2 size-4 text-slate-400"
+            aria-hidden="true"
+          />
+          <input
+            id="team-project-query"
+            type="search"
+            name="q"
+            defaultValue={filters.q ?? ""}
+            placeholder="项目编号、名称或客户"
+            className="h-8 w-56 rounded border border-slate-300 bg-white pr-2 pl-8 text-xs text-slate-700 outline-none placeholder:text-slate-400 focus:border-brand focus:ring-2 focus:ring-brand-muted"
+          />
+        </label>
+        <button
+          type="submit"
+          className="inline-flex h-8 items-center gap-1.5 rounded bg-slate-800 px-3 text-xs font-medium text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-slate-800"
+        >
+          <ListFilter className="size-3.5" aria-hidden="true" />
+          应用筛选
+        </button>
+      </form>
+
+      <nav
+        className="ml-auto inline-flex rounded border border-slate-300 bg-slate-50 p-0.5"
+        aria-label="异常筛选"
+      >
+        {segments.map((segment) => {
+          const active = filters.exception === segment.value;
+          return (
+            <Link
+              key={segment.label}
+              href={exceptionHref(filters, segment.value)}
+              aria-current={active ? "page" : undefined}
+              className={
+                active
+                  ? "rounded px-3 py-1 text-xs font-medium bg-white text-slate-900 shadow-sm"
+                  : "rounded px-3 py-1 text-xs text-slate-500 hover:text-slate-800"
+              }
+            >
+              {segment.label}
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}

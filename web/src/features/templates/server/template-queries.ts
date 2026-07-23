@@ -1,0 +1,30 @@
+import type { Actor } from "@/lib/authorization";
+
+export type TemplateNodeView = {
+  id: string;
+  name: string;
+  sortOrder: number;
+};
+
+export type TemplateView = {
+  id: string;
+  name: string;
+  nodes: TemplateNodeView[];
+};
+
+export async function listTemplates(actor: Actor): Promise<TemplateView[]> {
+  const { db } = await import("@/lib/db");
+
+  return db.nodeTemplate.findMany({
+    where: { teamId: actor.teamId },
+    orderBy: { name: "asc" },
+    select: {
+      id: true,
+      name: true,
+      nodes: {
+        orderBy: { sortOrder: "asc" },
+        select: { id: true, name: true, sortOrder: true },
+      },
+    },
+  });
+}

@@ -1,0 +1,182 @@
+"use client";
+
+import { RotateCcw } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import {
+  isUnauthenticatedActionResult,
+  redirectToLogin,
+} from "@/features/auth/client/redirect-to-login";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { restoreProjectAction } from "@/features/projects/complete-actions";
+import type { CompletedProjectView } from "@/features/projects/server/completed-project-queries";
+
+function formatCompletedAt(value: string) {
+  const parts = new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(value));
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+export function CompletedProjectsList({
+  projects,
+  canRestore,
+}: {
+  projects: CompletedProjectView[];
+  canRestore: boolean;
+}) {
+  const router = useRouter();
+  const [hiddenProjectIds, setHiddenProjectIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [restoreTarget, setRestoreTarget] = useState<CompletedProjectView | null>(
+    null,
+  );
+  const [pending, setPending] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const visibleProjects = projects.filter(
+    (project) => !hiddenProjectIds.has(project.id),
+  );
+
+  async function confirmRestore() {
+    if (!restoreTarget || pending) return;
+    setPending(true);
+    setErrorMessage(null);
+
+    try {
+      const response = await restoreProjectAction({
+        projectId: restoreTarget.id,
+        expectedVersion: restoreTarget.version,
+      });
+      if (!response.ok) {
+        if (isUnauthenticatedActionResult(response)) {
+          redirectToLogin();
+          return;
+        }
+        setErrorMessage(response.message);
+        return;
+      }
+
+      const restoredProjectId = restoreTarget.id;
+      setHiddenProjectIds((current) => {
+        const next = new Set(current);
+        next.add(restoredProjectId);
+        return next;
+      });
+      setRestoreTarget(null);
+      router.refresh();
+    } catch {
+      setErrorMessage("操作失败，请重试");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (visibleProjects.length === 0) {
+    return (
+      <div className="flex min-h-72 items-center justify-center border-t border-slate-200 bg-white text-sm text-slate-500">
+        暂无已完成项目
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="overflow-x-auto border-y border-slate-200 bg-white">
+        <table className="w-full min-w-[900px] table-fixed text-left">
+          <thead className="bg-slate-50 text-xs font-medium text-slate-500">
+            <tr className="h-10 border-b border-slate-200">
+              <th className="w-[34%] px-5 font-medium">项目名称</th>
+              <th className="w-[24%] px-4 font-medium">客户</th>
+              <th className="w-[18%] px-4 font-medium">负责人</th>
+              <th className="w-[16%] px-4 font-medium">完成日期</th>
+              {canRestore ? (
+                <th className="w-[132px] px-4 text-right font-medium">操作</th>
+              ) : null}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200">
+            {visibleProjects.map((project) => (
+              <tr key={project.id} className="h-14 text-sm text-slate-700">
+                <td className="truncate px-5 font-medium text-slate-900">
+                  {project.name}
+                </td>
+                <td className="truncate px-4">{project.customer}</td>
+                <td className="truncate px-4">{project.owner.name}</td>
+                <td className="px-4 tabular-nums">
+                  {formatCompletedAt(project.completedAt)}
+                </td>
+                {canRestore ? (
+                  <td className="px-4 text-right">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setErrorMessage(null);
+                        setRestoreTarget(project);
+                      }}
+                    >
+                      <RotateCcw className="size-3.5" aria-hidden="true" />
+                      恢复为进行中
+                    </Button>
+                  </td>
+                ) : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <AlertDialog
+        open={restoreTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !pending) {
+            setRestoreTarget(null);
+            setErrorMessage(null);
+          }
+        }}
+      >
+        <AlertDialogContent className="rounded-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>恢复项目？</AlertDialogTitle>
+            <AlertDialogDescription>
+              项目将重新回到团队在行项目中。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {errorMessage ? (
+            <p role="alert" className="text-sm text-red-700">
+              {errorMessage}
+            </p>
+          ) : null}
+          <AlertDialogFooter className="rounded-b-lg">
+            <AlertDialogCancel disabled={pending}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={pending}
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmRestore();
+              }}
+            >
+              {pending ? "正在恢复" : "确认恢复"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}

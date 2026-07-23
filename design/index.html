@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1280" />
+<title>SD 项目工作台 · 设计稿 v1</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        brand: { DEFAULT: 'var(--brand)', fg: 'var(--brand-fg)', muted: 'var(--brand-muted)' },
+        'status-done': { DEFAULT: 'var(--status-done)', fg: 'var(--status-done-fg)', bg: 'var(--status-done-bg)' },
+        'status-active': { DEFAULT: 'var(--status-active)', fg: 'var(--status-active-fg)', bg: 'var(--status-active-bg)' },
+        'status-blocked': { DEFAULT: 'var(--status-blocked)', fg: 'var(--status-blocked-fg)', bg: 'var(--status-blocked-bg)' },
+        'status-idle': { DEFAULT: 'var(--status-idle)', fg: 'var(--status-idle-fg)', bg: 'var(--status-idle-bg)' },
+        warning: { DEFAULT: 'var(--warning)', fg: 'var(--warning-fg)', bg: 'var(--warning-bg)' },
+        surface: { 1: 'var(--surface-1)', 2: 'var(--surface-2)', 3: 'var(--surface-3)' },
+        ink: { 900: 'oklch(0.145 0 0)', 700: 'oklch(0.27 0 0)', 500: 'oklch(0.556 0 0)', 400: 'oklch(0.65 0 0)', 300: 'oklch(0.7 0 0)', 200: 'oklch(0.82 0 0)', 100: 'oklch(0.922 0 0)', 50: 'oklch(0.97 0 0)' },
+      },
+      borderRadius: { xs: '3px', sm: '4px', md: '6px', lg: '8px' },
+      boxShadow: { xs: 'var(--shadow-xs)', sm: 'var(--shadow-sm)', md: 'var(--shadow-md)' },
+      fontFamily: { sans: '"PingFang SC","Microsoft YaHei",Arial,sans-serif', mono: '"SFMono-Regular",Consolas,"Liberation Mono",monospace' },
+    }
+  }
+}
+</script>
+<style>
+  :root {
+    --brand: oklch(0.55 0.13 185); --brand-fg: oklch(0.985 0 0); --brand-muted: oklch(0.95 0.04 185);
+    --status-done: oklch(0.62 0.17 155); --status-done-fg: oklch(0.985 0 0); --status-done-bg: oklch(0.95 0.04 155);
+    --status-active: oklch(0.55 0.18 255); --status-active-fg: oklch(0.985 0 0); --status-active-bg: oklch(0.95 0.045 255);
+    --status-blocked: oklch(0.55 0.22 27); --status-blocked-fg: oklch(0.985 0 0); --status-blocked-bg: oklch(0.95 0.04 27);
+    --status-idle: oklch(0.7 0 0); --status-idle-fg: oklch(0.985 0 0); --status-idle-bg: oklch(0.96 0 0);
+    --warning: oklch(0.68 0.16 70); --warning-fg: oklch(0.985 0 0); --warning-bg: oklch(0.95 0.06 70);
+    --surface-1: oklch(0.985 0 0); --surface-2: oklch(1 0 0); --surface-3: oklch(1 0 0);
+    --shadow-xs: 0 1px 2px 0 oklch(0.145 0 0 / 0.05);
+    --shadow-sm: 0 2px 4px -1px oklch(0.145 0 0 / 0.06), 0 1px 2px -1px oklch(0.145 0 0 / 0.04);
+    --shadow-md: 0 6px 12px -4px oklch(0.145 0 0 / 0.08), 0 2px 4px -2px oklch(0.145 0 0 / 0.05);
+    --radius: 0.5rem;
+  }
+  body { font-family: "PingFang SC","Microsoft YaHei",Arial,sans-serif; background: var(--surface-1); color: oklch(0.145 0 0); }
+  .view { display: none; } .view.active { display: block; }
+  .nav-item.active { background: var(--brand-muted); color: var(--brand); font-weight: 600; }
+  /* scrollbars */
+  .scroll-x::-webkit-scrollbar { height: 8px; } .scroll-x::-webkit-scrollbar-thumb { background: oklch(0.82 0 0); border-radius: 4px; }
+  @keyframes spin { to { transform: rotate(360deg); } } .spin { animation: spin 1s linear infinite; }
+</style>
+</head>
+<body class="min-w-[1180px]">
+
+<!-- 整体框架：左导航 + 右内容 -->
+<div class="flex min-h-screen">
+
+  <!-- ============ 左侧设计稿导航 ============ -->
+  <aside class="w-60 shrink-0 border-r border-ink-100 bg-surface-2 flex flex-col">
+    <div class="h-13 flex items-center gap-2 px-5 border-b border-ink-100">
+      <img src="https://cdn.biocytogen.com/web/frontend/Public/Images/25logo-cn.png" alt="百奥赛图" class="h-7 w-auto" />
+      <div class="leading-tight">
+        <div class="text-[13px] font-semibold text-ink-900">SD 项目工作台</div>
+        <div class="text-[10px] text-ink-500">设计稿 v1 · 2026-07</div>
+      </div>
+    </div>
+    <nav class="flex-1 overflow-y-auto py-3 px-2 text-[13px]">
+      <div class="px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-ink-400">基础</div>
+      <button data-view="system" class="nav-item active w-full text-left px-3 py-2 rounded-md text-ink-700 hover:bg-ink-50">设计系统</button>
+      <button data-view="components" class="nav-item w-full text-left px-3 py-2 rounded-md text-ink-700 hover:bg-ink-50">组件库</button>
+      <div class="px-3 py-1.5 mt-2 text-[10px] font-medium uppercase tracking-wider text-ink-400">业务页面</div>
+      <button data-view="login" class="nav-item w-full text-left px-3 py-2 rounded-md text-ink-700 hover:bg-ink-50">登录</button>
+      <button data-view="projects" class="nav-item w-full text-left px-3 py-2 rounded-md text-ink-700 hover:bg-ink-50">我的项目 · 时间轴</button>
+      <button data-view="detail" class="nav-item w-full text-left px-3 py-2 rounded-md text-ink-700 hover:bg-ink-50">项目详情 · 抽屉</button>
+      <button data-view="templates" class="nav-item w-full text-left px-3 py-2 rounded-md text-ink-700 hover:bg-ink-50">节点模板</button>
+      <button data-view="team" class="nav-item w-full text-left px-3 py-2 rounded-md text-ink-700 hover:bg-ink-50">团队管理</button>
+      <button data-view="team-projects" class="nav-item w-full text-left px-3 py-2 rounded-md text-ink-700 hover:bg-ink-50">团队项目</button>
+      <button data-view="completed" class="nav-item w-full text-left px-3 py-2 rounded-md text-ink-700 hover:bg-ink-50">已完成项目</button>
+    </nav>
+    <div class="px-4 py-3 border-t border-ink-100 text-[11px] text-ink-400 leading-relaxed">
+      token 已落地至<br><code class="font-mono text-ink-500">globals.css</code>
+    </div>
+  </aside>
+
+  <!-- ============ 右侧内容区 ============ -->
+  <main class="flex-1 min-w-0 overflow-x-auto">
+
+  <!-- ═══════════════ 视图 1：设计系统 ═══════════════ -->
+  <section data-view="system" class="view active">
+    <div class="px-10 py-8 max-w-[1100px]">
+      <h1 class="text-2xl font-semibold text-ink-900">设计系统</h1>
+      <p class="mt-1 text-sm text-ink-500">SD 项目工作台的视觉基线。遵循 spec §12「克制工作台」原则：高信息密度、中性色为主、状态色仅用于业务状态。</p>
+
+      <!-- 品牌色 -->
+      <h2 class="mt-8 text-sm font-semibold text-ink-900">品牌色 Brand</h2>
+      <p class="text-xs text-ink-500 mt-0.5">用于 Logo、选中导航、链接、进度条。与 primary（近黑主按钮）分离，保持克制。</p>
+      <div class="mt-3 grid grid-cols-3 gap-3">
+        <div class="rounded-lg overflow-hidden border border-ink-100">
+          <div class="h-16 bg-brand"></div>
+          <div class="p-3 bg-surface-2"><div class="text-xs font-medium text-ink-900">--brand</div><div class="text-[11px] text-ink-500 font-mono">oklch(0.55 0.18 255)</div><div class="text-[11px] text-ink-400">主品牌蓝</div></div>
+        </div>
+        <div class="rounded-lg overflow-hidden border border-ink-100">
+          <div class="h-16 bg-brand-muted border border-ink-100"></div>
+          <div class="p-3 bg-surface-2"><div class="text-xs font-medium text-ink-900">--brand-muted</div><div class="text-[11px] text-ink-500 font-mono">oklch(0.95 0.045 255)</div><div class="text-[11px] text-ink-400">选中底色</div></div>
+        </div>
+        <div class="rounded-lg overflow-hidden border border-ink-100">
+          <div class="h-16 bg-brand-fg"></div>
+          <div class="p-3 bg-surface-2"><div class="text-xs font-medium text-ink-900">--brand-fg</div><div class="text-[11px] text-ink-500 font-mono">oklch(0.985 0 0)</div><div class="text-[11px] text-ink-400">前景白</div></div>
+        </div>
+      </div>
+
+      <!-- 状态色 -->
+      <h2 class="mt-8 text-sm font-semibold text-ink-900">业务状态色 Status</h2>
+      <p class="text-xs text-ink-500 mt-0.5">四态映射节点状态机（spec §5），配柔和背景版用于徽章。状态色仅用于表达业务状态，其余界面一律中性灰。</p>
+      <div class="mt-3 grid grid-cols-4 gap-3">
+        <div class="rounded-lg overflow-hidden border border-ink-100">
+          <div class="h-14 bg-status-done"></div>
+          <div class="p-3 bg-surface-2"><div class="text-xs font-semibold text-status-done">已完成 Done</div><div class="text-[11px] text-ink-500 font-mono mt-0.5">--status-done</div><div class="mt-2 inline-block px-2 py-0.5 rounded bg-status-done-bg text-status-done text-[11px] font-medium">徽章 bg</div></div>
+        </div>
+        <div class="rounded-lg overflow-hidden border border-ink-100">
+          <div class="h-14 bg-status-active"></div>
+          <div class="p-3 bg-surface-2"><div class="text-xs font-semibold text-status-active">进行中 Active</div><div class="text-[11px] text-ink-500 font-mono mt-0.5">--status-active</div><div class="mt-2 inline-block px-2 py-0.5 rounded bg-status-active-bg text-status-active text-[11px] font-medium">徽章 bg</div></div>
+        </div>
+        <div class="rounded-lg overflow-hidden border border-ink-100">
+          <div class="h-14 bg-status-blocked"></div>
+          <div class="p-3 bg-surface-2"><div class="text-xs font-semibold text-status-blocked">阻塞 Blocked</div><div class="text-[11px] text-ink-500 font-mono mt-0.5">--status-blocked</div><div class="mt-2 inline-block px-2 py-0.5 rounded bg-status-blocked-bg text-status-blocked text-[11px] font-medium">徽章 bg</div></div>
+        </div>
+        <div class="rounded-lg overflow-hidden border border-ink-100">
+          <div class="h-14 bg-status-idle"></div>
+          <div class="p-3 bg-surface-2"><div class="text-xs font-semibold text-ink-500">未开始 Idle</div><div class="text-[11px] text-ink-500 font-mono mt-0.5">--status-idle</div><div class="mt-2 inline-block px-2 py-0.5 rounded bg-status-idle-bg text-ink-500 text-[11px] font-medium">徽章 bg</div></div>
+        </div>
+      </div>
+
+      <!-- 警示 + 中性 -->
+      <h2 class="mt-8 text-sm font-semibold text-ink-900">警示 & 中性灰阶</h2>
+      <div class="mt-3 grid grid-cols-2 gap-6">
+        <div>
+          <div class="text-xs text-ink-500 mb-2">警示 Warning（逾期 / 风险）</div>
+          <div class="flex gap-2">
+            <div class="rounded-md overflow-hidden border border-ink-100 flex-1"><div class="h-10 bg-warning"></div><div class="px-2 py-1.5 bg-surface-2 text-[10px] font-mono text-ink-500">--warning</div></div>
+            <div class="rounded-md overflow-hidden border border-ink-100 flex-1"><div class="h-10 bg-warning-bg border border-ink-100"></div><div class="px-2 py-1.5 bg-surface-2 text-[10px] font-mono text-ink-500">--warning-bg</div></div>
+          </div>
+        </div>
+        <div>
+          <div class="text-xs text-ink-500 mb-2">中性灰阶 Ink（无色度，克制）</div>
+          <div class="flex gap-1">
+            <div class="flex-1 text-center"><div class="h-10 rounded bg-ink-50 border border-ink-100"></div><div class="text-[9px] mt-1 text-ink-400">50</div></div>
+            <div class="flex-1 text-center"><div class="h-10 rounded bg-ink-100"></div><div class="text-[9px] mt-1 text-ink-400">100</div></div>
+            <div class="flex-1 text-center"><div class="h-10 rounded bg-ink-200"></div><div class="text-[9px] mt-1 text-ink-400">200</div></div>
+            <div class="flex-1 text-center"><div class="h-10 rounded bg-ink-300"></div><div class="text-[9px] mt-1 text-ink-400">300</div></div>
+            <div class="flex-1 text-center"><div class="h-10 rounded bg-ink-500"></div><div class="text-[9px] mt-1 text-ink-400">500</div></div>
+            <div class="flex-1 text-center"><div class="h-10 rounded bg-ink-700"></div><div class="text-[9px] mt-1 text-ink-400">700</div></div>
+            <div class="flex-1 text-center"><div class="h-10 rounded bg-ink-900"></div><div class="text-[9px] mt-1 text-ink-400">900</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 表面 + 阴影 -->
+      <div class="mt-8 grid grid-cols-2 gap-6">
+        <div>
+          <h2 class="text-sm font-semibold text-ink-900">表面层级 Surface</h2>
+          <div class="mt-3 space-y-2">
+            <div class="flex items-center gap-3 p-3 rounded-lg bg-surface-1 border border-ink-100"><span class="text-xs font-mono text-ink-500 w-24">--surface-1</span><span class="text-xs text-ink-700">页面底色（极浅灰）</span></div>
+            <div class="flex items-center gap-3 p-3 rounded-lg bg-surface-2 border border-ink-100"><span class="text-xs font-mono text-ink-500 w-24">--surface-2</span><span class="text-xs text-ink-700">卡片 / 表格（白）</span></div>
+            <div class="flex items-center gap-3 p-3 rounded-lg bg-surface-3 border border-ink-100 shadow-sm"><span class="text-xs font-mono text-ink-500 w-24">--surface-3</span><span class="text-xs text-ink-700">浮层（白 + 阴影）</span></div>
+          </div>
+        </div>
+        <div>
+          <h2 class="text-sm font-semibold text-ink-900">阴影 Shadow</h2>
+          <div class="mt-3 grid grid-cols-3 gap-3">
+            <div class="p-4 rounded-lg bg-surface-2 border border-ink-100 shadow-xs text-center text-[11px] text-ink-500">xs</div>
+            <div class="p-4 rounded-lg bg-surface-2 border border-ink-100 shadow-sm text-center text-[11px] text-ink-500">sm</div>
+            <div class="p-4 rounded-lg bg-surface-2 border border-ink-100 shadow-md text-center text-[11px] text-ink-500">md</div>
+          </div>
+          <div class="mt-2 text-[11px] text-ink-400">仅浮层使用，避免重装饰。</div>
+        </div>
+      </div>
+
+      <!-- 字号 + 圆角 + 间距 -->
+      <div class="mt-8 grid grid-cols-3 gap-6">
+        <div>
+          <h2 class="text-sm font-semibold text-ink-900">字号 Scale</h2>
+          <div class="mt-3 space-y-1.5">
+            <div class="flex items-baseline gap-3"><span class="text-2xl font-semibold text-ink-900">页面标题</span><span class="text-[10px] font-mono text-ink-400">text-2xl · 24</span></div>
+            <div class="flex items-baseline gap-3"><span class="text-base font-semibold text-ink-900">区块标题</span><span class="text-[10px] font-mono text-ink-400">text-base · 16</span></div>
+            <div class="flex items-baseline gap-3"><span class="text-sm text-ink-700">正文 / 表格</span><span class="text-[10px] font-mono text-ink-400">text-sm · 14</span></div>
+            <div class="flex items-baseline gap-3"><span class="text-xs text-ink-500">辅助 / 标签</span><span class="text-[10px] font-mono text-ink-400">text-xs · 12</span></div>
+            <div class="flex items-baseline gap-3"><span class="text-[11px] text-ink-400">元信息</span><span class="text-[10px] font-mono text-ink-400">11px</span></div>
+          </div>
+        </div>
+        <div>
+          <h2 class="text-sm font-semibold text-ink-900">圆角 Radius</h2>
+          <div class="mt-3 space-y-2">
+            <div class="flex items-center gap-3"><div class="size-8 rounded-xs bg-ink-200"></div><span class="text-xs font-mono text-ink-500">xs · 3px</span></div>
+            <div class="flex items-center gap-3"><div class="size-8 rounded-sm bg-ink-200"></div><span class="text-xs font-mono text-ink-500">sm · 4px</span></div>
+            <div class="flex items-center gap-3"><div class="size-8 rounded-md bg-ink-200"></div><span class="text-xs font-mono text-ink-500">md · 6px</span></div>
+            <div class="flex items-center gap-3"><div class="size-8 rounded-lg bg-ink-200"></div><span class="text-xs font-mono text-ink-500">lg · 8px（上限）</span></div>
+          </div>
+          <div class="mt-2 text-[11px] text-ink-400">spec §12：圆角不超过 8px。</div>
+        </div>
+        <div>
+          <h2 class="text-sm font-semibold text-ink-900">间距 Spacing</h2>
+          <div class="mt-3 space-y-2 text-xs text-ink-500">
+            <div class="flex items-center gap-2"><div class="h-2 bg-brand" style="width:4px"></div><span class="font-mono">1 · 4px</span></div>
+            <div class="flex items-center gap-2"><div class="h-2 bg-brand" style="width:8px"></div><span class="font-mono">2 · 8px</span></div>
+            <div class="flex items-center gap-2"><div class="h-2 bg-brand" style="width:12px"></div><span class="font-mono">3 · 12px</span></div>
+            <div class="flex items-center gap-2"><div class="h-2 bg-brand" style="width:16px"></div><span class="font-mono">4 · 16px</span></div>
+            <div class="flex items-center gap-2"><div class="h-2 bg-brand" style="width:24px"></div><span class="font-mono">6 · 24px</span></div>
+            <div class="flex items-center gap-2"><div class="h-2 bg-brand" style="width:32px"></div><span class="font-mono">8 · 32px</span></div>
+          </div>
+          <div class="mt-2 text-[11px] text-ink-400">Tailwind 4 基准 4px。</div>
+        </div>
+      </div>
+
+      <!-- z-index -->
+      <h2 class="mt-8 text-sm font-semibold text-ink-900">层级 z-index</h2>
+      <div class="mt-3 flex flex-wrap gap-2 text-[11px] font-mono">
+        <span class="px-2.5 py-1 rounded bg-ink-50 text-ink-700 border border-ink-100">dropdown · 100</span>
+        <span class="px-2.5 py-1 rounded bg-ink-50 text-ink-700 border border-ink-100">popover · 200</span>
+        <span class="px-2.5 py-1 rounded bg-ink-50 text-ink-700 border border-ink-100">sheet · 300</span>
+        <span class="px-2.5 py-1 rounded bg-ink-50 text-ink-700 border border-ink-100">modal · 400</span>
+        <span class="px-2.5 py-1 rounded bg-ink-50 text-ink-700 border border-ink-100">toast · 500</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════ 视图 2：组件库 ═══════════════ -->
+  <section data-view="components" class="view">
+    <div class="px-10 py-8 max-w-[1100px]">
+      <h1 class="text-2xl font-semibold text-ink-900">组件库</h1>
+      <p class="mt-1 text-sm text-ink-500">基于 shadcn/ui（radix-nova）封装，统一应用设计 token。列出关键组件的变体与状态。</p>
+
+      <!-- Button -->
+      <h2 class="mt-8 text-sm font-semibold text-ink-900">Button</h2>
+      <div class="mt-3 flex flex-wrap items-center gap-3 p-5 rounded-lg bg-surface-2 border border-ink-100">
+        <button class="h-9 px-4 rounded-md bg-ink-900 text-white text-sm font-medium hover:bg-ink-700 transition-colors">主操作</button>
+        <button class="h-9 px-4 rounded-md bg-surface-2 border border-ink-100 text-ink-700 text-sm hover:bg-ink-50 transition-colors">次要</button>
+        <button class="h-9 px-4 rounded-md bg-brand text-brand-fg text-sm font-medium hover:opacity-90 transition-opacity">品牌</button>
+        <button class="h-9 px-4 rounded-md bg-status-blocked-bg text-status-blocked text-sm font-medium hover:opacity-90 transition-opacity">危险</button>
+        <button class="h-9 px-3 rounded-md text-ink-500 text-sm hover:bg-ink-50 transition-colors">幽灵</button>
+        <button disabled class="h-9 px-4 rounded-md bg-ink-100 text-ink-300 text-sm cursor-not-allowed">禁用</button>
+        <button class="h-9 px-4 rounded-md bg-ink-900 text-white text-sm font-medium inline-flex items-center gap-1.5"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>新建项目</button>
+        <span class="text-[11px] text-ink-400 ml-2">高度 36 / 圆角 md / 主按钮用 primary 近黑</span>
+      </div>
+
+      <!-- Badge -->
+      <h2 class="mt-8 text-sm font-semibold text-ink-900">Badge · 状态徽章</h2>
+      <div class="mt-3 p-5 rounded-lg bg-surface-2 border border-ink-100 space-y-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-ink-500 w-16">节点状态</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-status-done-bg text-status-done text-xs font-medium">已完成</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-status-active-bg text-status-active text-xs font-medium">进行中</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-status-blocked-bg text-status-blocked text-xs font-medium">阻塞</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-status-idle-bg text-ink-500 text-xs font-medium">未开始</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-ink-500 w-16">角色</span>
+          <span class="inline-flex items-center px-2 py-0.5 rounded bg-ink-100 text-ink-700 text-xs font-medium">SD 成员</span>
+          <span class="inline-flex items-center px-2 py-0.5 rounded bg-brand-muted text-brand text-xs font-medium">SD 主管</span>
+          <span class="inline-flex items-center px-2 py-0.5 rounded bg-ink-900 text-white text-xs font-medium">系统管理员</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-ink-500 w-16">账号状态</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-ink-100 text-ink-700 text-xs font-medium"><span class="size-1.5 rounded-full bg-status-done"></span>已启用</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-ink-200 text-ink-500 text-xs font-medium"><span class="size-1.5 rounded-full bg-ink-300"></span>已停用</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-ink-500 w-16">异常</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-status-blocked-bg text-status-blocked text-xs font-medium"><span class="size-1.5 rounded-full bg-status-blocked"></span>阻塞 3</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-warning-bg text-warning text-xs font-medium"><span class="size-1.5 rounded-full bg-warning"></span>逾期 2</span>
+        </div>
+      </div>
+
+      <!-- StatusIcon -->
+      <h2 class="mt-8 text-sm font-semibold text-ink-900">StatusIcon · 节点状态圆点</h2>
+      <div class="mt-3 p-5 rounded-lg bg-surface-2 border border-ink-100">
+        <div class="flex items-end gap-8">
+          <div class="text-center"><div class="relative grid place-items-center size-7 rounded-full bg-status-idle ring-[3px] ring-white shadow-xs"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="4"/></svg></div><div class="mt-2 text-[11px] text-ink-500">未开始</div></div>
+          <div class="text-center"><div class="relative grid place-items-center size-7 rounded-full bg-status-active ring-4 ring-status-active-bg shadow-xs"><svg class="spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg></div><div class="mt-2 text-[11px] text-status-active font-medium">进行中</div></div>
+          <div class="text-center"><div class="relative grid place-items-center size-7 rounded-full bg-status-blocked ring-[3px] ring-white shadow-xs"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M12 9v4M12 17h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg></div><div class="mt-2 text-[11px] text-status-blocked font-medium">阻塞</div></div>
+          <div class="text-center"><div class="relative grid place-items-center size-7 rounded-full bg-status-done ring-[3px] ring-white shadow-xs"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div><div class="mt-2 text-[11px] text-status-done font-medium">已完成</div></div>
+        </div>
+        <div class="mt-3 text-[11px] text-ink-400">size-7（28px）+ 4px 白描边 + 进行中额外 ring-4 柔光。图标 Lucide：Circle / LoaderCircle / CircleAlert / Check。</div>
+      </div>
+
+      <!-- Input + Select -->
+      <div class="mt-8 grid grid-cols-2 gap-6">
+        <div>
+          <h2 class="text-sm font-semibold text-ink-900">Input</h2>
+          <div class="mt-3 p-5 rounded-lg bg-surface-2 border border-ink-100 space-y-3">
+            <div><label class="text-xs text-ink-700 font-medium">登录账号</label><input type="text" value="member" class="mt-1 w-full h-9 px-3 rounded-md bg-surface-2 border border-ink-100 text-sm text-ink-900 focus:border-brand focus:ring-2 focus:ring-brand-muted outline-none" /></div>
+            <div><label class="text-xs text-ink-700 font-medium">密码</label><input type="password" value="••••••••" class="mt-1 w-full h-9 px-3 rounded-md bg-surface-2 border border-ink-100 text-sm focus:border-brand focus:ring-2 focus:ring-brand-muted outline-none" /></div>
+            <div><label class="text-xs text-status-blocked font-medium">密码</label><input type="password" value="••••" class="mt-1 w-full h-9 px-3 rounded-md bg-status-blocked-bg/30 border border-status-blocked/40 text-sm outline-none" /><p class="mt-1 text-xs text-status-blocked">账号或密码错误</p></div>
+          </div>
+        </div>
+        <div>
+          <h2 class="text-sm font-semibold text-ink-900">Select</h2>
+          <div class="mt-3 p-5 rounded-lg bg-surface-2 border border-ink-100 space-y-3">
+            <div><label class="text-xs text-ink-700 font-medium">节点状态</label><div class="mt-1 w-full h-9 px-3 rounded-md bg-surface-2 border border-ink-100 text-sm flex items-center justify-between cursor-pointer hover:border-ink-300"><span class="flex items-center gap-2"><span class="size-2 rounded-full bg-status-active"></span>进行中</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></div></div>
+            <div><label class="text-xs text-ink-700 font-medium">负责人</label><div class="mt-1 w-full h-9 px-3 rounded-md bg-surface-2 border border-ink-100 text-sm flex items-center justify-between cursor-pointer hover:border-ink-300"><span>张明</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <h2 class="mt-8 text-sm font-semibold text-ink-900">Table</h2>
+      <div class="mt-3 rounded-lg bg-surface-2 border border-ink-100 overflow-hidden">
+        <table class="w-full text-sm">
+          <thead><tr class="border-b border-ink-100 bg-ink-50/50">
+            <th class="text-left font-medium text-ink-500 px-4 py-2.5 text-xs">姓名</th>
+            <th class="text-left font-medium text-ink-500 px-4 py-2.5 text-xs">登录账号</th>
+            <th class="text-left font-medium text-ink-500 px-4 py-2.5 text-xs">角色</th>
+            <th class="text-left font-medium text-ink-500 px-4 py-2.5 text-xs">状态</th>
+            <th class="text-right font-medium text-ink-500 px-4 py-2.5 text-xs">动作</th>
+          </tr></thead>
+          <tbody class="divide-y divide-ink-100">
+            <tr class="hover:bg-surface-1 transition-colors"><td class="px-4 py-3 text-ink-900 font-medium">张明</td><td class="px-4 py-3 font-mono text-ink-500 text-xs">member</td><td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-ink-100 text-ink-700 text-xs">SD 成员</span></td><td class="px-4 py-3"><span class="inline-flex items-center gap-1 text-xs text-ink-700"><span class="size-1.5 rounded-full bg-status-done"></span>已启用</span></td><td class="px-4 py-3 text-right text-xs text-brand font-medium">修改</td></tr>
+            <tr class="hover:bg-surface-1 transition-colors"><td class="px-4 py-3 text-ink-900 font-medium">李华</td><td class="px-4 py-3 font-mono text-ink-500 text-xs">supervisor</td><td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-brand-muted text-brand text-xs">SD 主管</span></td><td class="px-4 py-3"><span class="inline-flex items-center gap-1 text-xs text-ink-700"><span class="size-1.5 rounded-full bg-status-done"></span>已启用</span></td><td class="px-4 py-3 text-right text-xs text-brand font-medium">修改</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Progress -->
+      <h2 class="mt-8 text-sm font-semibold text-ink-900">Progress · 项目进度条</h2>
+      <div class="mt-3 p-5 rounded-lg bg-surface-2 border border-ink-100">
+        <div class="h-1.5 rounded-full bg-ink-100 overflow-hidden"><div class="h-full bg-status-done" style="width:60%"></div></div>
+        <div class="mt-1 text-[11px] text-ink-400">已完成前缀节点数 / 总节点数，色用 status-done。</div>
+      </div>
+
+      <!-- Dropdown / UserMenu -->
+      <h2 class="mt-8 text-sm font-semibold text-ink-900">UserMenu · 头像下拉（点击触发）</h2>
+      <div class="mt-3 p-5 rounded-lg bg-surface-2 border border-ink-100 flex items-center justify-end">
+        <div class="relative">
+          <button class="grid size-7 place-items-center rounded-full bg-brand-muted text-brand text-[11px] font-bold ring-offset-2 hover:bg-brand hover:text-brand-fg transition-colors">张</button>
+          <div class="absolute right-0 top-9 w-52 rounded-lg bg-surface-3 border border-ink-100 shadow-md p-1 z-[100]">
+            <div class="px-2.5 py-2 flex flex-col gap-0.5">
+              <span class="text-sm font-medium text-ink-900">张明</span>
+              <span class="text-xs text-ink-500">SD 成员</span>
+            </div>
+            <div class="h-px bg-ink-100 my-1"></div>
+            <button class="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-sm text-status-blocked hover:bg-status-blocked-bg transition-colors"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>退出登录</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════ 视图 3：登录 ═══════════════ -->
+  <section data-view="login" class="view">
+    <div class="grid grid-cols-[1fr_30rem] min-h-screen">
+      <!-- 左品牌区 -->
+      <div class="relative overflow-hidden flex flex-col justify-between bg-ink-900 text-white">
+        <div class="absolute inset-0 bg-cover bg-center" style="background-image: url('./login-bg.jpg')"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-black/40"></div>
+        <div class="relative flex flex-col justify-between h-full p-16">
+          <div class="flex items-center gap-2.5">
+            <img src="https://cdn.biocytogen.com/web/frontend/Public/Images/25logo-cn.png" alt="百奥赛图" class="h-9 w-auto" />
+            <span class="text-sm font-medium">百奥赛图 · SD 项目工作台</span>
+          </div>
+          <div>
+            <h1 class="text-4xl font-semibold leading-tight drop-shadow">SD 项目工作台</h1>
+            <p class="mt-3 text-base text-ink-200 max-w-md drop-shadow">面向医药 SD 小团队的项目生命周期管理 —— 节点链、状态流转、计划与实际、阻塞与逾期，一目了然。</p>
+            <div class="mt-8 flex gap-6 text-sm text-ink-200 drop-shadow">
+              <div><div class="text-2xl font-semibold text-white">4</div>节点状态</div>
+              <div><div class="text-2xl font-semibold text-white">3</div>角色权限</div>
+              <div><div class="text-2xl font-semibold text-white">≤5</div>人团队</div>
+            </div>
+          </div>
+          <div class="text-xs text-ink-300 drop-shadow">© 2026 SD 项目工作台</div>
+        </div>
+      </div>
+      <!-- 右表单区 -->
+      <div class="bg-surface-2 p-12 flex flex-col justify-center">
+        <div class="max-w-xs w-full mx-auto">
+          <h2 class="text-xl font-semibold text-ink-900">登录</h2>
+          <p class="mt-1 text-sm text-ink-500">使用工作账号登录工作台</p>
+          <div class="mt-6 space-y-4">
+            <div><label class="text-xs text-ink-700 font-medium">登录账号</label><input type="text" value="member" class="mt-1.5 w-full h-9 px-3 rounded-md bg-surface-2 border border-ink-100 text-sm focus:border-brand focus:ring-2 focus:ring-brand-muted outline-none" /></div>
+            <div><label class="text-xs text-ink-700 font-medium">密码</label><input type="password" value="••••••••" class="mt-1.5 w-full h-9 px-3 rounded-md bg-surface-2 border border-ink-100 text-sm focus:border-brand focus:ring-2 focus:ring-brand-muted outline-none" /></div>
+            <button class="w-full h-9 rounded-md bg-ink-900 text-white text-sm font-medium hover:bg-ink-700 transition-colors inline-flex items-center justify-center gap-2">登录</button>
+            <p class="text-xs text-ink-400 text-center">默认账号 member / supervisor / admin · ChangeMe123!</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════ 视图 4：我的项目 · 时间轴 ═══════════════ -->
+  <section data-view="projects" class="view">
+    <!-- Header -->
+    <header class="h-13 flex items-center px-8 border-b border-ink-100 bg-surface-2">
+      <div class="flex items-center gap-2"><img src="https://cdn.biocytogen.com/web/frontend/Public/Images/25logo-cn.png" alt="百奥赛图" class="h-7 w-auto" /><span class="text-sm font-semibold text-ink-900">SD 项目工作台</span></div>
+      <nav class="ml-10 flex gap-7 text-sm">
+        <a class="py-[14px] border-b-2 border-brand text-brand font-medium">我的项目</a>
+        <a class="py-[14px] border-b-2 border-transparent text-ink-500 hover:text-ink-900">已完成项目</a>
+        <a class="py-[14px] border-b-2 border-transparent text-ink-500 hover:text-ink-900">节点模板</a>
+      </nav>
+      <div class="ml-auto flex items-center gap-3">
+        <button class="grid size-7 place-items-center rounded-full bg-brand-muted text-brand text-[11px] font-bold hover:bg-brand hover:text-brand-fg transition-colors">张</button>
+      </div>
+    </header>
+
+    <div class="px-8 py-6">
+      <!-- 标题行 -->
+      <div class="flex items-center gap-3">
+        <h1 class="text-xl font-semibold text-ink-900">我的在行项目</h1>
+        <span class="text-sm text-ink-500">12 个</span>
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-brand-muted text-brand text-xs font-medium">全流程时间轴</span>
+        <button class="ml-auto h-8 px-3 rounded-md bg-ink-900 text-white text-sm font-medium inline-flex items-center gap-1.5 hover:bg-ink-700"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>新建项目</button>
+      </div>
+
+      <!-- 统计 + 异常筛选 -->
+      <div class="mt-4 flex items-center gap-6 p-4 rounded-lg bg-surface-2 border border-ink-100">
+        <div class="flex items-center gap-2"><span class="text-2xl font-semibold text-ink-900">12</span><span class="text-xs text-ink-500">在行</span></div>
+        <div class="w-px h-8 bg-ink-100"></div>
+        <div class="flex items-center gap-2"><span class="text-2xl font-semibold text-status-blocked">3</span><span class="text-xs text-ink-500">阻塞</span></div>
+        <div class="w-px h-8 bg-ink-100"></div>
+        <div class="flex items-center gap-2"><span class="text-2xl font-semibold text-warning">2</span><span class="text-xs text-ink-500">逾期</span></div>
+        <div class="ml-auto flex items-center gap-1 text-sm">
+          <button class="px-3 py-1.5 rounded-md bg-ink-900 text-white text-xs font-medium">全部</button>
+          <button class="px-3 py-1.5 rounded-md text-ink-500 hover:bg-ink-50 text-xs">仅看阻塞</button>
+          <button class="px-3 py-1.5 rounded-md text-ink-500 hover:bg-ink-50 text-xs">仅看逾期</button>
+        </div>
+      </div>
+
+      <!-- 状态图例 -->
+      <div class="mt-3 flex items-center gap-4 text-xs text-ink-500">
+        <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-status-done"></span>已完成</span>
+        <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-status-active"></span>进行中</span>
+        <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-status-blocked"></span>阻塞</span>
+        <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-status-idle"></span>未开始</span>
+        <span class="ml-auto text-ink-400">→ 横向滚动查看更多节点</span>
+      </div>
+
+      <!-- 时间轴主体 -->
+      <div class="mt-4 rounded-lg bg-surface-2 border border-ink-100 overflow-hidden">
+        <!-- 表头 -->
+        <div class="grid grid-cols-[240px_1fr] border-b border-ink-100 bg-ink-50/50">
+          <div class="px-4 py-2.5 text-xs font-medium text-ink-500">项目</div>
+          <div class="flex scroll-x overflow-x-auto">
+            <div class="w-40 shrink-0 px-3 py-2.5 text-xs font-medium text-ink-500 border-l border-ink-100">节点 1 · 立项</div>
+            <div class="w-40 shrink-0 px-3 py-2.5 text-xs font-medium text-ink-500 border-l border-ink-100">节点 2 · 方案</div>
+            <div class="w-40 shrink-0 px-3 py-2.5 text-xs font-medium text-ink-500 border-l border-ink-100">节点 3 · 采血</div>
+            <div class="w-40 shrink-0 px-3 py-2.5 text-xs font-medium text-ink-500 border-l border-ink-100">节点 4 · 检测</div>
+            <div class="w-40 shrink-0 px-3 py-2.5 text-xs font-medium text-ink-500 border-l border-ink-100">节点 5 · 报告</div>
+            <div class="w-40 shrink-0 px-3 py-2.5 text-xs font-medium text-ink-500 border-l border-ink-100">节点 6 · 交付</div>
+          </div>
+        </div>
+
+        <!-- 行 1 -->
+        <div class="grid grid-cols-[240px_1fr] border-b border-ink-100 hover:bg-surface-1 transition-colors">
+          <div class="px-4 py-3">
+            <div class="flex items-center gap-1.5"><span class="text-sm font-medium text-brand hover:underline cursor-pointer">BX-2026-001</span></div>
+            <div class="text-xs text-ink-700 mt-0.5">抗PD-1抗体药效</div>
+            <div class="text-[11px] text-ink-400 mt-1">客户 · 中生制药 · 张明</div>
+            <div class="text-[10px] text-ink-400">更新于 07-22</div>
+          </div>
+          <div class="flex scroll-x overflow-x-auto">
+            <div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex flex-col items-center gap-1"><div class="grid place-items-center size-7 rounded-full bg-status-done ring-[3px] ring-white shadow-xs"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div><span class="text-[10px] text-ink-400">06-12 完成</span></div>
+            <div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex flex-col items-center gap-1"><div class="grid place-items-center size-7 rounded-full bg-status-done ring-[3px] ring-white shadow-xs"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div><span class="text-[10px] text-ink-400">06-28 完成</span></div>
+            <div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex flex-col items-center gap-1"><div class="grid place-items-center size-7 rounded-full bg-status-active ring-4 ring-status-active-bg shadow-xs"><svg class="spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg></div><span class="text-[10px] text-status-active font-medium">进行中</span></div>
+            <div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex flex-col items-center gap-1"><div class="grid place-items-center size-7 rounded-full bg-status-idle ring-[3px] ring-white shadow-xs"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="4"/></svg></div><span class="text-[10px] text-ink-400">计划 07-30</span></div>
+            <div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex flex-col items-center gap-1"><div class="grid place-items-center size-7 rounded-full bg-status-idle ring-[3px] ring-white shadow-xs"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="4"/></svg></div><span class="text-[10px] text-ink-400">未开始</span></div>
+            <div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex flex-col items-center gap-1 opacity-55"><div class="grid place-items-center size-7 rounded-full bg-status-idle ring-[3px] ring-white shadow-xs"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="4"/></svg></div><span class="text-[10px] text-ink-400">仅上下文</span></div>
+          </div>
+        </div>
+
+        <!-- 行 2（含阻塞） -->
+        <div class="grid grid-cols-[240px_1fr] border-b border-ink-100 hover:bg-surface-1 transition-colors">
+          <div class="px-4 py-3">
+            <div class="flex items-center gap-1.5"><span class="text-sm font-medium text-brand hover:underline cursor-pointer">BX-2026-002</span><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-status-blocked-bg text-status-blocked text-[10px] font-medium"><span class="size-1.5 rounded-full bg-status-blocked"></span>1</span></div>
+            <div class="text-xs text-ink-700 mt-0.5">CAR-T 细胞毒性</div>
+            <div class="text-[11px] text-ink-400 mt-1">客户 · 恒瑞医药 · 张明</div>
+            <div class="text-[10px] text-ink-400">更新于 07-21</div>
+          </div>
+          <div class="flex scroll-x overflow-x-auto">
+            <div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex flex-col items-center gap-1"><div class="grid place-items-center size-7 rounded-full bg-status-done ring-[3px] ring-white shadow-xs"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div><span class="text-[10px] text-ink-400">06-15 完成</span></div>
+            <div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex flex-col items-center gap-1"><div class="grid place-items-center size-7 rounded-full bg-status-done ring-[3px] ring-white shadow-xs"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div><span class="text-[10px] text-ink-400">07-01 完成</span></div>
+            <div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex flex-col items-center gap-1"><div class="grid place-items-center size-7 rounded-full bg-status-blocked ring-[3px] ring-white shadow-xs"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M12 9v4M12 17h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg></div><span class="text-[10px] text-status-blocked font-medium">阻塞</span></div>
+            <div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex flex-col items-center gap-1"><div class="grid place-items-center size-7 rounded-full bg-status-idle ring-[3px] ring-white shadow-xs"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="4"/></svg></div><span class="text-[10px] text-ink-400">未开始</span></div>
+            <div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex flex-col items-center gap-1"><div class="grid place-items-center size-7 rounded-full bg-status-idle ring-[3px] ring-white shadow-xs"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="4"/></svg></div><span class="text-[10px] text-ink-400">未开始</span></div>
+            <div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex flex-col items-center gap-1"><div class="grid place-items-center size-7 rounded-full bg-status-idle ring-[3px] ring-white shadow-xs"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="4"/></svg></div><span class="text-[10px] text-ink-400">未开始</span></div>
+          </div>
+        </div>
+
+        <!-- 行 3（含外部责任方跟进） -->
+        <div class="grid grid-cols-[240px_1fr] hover:bg-surface-1 transition-colors">
+          <div class="px-4 py-3">
+            <div class="flex items-center gap-1.5"><span class="text-sm font-medium text-brand hover:underline cursor-pointer">BX-2026-003</span></div>
+            <div class="text-xs text-ink-700 mt-0.5">ADC 药代动力学</div>
+            <div class="text-[11px] text-ink-400 mt-1">客户 · 复星医药 · 张明</div>
+            <div class="text-[10px] text-ink-400">更新于 07-20</div>
+          </div>
+          <div class="flex scroll-x overflow-x-auto">
+            <div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex flex-col items-center gap-1"><div class="grid place-items-center size-7 rounded-full bg-status-done ring-[3px] ring-white shadow-xs"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div><span class="text-[10px] text-ink-400">06-20 完成</span></div>
+            <div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex flex-col items-center gap-1"><div class="grid place-items-center size-7 rounded-full bg-status-active ring-4 ring-status-active-bg shadow-xs"><svg class="spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg></div><span class="text-[10px] text-status-active font-medium">进行中</span><span class="text-[10px] text-ink-500 ring-1 ring-status-active/40 rounded px-1">检测中心负责 · SD 跟进</span></div>
+            <div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex flex-col items-center gap-1"><div class="grid place-items-center size-7 rounded-full bg-status-idle ring-[3px] ring-white shadow-xs"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="4"/></svg></div><span class="text-[10px] text-ink-400">计划 07-28</span></div>
+            <div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex flex-col items-center gap-1"><div class="grid place-items-center size-7 rounded-full bg-status-idle ring-[3px] ring-white shadow-xs"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="4"/></svg></div><span class="text-[10px] text-ink-400">未开始</span></div>
+            <div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex flex-col items-center gap-1"><div class="grid place-items-center size-7 rounded-full bg-status-idle ring-[3px] ring-white shadow-xs"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="4"/></svg></div><span class="text-[10px] text-ink-400">未开始</span></div>
+            <div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex flex-col items-center gap-1"><div class="grid place-items-center size-7 rounded-full bg-status-idle ring-[3px] ring-white shadow-xs"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="4"/></svg></div><span class="text-[10px] text-ink-400">未开始</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════ 视图 5：项目详情 · 抽屉 ═══════════════ -->
+  <section data-view="detail" class="view relative">
+    <!-- 背景时间轴（与 projects 同构，简化） -->
+    <header class="h-13 flex items-center px-8 border-b border-ink-100 bg-surface-2">
+      <div class="flex items-center gap-2"><img src="https://cdn.biocytogen.com/web/frontend/Public/Images/25logo-cn.png" alt="百奥赛图" class="h-7 w-auto" /><span class="text-sm font-semibold text-ink-900">SD 项目工作台</span></div>
+      <nav class="ml-10 flex gap-7 text-sm"><a class="py-[14px] border-b-2 border-brand text-brand font-medium">我的项目</a><a class="py-[14px] border-b-2 border-transparent text-ink-500">已完成项目</a><a class="py-[14px] border-b-2 border-transparent text-ink-500">节点模板</a></nav>
+      <div class="ml-auto"><button class="grid size-7 place-items-center rounded-full bg-brand-muted text-brand text-[11px] font-bold">张</button></div>
+    </header>
+    <div class="px-8 py-6">
+      <div class="flex items-center gap-3"><h1 class="text-xl font-semibold text-ink-900">我的在行项目</h1><span class="text-sm text-ink-500">12 个</span></div>
+      <div class="mt-4 rounded-lg bg-surface-2 border border-ink-100 overflow-hidden">
+        <div class="grid grid-cols-[240px_1fr] border-b border-ink-100 bg-ink-50/50"><div class="px-4 py-2.5 text-xs font-medium text-ink-500">项目</div><div class="flex scroll-x overflow-x-auto"><div class="w-40 shrink-0 px-3 py-2.5 text-xs font-medium text-ink-500 border-l border-ink-100">节点 1</div><div class="w-40 shrink-0 px-3 py-2.5 text-xs font-medium text-ink-500 border-l border-ink-100">节点 2</div><div class="w-40 shrink-0 px-3 py-2.5 text-xs font-medium text-ink-500 border-l border-ink-100">节点 3</div><div class="w-40 shrink-0 px-3 py-2.5 text-xs font-medium text-ink-500 border-l border-ink-100">节点 4</div></div></div>
+        <div class="grid grid-cols-[240px_1fr] border-b border-ink-100 hover:bg-surface-1"><div class="px-4 py-3 bg-brand-muted/50"><span class="text-sm font-medium text-brand">BX-2026-001</span><div class="text-xs text-ink-700">抗PD-1抗体药效</div></div><div class="flex scroll-x overflow-x-auto"><div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex justify-center"><div class="grid place-items-center size-7 rounded-full bg-status-done ring-[3px] ring-white shadow-xs"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div></div><div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex justify-center"><div class="grid place-items-center size-7 rounded-full bg-status-done ring-[3px] ring-white shadow-xs"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div></div><div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex justify-center"><div class="grid place-items-center size-7 rounded-full bg-status-active ring-4 ring-status-active-bg shadow-xs"><svg class="spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg></div></div><div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex justify-center"><div class="grid place-items-center size-7 rounded-full bg-status-idle ring-[3px] ring-white shadow-xs"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="4"/></svg></div></div></div></div>
+      </div>
+    </div>
+
+    <!-- 右侧 Sheet 抽屉（680px） -->
+    <div class="absolute top-0 right-0 h-full w-[680px] bg-surface-2 shadow-md border-l border-ink-100 flex flex-col z-[300]">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-ink-100">
+        <div>
+          <div class="text-base font-semibold text-ink-900">抗PD-1抗体药效</div>
+          <div class="text-xs text-ink-500 mt-0.5">BX-2026-001 · 中生制药 · 负责人 张明</div>
+        </div>
+        <button class="grid place-items-center size-8 rounded-md hover:bg-ink-50 text-ink-500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <!-- Tabs -->
+      <div class="flex gap-1 px-6 border-b border-ink-100">
+        <button class="py-3 px-1 mr-6 text-sm font-medium text-ink-900 border-b-2 border-brand">项目资料</button>
+        <button class="py-3 px-1 mr-6 text-sm text-ink-500 hover:text-ink-900 border-b-2 border-transparent">节点设置</button>
+        <button class="py-3 px-1 text-sm text-ink-500 hover:text-ink-900 border-b-2 border-transparent">操作记录</button>
+      </div>
+      <!-- Tab 内容：项目资料 -->
+      <div class="flex-1 overflow-y-auto px-6 py-5">
+        <div class="space-y-4 max-w-md">
+          <div><label class="text-xs text-ink-700 font-medium">项目编号</label><input value="BX-2026-001" class="mt-1.5 w-full h-9 px-3 rounded-md bg-surface-2 border border-ink-100 text-sm font-mono focus:border-brand focus:ring-2 focus:ring-brand-muted outline-none" /></div>
+          <div><label class="text-xs text-ink-700 font-medium">项目名称</label><input value="抗PD-1抗体药效" class="mt-1.5 w-full h-9 px-3 rounded-md bg-surface-2 border border-ink-100 text-sm focus:border-brand focus:ring-2 focus:ring-brand-muted outline-none" /></div>
+          <div><label class="text-xs text-ink-700 font-medium">客户</label><input value="中生制药" class="mt-1.5 w-full h-9 px-3 rounded-md bg-surface-2 border border-ink-100 text-sm focus:border-brand focus:ring-2 focus:ring-brand-muted outline-none" /></div>
+          <div><label class="text-xs text-ink-700 font-medium">项目描述</label><textarea class="mt-1.5 w-full px-3 py-2 rounded-md bg-surface-2 border border-ink-100 text-sm focus:border-brand focus:ring-2 focus:ring-brand-muted outline-none resize-none" rows="3">评估抗PD-1抗体在荷瘤小鼠模型中的肿瘤生长抑制效果。</textarea></div>
+          <div class="flex gap-2 pt-2"><button class="h-9 px-4 rounded-md bg-ink-900 text-white text-sm font-medium hover:bg-ink-700">保存</button><button class="h-9 px-4 rounded-md border border-ink-100 text-ink-700 text-sm hover:bg-ink-50">取消</button></div>
+        </div>
+      </div>
+    </div>
+    <!-- 遮罩 -->
+    <div class="absolute inset-0 bg-ink-900/20 z-[250]"></div>
+  </section>
+
+  <!-- ═══════════════ 视图 6：节点模板 ═══════════════ -->
+  <section data-view="templates" class="view">
+    <header class="h-13 flex items-center px-8 border-b border-ink-100 bg-surface-2">
+      <div class="flex items-center gap-2"><img src="https://cdn.biocytogen.com/web/frontend/Public/Images/25logo-cn.png" alt="百奥赛图" class="h-7 w-auto" /><span class="text-sm font-semibold text-ink-900">SD 项目工作台</span></div>
+      <nav class="ml-10 flex gap-7 text-sm"><a class="py-[14px] border-b-2 border-transparent text-ink-500">我的项目</a><a class="py-[14px] border-b-2 border-transparent text-ink-500">已完成项目</a><a class="py-[14px] border-b-2 border-brand text-brand font-medium">节点模板</a></nav>
+      <div class="ml-auto"><button class="grid size-7 place-items-center rounded-full bg-brand-muted text-brand text-[11px] font-bold">李</button></div>
+    </header>
+    <div class="px-8 py-6 max-w-5xl mx-auto">
+      <h1 class="text-xl font-semibold text-ink-900">节点模板</h1>
+      <p class="mt-1 text-sm text-ink-500">团队公共节点链模板，新建项目时可选用。仅主管可编辑。</p>
+
+      <div class="mt-5 space-y-3">
+        <!-- 模板 1 -->
+        <div class="p-4 rounded-lg bg-surface-2 border border-ink-100 hover:border-ink-200 transition-colors">
+          <div class="flex items-center justify-between">
+            <div><div class="text-sm font-medium text-ink-900">标准药效学评价</div><div class="text-xs text-ink-500 mt-0.5">6 节点 · 适用于抗体药效评价类项目</div></div>
+            <div class="flex items-center gap-1">
+              <button class="h-8 px-3 rounded-md text-xs text-ink-700 hover:bg-ink-50 inline-flex items-center gap-1.5"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>编辑</button>
+              <button class="h-8 w-8 grid place-items-center rounded-md text-ink-500 hover:bg-status-blocked-bg hover:text-status-blocked"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+            </div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-1.5">
+            <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-ink-50 text-ink-700 text-xs"><span class="size-4 grid place-items-center rounded-full bg-ink-300 text-white text-[9px]">1</span>立项</span>
+            <span class="text-ink-300 self-center">→</span>
+            <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-ink-50 text-ink-700 text-xs"><span class="size-4 grid place-items-center rounded-full bg-ink-300 text-white text-[9px]">2</span>方案确认</span>
+            <span class="text-ink-300 self-center">→</span>
+            <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-ink-50 text-ink-700 text-xs"><span class="size-4 grid place-items-center rounded-full bg-ink-300 text-white text-[9px]">3</span>动物采血</span>
+            <span class="text-ink-300 self-center">→</span>
+            <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-ink-50 text-ink-700 text-xs"><span class="size-4 grid place-items-center rounded-full bg-ink-300 text-white text-[9px]">4</span>检测分析</span>
+            <span class="text-ink-300 self-center">→</span>
+            <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-ink-50 text-ink-700 text-xs"><span class="size-4 grid place-items-center rounded-full bg-ink-300 text-white text-[9px]">5</span>报告出具</span>
+            <span class="text-ink-300 self-center">→</span>
+            <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-ink-50 text-ink-700 text-xs"><span class="size-4 grid place-items-center rounded-full bg-ink-300 text-white text-[9px]">6</span>项目交付</span>
+          </div>
+        </div>
+        <!-- 模板 2 -->
+        <div class="p-4 rounded-lg bg-surface-2 border border-ink-100 hover:border-ink-200 transition-colors">
+          <div class="flex items-center justify-between">
+            <div><div class="text-sm font-medium text-ink-900">PK 药代动力学</div><div class="text-xs text-ink-500 mt-0.5">5 节点 · 适用于药代研究类项目</div></div>
+            <div class="flex items-center gap-1"><button class="h-8 px-3 rounded-md text-xs text-ink-700 hover:bg-ink-50">编辑</button><button class="h-8 w-8 grid place-items-center rounded-md text-ink-500 hover:bg-status-blocked-bg hover:text-status-blocked"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button></div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-1.5">
+            <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-ink-50 text-ink-700 text-xs"><span class="size-4 grid place-items-center rounded-full bg-ink-300 text-white text-[9px]">1</span>立项</span>
+            <span class="text-ink-300 self-center">→</span>
+            <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-ink-50 text-ink-700 text-xs"><span class="size-4 grid place-items-center rounded-full bg-ink-300 text-white text-[9px]">2</span>给药采样</span>
+            <span class="text-ink-300 self-center">→</span>
+            <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-ink-50 text-ink-700 text-xs"><span class="size-4 grid place-items-center rounded-full bg-ink-300 text-white text-[9px]">3</span>样本检测</span>
+            <span class="text-ink-300 self-center">→</span>
+            <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-ink-50 text-ink-700 text-xs"><span class="size-4 grid place-items-center rounded-full bg-ink-300 text-white text-[9px]">4</span>数据分析</span>
+            <span class="text-ink-300 self-center">→</span>
+            <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-ink-50 text-ink-700 text-xs"><span class="size-4 grid place-items-center rounded-full bg-ink-300 text-white text-[9px]">5</span>报告交付</span>
+          </div>
+        </div>
+        <!-- 模板 3（空白） -->
+        <div class="p-4 rounded-lg bg-surface-2 border border-ink-100 hover:border-ink-200 transition-colors">
+          <div class="flex items-center justify-between">
+            <div><div class="text-sm font-medium text-ink-900">空白项目</div><div class="text-xs text-ink-500 mt-0.5">0 节点 · 从零开始自定义节点链</div></div>
+            <button class="h-8 px-3 rounded-md text-xs text-ink-700 hover:bg-ink-50">编辑</button>
+          </div>
+        </div>
+      </div>
+
+      <button class="mt-5 h-9 px-4 rounded-md bg-ink-900 text-white text-sm font-medium inline-flex items-center gap-1.5 hover:bg-ink-700"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>新建模板</button>
+    </div>
+  </section>
+
+  <!-- ═══════════════ 视图 7：团队管理 ═══════════════ -->
+  <section data-view="team" class="view">
+    <header class="h-13 flex items-center px-8 border-b border-ink-100 bg-surface-2">
+      <div class="flex items-center gap-2"><img src="https://cdn.biocytogen.com/web/frontend/Public/Images/25logo-cn.png" alt="百奥赛图" class="h-7 w-auto" /><span class="text-sm font-semibold text-ink-900">SD 项目工作台</span></div>
+      <nav class="ml-10 flex gap-7 text-sm"><a class="py-[14px] border-b-2 border-transparent text-ink-500">我的项目</a><a class="py-[14px] border-b-2 border-transparent text-ink-500">已完成项目</a><a class="py-[14px] border-b-2 border-transparent text-ink-500">节点模板</a><a class="py-[14px] border-b-2 border-brand text-brand font-medium">团队管理</a></nav>
+      <div class="ml-auto"><button class="grid size-7 place-items-center rounded-full bg-ink-900 text-white text-[11px] font-bold">A</button></div>
+    </header>
+    <div class="px-8 py-6 max-w-5xl mx-auto">
+      <div class="flex items-center gap-3">
+        <h1 class="text-xl font-semibold text-ink-900">团队管理</h1>
+      </div>
+      <p class="mt-1 text-sm text-ink-500">管理团队成员账号、角色与启停状态。</p>
+
+      <div class="mt-5 flex items-center justify-between">
+        <div class="text-sm text-ink-700">团队成员 · 共 <span class="font-semibold text-ink-900">4</span> 个账号</div>
+        <button class="h-8 px-3 rounded-md bg-ink-900 text-white text-sm font-medium inline-flex items-center gap-1.5 hover:bg-ink-700"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>新建成员</button>
+      </div>
+
+      <div class="mt-3 rounded-lg bg-surface-2 border border-ink-100 overflow-hidden">
+        <table class="w-full text-sm">
+          <thead><tr class="border-b border-ink-100 bg-ink-50/50">
+            <th class="text-left font-medium text-ink-500 px-4 py-2.5 text-xs">姓名</th>
+            <th class="text-left font-medium text-ink-500 px-4 py-2.5 text-xs">登录账号</th>
+            <th class="text-left font-medium text-ink-500 px-4 py-2.5 text-xs">角色</th>
+            <th class="text-left font-medium text-ink-500 px-4 py-2.5 text-xs">状态</th>
+            <th class="text-right font-medium text-ink-500 px-4 py-2.5 text-xs">动作</th>
+          </tr></thead>
+          <tbody class="divide-y divide-ink-100">
+            <tr class="hover:bg-surface-1"><td class="px-4 py-3"><div class="flex items-center gap-2"><div class="grid place-items-center size-7 rounded-full bg-brand-muted text-brand text-[11px] font-bold">张</div><span class="text-ink-900 font-medium">张明</span><span class="text-[10px] text-ink-400">（自己）</span></div></td><td class="px-4 py-3 font-mono text-ink-500 text-xs">member</td><td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-ink-100 text-ink-700 text-xs">SD 成员</span></td><td class="px-4 py-3"><span class="inline-flex items-center gap-1 text-xs text-ink-700"><span class="size-1.5 rounded-full bg-status-done"></span>已启用</span></td><td class="px-4 py-3 text-right text-xs text-ink-300">—</td></tr>
+            <tr class="hover:bg-surface-1"><td class="px-4 py-3"><div class="flex items-center gap-2"><div class="grid place-items-center size-7 rounded-full bg-status-active-bg text-status-active text-[11px] font-bold">李</div><span class="text-ink-900 font-medium">李华</span></div></td><td class="px-4 py-3 font-mono text-ink-500 text-xs">supervisor</td><td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-brand-muted text-brand text-xs">SD 主管</span></td><td class="px-4 py-3"><span class="inline-flex items-center gap-1 text-xs text-ink-700"><span class="size-1.5 rounded-full bg-status-done"></span>已启用</span></td><td class="px-4 py-3 text-right text-xs"><button class="text-brand font-medium hover:underline">修改角色</button><span class="text-ink-200 mx-2">·</span><button class="text-brand font-medium hover:underline">重置密码</button><span class="text-ink-200 mx-2">·</span><button class="text-status-blocked font-medium hover:underline">停用</button></td></tr>
+            <tr class="hover:bg-surface-1"><td class="px-4 py-3"><div class="flex items-center gap-2"><div class="grid place-items-center size-7 rounded-full bg-status-done-bg text-status-done text-[11px] font-bold">王</div><span class="text-ink-900 font-medium">王芳</span></div></td><td class="px-4 py-3 font-mono text-ink-500 text-xs">wangfang</td><td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-ink-100 text-ink-700 text-xs">SD 成员</span></td><td class="px-4 py-3"><span class="inline-flex items-center gap-1 text-xs text-ink-700"><span class="size-1.5 rounded-full bg-status-done"></span>已启用</span></td><td class="px-4 py-3 text-right text-xs"><button class="text-brand font-medium hover:underline">修改角色</button><span class="text-ink-200 mx-2">·</span><button class="text-brand font-medium hover:underline">重置密码</button><span class="text-ink-200 mx-2">·</span><button class="text-status-blocked font-medium hover:underline">停用</button></td></tr>
+            <tr class="hover:bg-surface-1"><td class="px-4 py-3"><div class="flex items-center gap-2"><div class="grid place-items-center size-7 rounded-full bg-ink-100 text-ink-400 text-[11px] font-bold">赵</div><span class="text-ink-500 font-medium">赵强</span></div></td><td class="px-4 py-3 font-mono text-ink-400 text-xs">zhaoqiang</td><td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-ink-100 text-ink-700 text-xs">SD 成员</span></td><td class="px-4 py-3"><span class="inline-flex items-center gap-1 text-xs text-ink-500"><span class="size-1.5 rounded-full bg-ink-300"></span>已停用</span></td><td class="px-4 py-3 text-right text-xs"><button class="text-brand font-medium hover:underline">修改角色</button><span class="text-ink-200 mx-2">·</span><button class="text-brand font-medium hover:underline">重置密码</button><span class="text-ink-200 mx-2">·</span><button class="text-status-done font-medium hover:underline">启用</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════ 视图 8：团队项目 ═══════════════ -->
+  <section data-view="team-projects" class="view">
+    <header class="h-13 flex items-center px-8 border-b border-ink-100 bg-surface-2">
+      <div class="flex items-center gap-2"><img src="https://cdn.biocytogen.com/web/frontend/Public/Images/25logo-cn.png" alt="百奥赛图" class="h-7 w-auto" /><span class="text-sm font-semibold text-ink-900">SD 项目工作台</span></div>
+      <nav class="ml-10 flex gap-7 text-sm"><a class="py-[14px] border-b-2 border-transparent text-ink-500">我的项目</a><a class="py-[14px] border-b-2 border-brand text-brand font-medium">团队项目</a><a class="py-[14px] border-b-2 border-transparent text-ink-500">已完成项目</a><a class="py-[14px] border-b-2 border-transparent text-ink-500">节点模板</a></nav>
+      <div class="ml-auto"><button class="grid size-7 place-items-center rounded-full bg-brand-muted text-brand text-[11px] font-bold">李</button></div>
+    </header>
+    <div class="px-8 py-6">
+      <div class="flex items-center gap-3"><h1 class="text-xl font-semibold text-ink-900">团队在行项目</h1><span class="text-sm text-ink-500">3 名成员 · 18 项目 · 5 异常</span></div>
+
+      <!-- 筛选条 -->
+      <div class="mt-4 flex items-center gap-3 p-3 rounded-lg bg-surface-2 border border-ink-100">
+        <div class="h-9 px-3 rounded-md border border-ink-100 text-sm flex items-center gap-2 cursor-pointer hover:border-ink-300 min-w-[120px]"><span class="text-ink-500 text-xs">成员</span><span class="text-ink-900">全部</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ml-auto text-ink-400"><path d="m6 9 6 6 6-6"/></svg></div>
+        <div class="h-9 px-3 rounded-md border border-ink-100 text-sm flex items-center gap-2 flex-1 max-w-xs"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-400"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input placeholder="搜索编号 / 名称 / 客户" class="bg-transparent outline-none flex-1 text-sm" /></div>
+        <button class="h-9 px-4 rounded-md bg-ink-900 text-white text-sm font-medium hover:bg-ink-700">应用筛选</button>
+        <div class="ml-auto flex items-center gap-1 text-xs">
+          <button class="px-3 py-1.5 rounded-md bg-ink-900 text-white font-medium">全部</button>
+          <button class="px-3 py-1.5 rounded-md text-ink-500 hover:bg-ink-50">仅看阻塞</button>
+          <button class="px-3 py-1.5 rounded-md text-ink-500 hover:bg-ink-50">仅看逾期</button>
+        </div>
+      </div>
+
+      <!-- 成员分组（展开） -->
+      <div class="mt-4 rounded-lg bg-surface-2 border border-ink-100 overflow-hidden">
+        <div class="flex items-center gap-3 px-4 py-3 bg-ink-50/50 border-b border-ink-100">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-500"><path d="m6 9 6 6 6-6"/></svg>
+          <div class="grid place-items-center size-7 rounded-full bg-brand-muted text-brand text-[11px] font-bold">张</div>
+          <span class="text-sm font-medium text-ink-900">张明</span>
+          <span class="text-xs text-ink-500">· 12 项目</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-status-blocked-bg text-status-blocked text-xs font-medium">阻塞 3</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-warning-bg text-warning text-xs font-medium">逾期 2</span>
+        </div>
+        <!-- 内嵌简化时间轴 -->
+        <div class="grid grid-cols-[240px_1fr] border-b border-ink-100"><div class="px-4 py-3"><span class="text-sm font-medium text-brand">BX-2026-001</span><div class="text-xs text-ink-700">抗PD-1抗体药效</div></div><div class="flex scroll-x overflow-x-auto"><div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex justify-center"><div class="grid place-items-center size-7 rounded-full bg-status-done ring-[3px] ring-white shadow-xs"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div></div><div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex justify-center"><div class="grid place-items-center size-7 rounded-full bg-status-done ring-[3px] ring-white shadow-xs"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div></div><div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex justify-center"><div class="grid place-items-center size-7 rounded-full bg-status-active ring-4 ring-status-active-bg shadow-xs"><svg class="spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg></div></div><div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex justify-center"><div class="grid place-items-center size-7 rounded-full bg-status-idle ring-[3px] ring-white shadow-xs"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="4"/></svg></div></div></div></div>
+        <div class="grid grid-cols-[240px_1fr]"><div class="px-4 py-3"><div class="flex items-center gap-1.5"><span class="text-sm font-medium text-brand">BX-2026-002</span><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-status-blocked-bg text-status-blocked text-[10px] font-medium">1</span></div><div class="text-xs text-ink-700">CAR-T 细胞毒性</div></div><div class="flex scroll-x overflow-x-auto"><div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex justify-center"><div class="grid place-items-center size-7 rounded-full bg-status-done ring-[3px] ring-white shadow-xs"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div></div><div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex justify-center"><div class="grid place-items-center size-7 rounded-full bg-status-done ring-[3px] ring-white shadow-xs"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div></div><div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex justify-center"><div class="grid place-items-center size-7 rounded-full bg-status-blocked ring-[3px] ring-white shadow-xs"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M12 9v4M12 17h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg></div></div><div class="w-40 shrink-0 px-3 py-3 border-l border-ink-100 flex justify-center"><div class="grid place-items-center size-7 rounded-full bg-status-idle ring-[3px] ring-white shadow-xs"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="4"/></svg></div></div></div></div>
+      </div>
+
+      <!-- 成员分组（折叠） -->
+      <div class="mt-3 rounded-lg bg-surface-2 border border-ink-100">
+        <div class="flex items-center gap-3 px-4 py-3 hover:bg-surface-1 cursor-pointer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-400"><path d="m9 18 6-6-6-6"/></svg>
+          <div class="grid place-items-center size-7 rounded-full bg-status-active-bg text-status-active text-[11px] font-bold">王</div>
+          <span class="text-sm font-medium text-ink-900">王芳</span>
+          <span class="text-xs text-ink-500">· 5 项目</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-status-blocked-bg text-status-blocked text-xs font-medium">阻塞 1</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════ 视图 9：已完成项目 ═══════════════ -->
+  <section data-view="completed" class="view">
+    <header class="h-13 flex items-center px-8 border-b border-ink-100 bg-surface-2">
+      <div class="flex items-center gap-2"><img src="https://cdn.biocytogen.com/web/frontend/Public/Images/25logo-cn.png" alt="百奥赛图" class="h-7 w-auto" /><span class="text-sm font-semibold text-ink-900">SD 项目工作台</span></div>
+      <nav class="ml-10 flex gap-7 text-sm"><a class="py-[14px] border-b-2 border-transparent text-ink-500">我的项目</a><a class="py-[14px] border-b-2 border-brand text-brand font-medium">已完成项目</a><a class="py-[14px] border-b-2 border-transparent text-ink-500">节点模板</a></nav>
+      <div class="ml-auto"><button class="grid size-7 place-items-center rounded-full bg-brand-muted text-brand text-[11px] font-bold">李</button></div>
+    </header>
+    <div class="px-8 py-6 max-w-5xl mx-auto">
+      <div class="flex items-center gap-3"><h1 class="text-xl font-semibold text-ink-900">已完成项目</h1><span class="text-sm text-ink-500">8 个</span></div>
+
+      <div class="mt-4 rounded-lg bg-surface-2 border border-ink-100 overflow-hidden">
+        <table class="w-full text-sm">
+          <thead><tr class="border-b border-ink-100 bg-ink-50/50">
+            <th class="text-left font-medium text-ink-500 px-4 py-2.5 text-xs">项目名称</th>
+            <th class="text-left font-medium text-ink-500 px-4 py-2.5 text-xs">客户</th>
+            <th class="text-left font-medium text-ink-500 px-4 py-2.5 text-xs">负责人</th>
+            <th class="text-left font-medium text-ink-500 px-4 py-2.5 text-xs">完成日期</th>
+            <th class="text-right font-medium text-ink-500 px-4 py-2.5 text-xs">操作</th>
+          </tr></thead>
+          <tbody class="divide-y divide-ink-100">
+            <tr class="hover:bg-surface-1"><td class="px-4 py-3"><div class="flex items-center gap-2"><div class="grid place-items-center size-6 rounded-full bg-status-done-bg text-status-done"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div><div><div class="text-ink-900 font-medium">BX-2025-047 抗CTLA-4 药效</div><div class="text-[11px] text-ink-400 font-mono">BX-2025-047</div></div></div></td><td class="px-4 py-3 text-ink-700">先声药业</td><td class="px-4 py-3 text-ink-700">张明</td><td class="px-4 py-3 text-ink-500 font-mono text-xs">2026-06-28</td><td class="px-4 py-3 text-right"><button class="text-xs text-brand font-medium hover:underline">恢复为进行中</button></td></tr>
+            <tr class="hover:bg-surface-1"><td class="px-4 py-3"><div class="flex items-center gap-2"><div class="grid place-items-center size-6 rounded-full bg-status-done-bg text-status-done"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div><div><div class="text-ink-900 font-medium">BX-2025-039 双特异性抗体评价</div><div class="text-[11px] text-ink-400 font-mono">BX-2025-039</div></div></div></td><td class="px-4 py-3 text-ink-700">信达生物</td><td class="px-4 py-3 text-ink-700">张明</td><td class="px-4 py-3 text-ink-500 font-mono text-xs">2026-06-15</td><td class="px-4 py-3 text-right"><button class="text-xs text-brand font-medium hover:underline">恢复为进行中</button></td></tr>
+            <tr class="hover:bg-surface-1"><td class="px-4 py-3"><div class="flex items-center gap-2"><div class="grid place-items-center size-6 rounded-full bg-status-done-bg text-status-done"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div><div><div class="text-ink-900 font-medium">BX-2025-031 ADC 体内药效</div><div class="text-[11px] text-ink-400 font-mono">BX-2025-031</div></div></div></td><td class="px-4 py-3 text-ink-700">复星医药</td><td class="px-4 py-3 text-ink-700">王芳</td><td class="px-4 py-3 text-ink-500 font-mono text-xs">2026-05-30</td><td class="px-4 py-3 text-right"><button class="text-xs text-brand font-medium hover:underline">恢复为进行中</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-3 text-xs text-ink-400">恢复操作需二次确认（AlertDialog），仅主管可见操作列。</p>
+    </div>
+  </section>
+
+  </main>
+</div>
+
+<script>
+  // 导航切换
+  document.querySelectorAll('.nav-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const v = btn.dataset.view;
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.view').forEach(s => s.classList.remove('active'));
+      document.querySelector(`.view[data-view="${v}"]`).classList.add('active');
+      window.scrollTo(0, 0);
+    });
+  });
+</script>
+</body>
+</html>

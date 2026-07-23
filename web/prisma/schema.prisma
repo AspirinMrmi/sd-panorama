@@ -1,0 +1,139 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  MEMBER
+  SUPERVISOR
+  ADMIN
+}
+
+enum ProjectStatus {
+  ACTIVE
+  COMPLETED
+}
+
+enum NodeStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  BLOCKED
+  COMPLETED
+}
+
+model Team {
+  id        String         @id @default(cuid())
+  name      String
+  timezone  String         @default("Asia/Shanghai")
+  users     User[]
+  projects  Project[]
+  templates NodeTemplate[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+}
+
+model User {
+  id               String        @id @default(cuid())
+  name             String
+  login            String        @unique
+  passwordHash     String
+  role             Role          @default(MEMBER)
+  active           Boolean       @default(true)
+  sessionVersion   Int           @default(0)
+  teamId           String
+  team             Team          @relation(fields: [teamId], references: [id])
+  ownedProjects    Project[]     @relation("ProjectOwner")
+  responsibleNodes ProjectNode[] @relation("NodeResponsibleUser")
+  auditEvents      AuditEvent[]
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+}
+
+model Project {
+  id               String        @id @default(cuid())
+  code             String
+  name             String
+  customer         String
+  description      String?
+  status           ProjectStatus @default(ACTIVE)
+  version          Int           @default(1)
+  ownerId          String
+  owner            User          @relation("ProjectOwner", fields: [ownerId], references: [id])
+  teamId           String
+  team             Team          @relation(fields: [teamId], references: [id])
+  sourceTemplateId String?
+  sourceTemplate   NodeTemplate? @relation(fields: [sourceTemplateId], references: [id], onDelete: SetNull)
+  nodes            ProjectNode[]
+  auditEvents      AuditEvent[]
+  completedAt      DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@unique([teamId, code])
+  @@index([ownerId, status])
+}
+
+model ProjectNode {
+  id                 String       @id @default(cuid())
+  projectId          String
+  project            Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name               String
+  sortOrder          Int
+  status             NodeStatus   @default(NOT_STARTED)
+  responsibleUserId  String?
+  responsibleUser    User?        @relation("NodeResponsibleUser", fields: [responsibleUserId], references: [id], onDelete: SetNull)
+  responsibleParty   String?
+  requiresSdFollowUp Boolean      @default(false)
+  contextOnly        Boolean      @default(false)
+  plannedCompletedAt DateTime?
+  actualCompletedAt  DateTime?
+  auditEvents        AuditEvent[]
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  @@unique([projectId, sortOrder])
+  @@index([projectId, status])
+}
+
+model NodeTemplate {
+  id        String         @id @default(cuid())
+  name      String
+  teamId    String
+  team      Team           @relation(fields: [teamId], references: [id])
+  nodes     TemplateNode[]
+  projects  Project[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([teamId, name])
+}
+
+model TemplateNode {
+  id         String       @id @default(cuid())
+  templateId String
+  template   NodeTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  name       String
+  sortOrder  Int
+
+  @@unique([templateId, sortOrder])
+}
+
+model AuditEvent {
+  id            String       @id @default(cuid())
+  actorId       String
+  actor         User         @relation(fields: [actorId], references: [id])
+  projectId     String
+  project       Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectNodeId String?
+  projectNode   ProjectNode? @relation(fields: [projectNodeId], references: [id], onDelete: SetNull)
+  action        String
+  beforeValue   Json?
+  afterValue    Json?
+  createdAt     DateTime     @default(now())
+
+  @@index([projectId, createdAt])
+}

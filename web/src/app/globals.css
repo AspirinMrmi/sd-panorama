@@ -1,0 +1,237 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+  --radius-3xl: var(--radius);
+  --radius-4xl: var(--radius);
+
+  /* === 设计系统扩展 token（不破坏 shadcn 基线） === */
+  /* 品牌色：用于 Logo / 选中导航 / 链接 / 进度，与 primary（近黑主按钮）分离 */
+  --color-brand: var(--brand);
+  --color-brand-fg: var(--brand-fg);
+  --color-brand-muted: var(--brand-muted);
+
+  /* 业务状态色：done / active / blocked / idle，配柔和背景版用于徽章 */
+  --color-status-done: var(--status-done);
+  --color-status-done-fg: var(--status-done-fg);
+  --color-status-done-bg: var(--status-done-bg);
+  --color-status-active: var(--status-active);
+  --color-status-active-fg: var(--status-active-fg);
+  --color-status-active-bg: var(--status-active-bg);
+  --color-status-blocked: var(--status-blocked);
+  --color-status-blocked-fg: var(--status-blocked-fg);
+  --color-status-blocked-bg: var(--status-blocked-bg);
+  --color-status-idle: var(--status-idle);
+  --color-status-idle-fg: var(--status-idle-fg);
+  --color-status-idle-bg: var(--status-idle-bg);
+
+  /* 语义警示色：逾期 / 风险 */
+  --color-warning: var(--warning);
+  --color-warning-fg: var(--warning-fg);
+  --color-warning-bg: var(--warning-bg);
+
+  /* 表面层级：页面 / 卡片 / 浮层，建立克制层次 */
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+
+  /* 阴影：3 级克制阴影，浮层用，避免重装饰 */
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+}
+
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.5rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+
+  /* === 设计系统扩展 token · 亮色 === */
+  /* 品牌色：绿松石绿，oklch 色相约 185（青绿），饱和度克制 */
+  --brand: oklch(0.55 0.13 185);
+  --brand-fg: oklch(0.985 0 0);
+  --brand-muted: oklch(0.95 0.04 185);
+
+  /* 状态色：与现有组件内联值对齐（emerald-600 / blue-600 / red-600 / slate-300） */
+  --status-done: oklch(0.62 0.17 155);
+  --status-done-fg: oklch(0.985 0 0);
+  --status-done-bg: oklch(0.95 0.04 155);
+  --status-active: oklch(0.55 0.18 255);
+  --status-active-fg: oklch(0.985 0 0);
+  --status-active-bg: oklch(0.95 0.045 255);
+  --status-blocked: oklch(0.55 0.22 27);
+  --status-blocked-fg: oklch(0.985 0 0);
+  --status-blocked-bg: oklch(0.95 0.04 27);
+  --status-idle: oklch(0.7 0 0);
+  --status-idle-fg: oklch(0.985 0 0);
+  --status-idle-bg: oklch(0.96 0 0);
+
+  /* 警示：逾期琥珀 */
+  --warning: oklch(0.68 0.16 70);
+  --warning-fg: oklch(0.985 0 0);
+  --warning-bg: oklch(0.95 0.06 70);
+
+  /* 表面层级：1=页面底（极浅灰）/ 2=卡片（白）/ 3=浮层（白 + 阴影） */
+  --surface-1: oklch(0.985 0 0);
+  --surface-2: oklch(1 0 0);
+  --surface-3: oklch(1 0 0);
+
+  /* 阴影：极克制，仅浮层使用 */
+  --shadow-xs: 0 1px 2px 0 oklch(0.145 0 0 / 0.05);
+  --shadow-sm: 0 2px 4px -1px oklch(0.145 0 0 / 0.06), 0 1px 2px -1px oklch(0.145 0 0 / 0.04);
+  --shadow-md: 0 6px 12px -4px oklch(0.145 0 0 / 0.08), 0 2px 4px -2px oklch(0.145 0 0 / 0.05);
+
+  /* z-index 层级 */
+  --z-dropdown: 100;
+  --z-popover: 200;
+  --z-sheet: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+
+  /* === 设计系统扩展 token · 暗色 === */
+  --brand: oklch(0.68 0.12 185);
+  --brand-fg: oklch(0.145 0 0);
+  --brand-muted: oklch(0.3 0.05 185);
+
+  --status-done: oklch(0.7 0.15 155);
+  --status-done-fg: oklch(0.145 0 0);
+  --status-done-bg: oklch(0.7 0.15 155 / 0.18);
+  --status-active: oklch(0.65 0.16 255);
+  --status-active-fg: oklch(0.145 0 0);
+  --status-active-bg: oklch(0.65 0.16 255 / 0.18);
+  --status-blocked: oklch(0.65 0.2 27);
+  --status-blocked-fg: oklch(0.145 0 0);
+  --status-blocked-bg: oklch(0.65 0.2 27 / 0.18);
+  --status-idle: oklch(0.55 0 0);
+  --status-idle-fg: oklch(0.145 0 0);
+  --status-idle-bg: oklch(0.55 0 0 / 0.25);
+
+  --warning: oklch(0.72 0.15 70);
+  --warning-fg: oklch(0.145 0 0);
+  --warning-bg: oklch(0.72 0.15 70 / 0.18);
+
+  --surface-1: oklch(0.145 0 0);
+  --surface-2: oklch(0.205 0 0);
+  --surface-3: oklch(0.248 0 0);
+
+  --shadow-xs: 0 1px 2px 0 oklch(0 0 0 / 0.3);
+  --shadow-sm: 0 2px 4px -1px oklch(0 0 0 / 0.4), 0 1px 2px -1px oklch(0 0 0 / 0.3);
+  --shadow-md: 0 6px 12px -4px oklch(0 0 0 / 0.5), 0 2px 4px -2px oklch(0 0 0 / 0.35);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
