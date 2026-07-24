@@ -25,6 +25,7 @@ type Props = {
   status: NodeStatus;
   plannedCompletedAt: Date | null;
   actualCompletedAt: Date | null;
+  readOnly?: boolean;
   onCommitted: (result: UpdateNodeResult) => void;
 };
 
@@ -72,6 +73,7 @@ export function NodeDatePicker({
   status,
   plannedCompletedAt,
   actualCompletedAt,
+  readOnly = false,
   onCommitted,
 }: Props) {
   const [dateOverride, setDateOverride] = useState<{
@@ -172,7 +174,7 @@ export function NodeDatePicker({
           type="button"
           variant="ghost"
           size="sm"
-          disabled={isSaving}
+          disabled={isSaving || readOnly}
           className="h-7 rounded-md px-2 text-xs font-normal tabular-nums text-slate-600"
           aria-label={buttonText}
         >

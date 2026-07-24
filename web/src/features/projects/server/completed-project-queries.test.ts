@@ -17,11 +17,15 @@ describe("listVisibleCompletedProjects", () => {
     findMany.mockResolvedValue([
       {
         id: "project-1",
+        code: "SD-001",
         name: "抗体项目",
         customer: "启明生物",
+        description: null,
         version: 6,
+        updatedAt: new Date("2026-07-22T02:24:00.000Z"),
         completedAt: new Date("2026-07-22T06:30:00.000Z"),
         owner: { id: "member-1", name: "林悦" },
+        nodes: [],
       },
     ]);
   });
@@ -38,21 +42,32 @@ describe("listVisibleCompletedProjects", () => {
       orderBy: { completedAt: "desc" },
       select: {
         id: true,
+        code: true,
         name: true,
         customer: true,
+        description: true,
         version: true,
+        updatedAt: true,
         completedAt: true,
         owner: { select: { id: true, name: true } },
+        nodes: {
+          orderBy: { sortOrder: "asc" },
+          include: { responsibleUser: { select: { name: true } } },
+        },
       },
     });
     expect(projects).toEqual([
       {
         id: "project-1",
+        code: "SD-001",
         name: "抗体项目",
         customer: "启明生物",
+        description: "",
         owner: { id: "member-1", name: "林悦" },
         version: 6,
+        updatedAt: "2026-07-22T02:24:00.000Z",
         completedAt: "2026-07-22T06:30:00.000Z",
+        nodes: [],
       },
     ]);
   });

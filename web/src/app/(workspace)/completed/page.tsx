@@ -1,10 +1,14 @@
 import { CompletedProjectsList } from "@/features/projects/components/completed-projects-list";
 import { listVisibleCompletedProjects } from "@/features/projects/server/completed-project-queries";
+import { listTeamMemberOptions } from "@/features/projects/server/project-queries";
 import { requireUser } from "@/lib/authorization";
 
 export default async function CompletedProjectsPage() {
   const actor = await requireUser();
-  const projects = await listVisibleCompletedProjects(actor);
+  const [projects, members] = await Promise.all([
+    listVisibleCompletedProjects(actor),
+    listTeamMemberOptions(actor),
+  ]);
 
   return (
     <div className="flex min-h-full flex-col bg-slate-100">
@@ -20,6 +24,7 @@ export default async function CompletedProjectsPage() {
         <CompletedProjectsList
           projects={projects}
           canRestore={actor.role === "SUPERVISOR"}
+          members={members}
         />
       </div>
     </div>

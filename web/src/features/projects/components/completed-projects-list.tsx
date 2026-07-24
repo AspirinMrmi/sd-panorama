@@ -20,6 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { restoreProjectAction } from "@/features/projects/complete-actions";
 import type { CompletedProjectView } from "@/features/projects/server/completed-project-queries";
+import { ProjectDrawer } from "@/features/projects/components/project-drawer";
 
 function formatCompletedAt(value: string) {
   const parts = new Intl.DateTimeFormat("zh-CN", {
@@ -35,9 +36,11 @@ function formatCompletedAt(value: string) {
 export function CompletedProjectsList({
   projects,
   canRestore,
+  members,
 }: {
   projects: CompletedProjectView[];
   canRestore: boolean;
+  members: Array<{ id: string; name: string }>;
 }) {
   const router = useRouter();
   const [hiddenProjectIds, setHiddenProjectIds] = useState<Set<string>>(
@@ -112,8 +115,13 @@ export function CompletedProjectsList({
           <tbody className="divide-y divide-slate-200">
             {visibleProjects.map((project) => (
               <tr key={project.id} className="h-14 text-sm text-slate-700">
-                <td className="truncate px-5 font-medium text-slate-900">
-                  {project.name}
+                <td className="px-5">
+                  <ProjectDrawer
+                    project={project}
+                    members={members}
+                    canEdit={false}
+                    onProjectChanged={() => {}}
+                  />
                 </td>
                 <td className="truncate px-4">{project.customer}</td>
                 <td className="truncate px-4">{project.owner.name}</td>

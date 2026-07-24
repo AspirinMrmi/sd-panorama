@@ -1,6 +1,7 @@
 import {
   assertAdmin,
   assertProjectAccess,
+  assertProjectWriteAccess,
   assertSupervisor,
   AuthenticationError,
   AuthorizationError,
@@ -59,6 +60,7 @@ describe("requireUser", () => {
         teamId: true,
         active: true,
         sessionVersion: true,
+        deletedAt: true,
       },
     });
     expect(actor).toEqual({
@@ -147,6 +149,21 @@ describe("requireUser", () => {
       teamId: "team-1",
       active: true,
       sessionVersion: 3,
+    });
+
+    await expect(requireUser()).rejects.toEqual(new AuthenticationError());
+  });
+
+  it("rejects a soft-deleted user", async () => {
+    readSessionTokenMock.mockResolvedValue(staleSession());
+    findUnique.mockResolvedValue({
+      id: "user-1",
+      name: "已删除成员",
+      role: "MEMBER",
+      teamId: "old-team",
+      active: true,
+      sessionVersion: 0,
+      deletedAt: new Date("2026-07-23T00:00:00.000Z"),
     });
 
     await expect(requireUser()).rejects.toEqual(new AuthenticationError());
@@ -255,6 +272,75 @@ describe("assertProjectAccess", () => {
     for (const role of roles) {
       expect(() =>
         assertProjectAccess(
+          { id: "u1", role, teamId: "t1" },
+          { ownerId: "u1", teamId: "t2" },
+        ),
+      ).toThrow(AuthorizationError);
+    }
+  });
+});
+
+describe("assertProjectWriteAccess", () => {
+  const cases: Array<{
+    name: string;
+    actor: Actor;
+    project: { ownerId: string; teamId: string };
+    allowed: boolean;
+  }> = [
+    {
+      name: "allows a member to write an owned project",
+      actor: { id: "u1", role: "MEMBER", teamId: "t1" },
+      project: { ownerId: "u1", teamId: "t1" },
+      allowed: true,
+    },
+    {
+      name: "rejects a member editing a peer project",
+      actor: { id: "u1", role: "MEMBER", teamId: "t1" },
+      project: { ownerId: "u2", teamId: "t1" },
+      allowed: false,
+    },
+    {
+      name: "rejects a supervisor editing a subordinate's project",
+      actor: { id: "s1", role: "SUPERVISOR", teamId: "t1" },
+      project: { ownerId: "u2", teamId: "t1" },
+      allowed: false,
+    },
+    {
+      name: "allows a supervisor to edit their own project",
+      actor: { id: "s1", role: "SUPERVISOR", teamId: "t1" },
+      project: { ownerId: "s1", teamId: "t1" },
+      allowed: true,
+    },
+    {
+      name: "allows an admin to write an owned project",
+      actor: { id: "a1", role: "ADMIN", teamId: "t1" },
+      project: { ownerId: "a1", teamId: "t1" },
+      allowed: true,
+    },
+    {
+      name: "rejects an admin editing a peer project",
+      actor: { id: "a1", role: "ADMIN", teamId: "t1" },
+      project: { ownerId: "u1", teamId: "t1" },
+      allowed: false,
+    },
+  ];
+
+  it.each(cases)("$name", ({ actor, project, allowed }) => {
+    const write = () => assertProjectWriteAccess(actor, project);
+
+    if (allowed) {
+      expect(write).not.toThrow();
+    } else {
+      expect(write).toThrow(AuthorizationError);
+    }
+  });
+
+  it("rejects cross-team writes for every role", () => {
+    const roles: Actor["role"][] = ["MEMBER", "SUPERVISOR", "ADMIN"];
+
+    for (const role of roles) {
+      expect(() =>
+        assertProjectWriteAccess(
           { id: "u1", role, teamId: "t1" },
           { ownerId: "u1", teamId: "t2" },
         ),

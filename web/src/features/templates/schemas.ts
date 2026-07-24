@@ -16,10 +16,10 @@ export const createTemplateSchema = z.object({
 });
 
 export const updateTemplateSchema = createTemplateSchema.extend({
-  id: z.string().cuid(),
+  id: z.string().min(1),
 });
 
-export const deleteTemplateSchema = z.string().cuid();
+export const deleteTemplateSchema = z.string().min(1);
 
 export type CreateTemplateInput = z.input<typeof createTemplateSchema>;
 export type UpdateTemplateInput = z.input<typeof updateTemplateSchema>;

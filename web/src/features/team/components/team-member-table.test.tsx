@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { redirectToLogin } from "@/features/auth/client/redirect-to-login";
-import type { TeamUserActions } from "./team-member-table";
+import type { TeamUserActions } from "./member-row-actions";
 import { TeamMemberTable } from "./team-member-table";
 
 const refresh = vi.fn();
@@ -20,6 +20,7 @@ const users = [
     login: "admin",
     role: "ADMIN" as const,
     active: true,
+    managerId: null,
     createdAt: new Date("2026-07-22T08:00:00.000Z"),
     updatedAt: new Date("2026-07-22T08:00:00.000Z"),
   },
@@ -29,6 +30,7 @@ const users = [
     login: "wang.ming",
     role: "MEMBER" as const,
     active: true,
+    managerId: null,
     createdAt: new Date("2026-07-22T08:00:00.000Z"),
     updatedAt: new Date("2026-07-22T08:00:00.000Z"),
   },
@@ -46,6 +48,8 @@ function actions(overrides: Partial<TeamUserActions> = {}): TeamUserActions {
       ok: true,
       user: { ...users[1], active: false },
     }),
+    deleteUser: vi.fn().mockResolvedValue({ ok: true, user: users[1] }),
+    updateUserManager: vi.fn().mockResolvedValue({ ok: true, user: users[1] }),
     ...overrides,
   };
 }
@@ -54,7 +58,7 @@ describe("TeamMemberTable", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("renders safe account columns and no sensitive fields", () => {
-    render(<TeamMemberTable actorId="admin-1" users={users} actions={actions()} />);
+    render(<TeamMemberTable actorId="admin-1" actorRole="ADMIN" users={users} actions={actions()} />);
 
     expect(screen.getByRole("columnheader", { name: "姓名" })).toBeVisible();
     expect(screen.getByRole("columnheader", { name: "登录账号" })).toBeVisible();
@@ -67,7 +71,7 @@ describe("TeamMemberTable", () => {
   it("creates a member through an accessible dialog and refreshes", async () => {
     const user = userEvent.setup();
     const teamActions = actions();
-    render(<TeamMemberTable actorId="admin-1" users={users} actions={teamActions} />);
+    render(<TeamMemberTable actorId="admin-1" actorRole="ADMIN" users={users} actions={teamActions} />);
 
     await user.click(screen.getByRole("button", { name: "新增成员" }));
     const dialog = screen.getByRole("dialog", { name: "新增成员" });
@@ -95,7 +99,7 @@ describe("TeamMemberTable", () => {
     const teamActions = actions({
       createUser: vi.fn().mockRejectedValue(new Error("network failed")),
     });
-    render(<TeamMemberTable actorId="admin-1" users={users} actions={teamActions} />);
+    render(<TeamMemberTable actorId="admin-1" actorRole="ADMIN" users={users} actions={teamActions} />);
 
     await user.click(screen.getByRole("button", { name: "新增成员" }));
     await user.type(screen.getByLabelText("姓名"), "保留姓名");
@@ -112,7 +116,7 @@ describe("TeamMemberTable", () => {
   it("changes a role and resets a password through member dialogs", async () => {
     const user = userEvent.setup();
     const teamActions = actions();
-    render(<TeamMemberTable actorId="admin-1" users={users} actions={teamActions} />);
+    render(<TeamMemberTable actorId="admin-1" actorRole="ADMIN" users={users} actions={teamActions} />);
 
     const memberRow = screen.getByRole("row", { name: /王明/ });
     await user.click(within(memberRow).getByRole("button", { name: "修改王明的角色" }));
@@ -140,7 +144,7 @@ describe("TeamMemberTable", () => {
   it("shows the bcrypt byte-limit error without submitting a reset", async () => {
     const user = userEvent.setup();
     const teamActions = actions();
-    render(<TeamMemberTable actorId="admin-1" users={users} actions={teamActions} />);
+    render(<TeamMemberTable actorId="admin-1" actorRole="ADMIN" users={users} actions={teamActions} />);
 
     const memberRow = screen.getByRole("row", { name: /王明/ });
     await user.click(within(memberRow).getByRole("button", { name: "重置王明的密码" }));
@@ -156,7 +160,7 @@ describe("TeamMemberTable", () => {
   it("confirms activation changes with an AlertDialog", async () => {
     const user = userEvent.setup();
     const teamActions = actions();
-    render(<TeamMemberTable actorId="admin-1" users={users} actions={teamActions} />);
+    render(<TeamMemberTable actorId="admin-1" actorRole="ADMIN" users={users} actions={teamActions} />);
 
     const memberRow = screen.getByRole("row", { name: /王明/ });
     await user.click(within(memberRow).getByRole("button", { name: "停用王明" }));
@@ -173,11 +177,29 @@ describe("TeamMemberTable", () => {
   });
 
   it("does not offer self disable or self demotion controls", () => {
-    render(<TeamMemberTable actorId="admin-1" users={users} actions={actions()} />);
+    render(<TeamMemberTable actorId="admin-1" actorRole="ADMIN" users={users} actions={actions()} />);
     const ownRow = screen.getByRole("row", { name: /当前管理员/ });
 
     expect(within(ownRow).queryByRole("button", { name: /修改.*角色/ })).toBeNull();
     expect(within(ownRow).queryByRole("button", { name: /停用/ })).toBeNull();
+    expect(within(ownRow).queryByRole("button", { name: /删除/ })).toBeNull();
+  });
+
+  it("deletes a member through an AlertDialog", async () => {
+    const user = userEvent.setup();
+    const teamActions = actions();
+    render(<TeamMemberTable actorId="admin-1" actorRole="ADMIN" users={users} actions={teamActions} />);
+
+    const memberRow = screen.getByRole("row", { name: /王明/ });
+    await user.click(within(memberRow).getByRole("button", { name: "删除王明" }));
+    const alert = screen.getByRole("alertdialog", { name: "删除成员" });
+    await user.click(within(alert).getByRole("button", { name: "确认删除" }));
+
+    await waitFor(() =>
+      expect(teamActions.deleteUser).toHaveBeenCalledWith({ userId: "member-1" }),
+    );
+    expect(refresh).toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog", { name: "删除成员" })).toBeNull();
   });
 
   it("redirects to login when a member action reports an expired session", async () => {
@@ -189,7 +211,7 @@ describe("TeamMemberTable", () => {
         message: "登录状态已失效，请重新登录",
       }),
     });
-    render(<TeamMemberTable actorId="admin-1" users={users} actions={teamActions} />);
+    render(<TeamMemberTable actorId="admin-1" actorRole="ADMIN" users={users} actions={teamActions} />);
 
     await user.click(screen.getByRole("button", { name: "新增成员" }));
     await user.type(screen.getByLabelText("姓名"), "林悦");
@@ -199,5 +221,55 @@ describe("TeamMemberTable", () => {
 
     await waitFor(() => expect(redirectToLogin).toHaveBeenCalledOnce());
     expect(screen.queryByText("登录状态已失效，请重新登录")).not.toBeInTheDocument();
+  });
+
+  it("hides admin-only controls for a supervisor viewing an administrator", async () => {
+    const user = userEvent.setup();
+    render(
+      <TeamMemberTable
+        actorId="supervisor-1"
+        actorRole="SUPERVISOR"
+        users={users}
+        actions={actions()}
+      />,
+    );
+
+    const adminRow = screen.getByRole("row", { name: /当前管理员/ });
+    expect(within(adminRow).queryByRole("button", { name: /修改.*角色/ })).toBeNull();
+    expect(within(adminRow).queryByRole("button", { name: /重置.*密码/ })).toBeNull();
+    expect(within(adminRow).queryByRole("button", { name: /停用/ })).toBeNull();
+    expect(within(adminRow).queryByRole("button", { name: /删除/ })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "新增成员" }));
+    const dialog = screen.getByRole("dialog", { name: "新增成员" });
+    await user.click(within(dialog).getByLabelText("角色"));
+    expect(screen.queryByRole("option", { name: "管理员" })).toBeNull();
+    expect(screen.getByRole("option", { name: "成员" })).toBeVisible();
+    expect(screen.getByRole("option", { name: "主管" })).toBeVisible();
+  });
+
+  it("lets a supervisor reset a member password through the dialog", async () => {
+    const user = userEvent.setup();
+    const teamActions = actions();
+    render(
+      <TeamMemberTable
+        actorId="supervisor-1"
+        actorRole="SUPERVISOR"
+        users={users}
+        actions={teamActions}
+      />,
+    );
+
+    const memberRow = screen.getByRole("row", { name: /王明/ });
+    await user.click(within(memberRow).getByRole("button", { name: "重置王明的密码" }));
+    await user.type(screen.getByLabelText("新密码"), "A-new-password-123");
+    await user.click(screen.getByRole("button", { name: "确认重置" }));
+
+    await waitFor(() =>
+      expect(teamActions.resetPassword).toHaveBeenCalledWith({
+        userId: "member-1",
+        password: "A-new-password-123",
+      }),
+    );
   });
 });

@@ -87,10 +87,9 @@ export function ProjectTimeline({
         : project;
     })
     .filter((project) => !completedProjectIds.has(project.id));
-  const slotCount = Math.max(
-    6,
-    ...timelineProjects.map((project) => project.nodes.length),
-  );
+  const slotCount = timelineProjects.length
+    ? Math.max(...timelineProjects.map((project) => project.nodes.length))
+    : 0;
 
   function commitProjectUpdate(projectId: string, result: UpdateNodeResult) {
     const sourceProject = projects.find((project) => project.id === projectId);
@@ -187,6 +186,7 @@ export function ProjectTimeline({
               key={project.id}
               project={project}
               members={members}
+              canEdit={project.owner.id === actorId}
               onProjectChanged={commitManagedProject}
               onRequestCompletion={(currentProject) => {
                 setCompletionError(null);
@@ -216,7 +216,7 @@ export function ProjectTimeline({
                 key={project.id}
                 actorId={actorId}
                 project={project}
-                slotCount={slotCount}
+                canEdit={project.owner.id === actorId}
                 onCommitted={(result) =>
                   commitProjectUpdate(project.id, result)
                 }

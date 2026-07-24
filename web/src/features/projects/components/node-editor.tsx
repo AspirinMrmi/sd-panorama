@@ -73,6 +73,7 @@ type Props = {
   updateAction?: UpdateProjectNodeAction;
   deleteAction?: DeleteProjectNodeAction;
   reorderAction?: ReorderProjectNodesAction;
+  readOnly?: boolean;
   onCommitted?: (
     projectVersion: number,
     nodes: ProjectTimelineNodeView[],
@@ -101,12 +102,14 @@ function SortableNodeRow({
   node,
   members,
   pending,
+  readOnly = false,
   onSave,
   onDelete,
 }: {
   node: ProjectTimelineNodeView;
   members: MemberOption[];
   pending: boolean;
+  readOnly?: boolean;
   onSave: (nodeId: string, values: EditableValues) => Promise<void>;
   onDelete: (node: ProjectTimelineNodeView) => Promise<void>;
 }) {
@@ -130,23 +133,28 @@ function SortableNodeRow({
         isDragging ? "z-10 shadow-md" : ""
       }`}
     >
-      <IconTooltip label="拖动排序">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="cursor-grab rounded-md text-slate-400 active:cursor-grabbing"
-          aria-label={`拖动排序：${node.name}`}
-          {...attributes}
-          {...listeners}
-        >
-          <GripVertical aria-hidden="true" />
-        </Button>
-      </IconTooltip>
+      {readOnly ? (
+        <span aria-hidden="true" />
+      ) : (
+        <IconTooltip label="拖动排序">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="cursor-grab rounded-md text-slate-400 active:cursor-grabbing"
+            aria-label={`拖动排序：${node.name}`}
+            {...attributes}
+            {...listeners}
+          >
+            <GripVertical aria-hidden="true" />
+          </Button>
+        </IconTooltip>
+      )}
       <Input
         aria-label="节点名称"
         value={values.name}
         maxLength={120}
+        disabled={readOnly}
         onChange={(event) =>
           setValues((current) => ({ ...current, name: event.target.value }))
         }
@@ -154,6 +162,7 @@ function SortableNodeRow({
       />
       <Select
         value={values.responsibleUserId ?? "__none__"}
+        disabled={readOnly}
         onValueChange={(value) =>
           setValues((current) => ({
             ...current,
@@ -178,6 +187,7 @@ function SortableNodeRow({
         value={values.responsibleParty ?? ""}
         maxLength={120}
         placeholder="如：客户医学部"
+        disabled={readOnly}
         onChange={(event) =>
           setValues((current) => ({
             ...current,
@@ -190,6 +200,7 @@ function SortableNodeRow({
         <input
           type="checkbox"
           checked={values.requiresSdFollowUp}
+          disabled={readOnly}
           onChange={(event) =>
             setValues((current) => ({
               ...current,
@@ -204,6 +215,7 @@ function SortableNodeRow({
         <input
           type="checkbox"
           checked={values.contextOnly}
+          disabled={readOnly}
           onChange={(event) =>
             setValues((current) => ({
               ...current,
@@ -214,6 +226,9 @@ function SortableNodeRow({
         />
         仅作为上下文
       </label>
+      {readOnly ? (
+        <span aria-hidden="true" />
+      ) : (
       <div className="flex items-center justify-end gap-1">
         <Button
           type="button"
@@ -260,6 +275,7 @@ function SortableNodeRow({
           </AlertDialogContent>
         </AlertDialog>
       </div>
+      )}
     </div>
   );
 }
@@ -273,6 +289,7 @@ export function NodeEditor({
   updateAction = updateProjectNodeAction,
   deleteAction = deleteProjectNodeAction,
   reorderAction = reorderProjectNodesAction,
+  readOnly = false,
   onCommitted,
 }: Props) {
   const [nodes, setNodes] = useState(initialNodes);
@@ -294,6 +311,7 @@ export function NodeEditor({
   }
 
   async function addNode() {
+    if (readOnly) return;
     const name = newNodeName.trim();
     if (!name) return;
     setPending(true);
@@ -487,32 +505,38 @@ export function NodeEditor({
   return (
     <TooltipProvider>
       <div className="space-y-3">
-        <div className="flex gap-2 border-b border-slate-200 pb-3">
-          <Input
-            aria-label="新节点名称"
-            value={newNodeName}
-            maxLength={120}
-            placeholder="输入新节点名称"
-            onChange={(event) => setNewNodeName(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                void addNode();
-              }
-            }}
-            className="h-8 rounded-md"
-          />
-          <Button
-            type="button"
-            size="sm"
-            className="rounded-md"
-            disabled={pending || !newNodeName.trim()}
-            onClick={addNode}
-          >
-            <Plus aria-hidden="true" />
-            新增节点
-          </Button>
-        </div>
+        {readOnly ? (
+          <p className="border-b border-slate-200 pb-3 text-xs text-slate-400">
+            仅可查看，无编辑权限
+          </p>
+        ) : (
+          <div className="flex gap-2 border-b border-slate-200 pb-3">
+            <Input
+              aria-label="新节点名称"
+              value={newNodeName}
+              maxLength={120}
+              placeholder="输入新节点名称"
+              onChange={(event) => setNewNodeName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void addNode();
+                }
+              }}
+              className="h-8 rounded-md"
+            />
+            <Button
+              type="button"
+              size="sm"
+              className="rounded-md"
+              disabled={pending || !newNodeName.trim()}
+              onClick={addNode}
+            >
+              <Plus aria-hidden="true" />
+              新增节点
+            </Button>
+          </div>
+        )}
 
         <div className="overflow-x-auto border border-slate-200">
           <div className="min-w-[850px]">
@@ -542,6 +566,7 @@ export function NodeEditor({
                       node={node}
                       members={members}
                       pending={pending}
+                      readOnly={readOnly}
                       onSave={saveNode}
                       onDelete={confirmDelete}
                     />

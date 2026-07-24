@@ -46,9 +46,13 @@ model User {
   sessionVersion   Int           @default(0)
   teamId           String
   team             Team          @relation(fields: [teamId], references: [id])
+  managerId        String?
+  manager          User?         @relation("UserManager", fields: [managerId], references: [id])
+  subordinates      User[]        @relation("UserManager")
   ownedProjects    Project[]     @relation("ProjectOwner")
   responsibleNodes ProjectNode[] @relation("NodeResponsibleUser")
   auditEvents      AuditEvent[]
+  deletedAt        DateTime?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 }

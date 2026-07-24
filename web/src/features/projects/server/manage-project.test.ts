@@ -274,7 +274,7 @@ describe("project management services", () => {
     expect(database.state.auditEvents[0].action).toBe("PROJECT_NODE_ADDED");
   });
 
-  it("enforces member ownership while allowing a same-team supervisor", async () => {
+  it("denies a peer member and a non-owner supervisor from editing", async () => {
     await expect(
       addProjectNode({ ...member, id: "member-2" }, {
         projectId,
@@ -283,10 +283,24 @@ describe("project management services", () => {
       }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
 
+    await expect(
+      addProjectNode(supervisor, {
+        projectId,
+        expectedVersion: 1,
+        name: "主管越权新增",
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(database.transaction.projectNode.create).not.toHaveBeenCalled();
+  });
+
+  it("allows a supervisor to edit a project they own", async () => {
+    database.state.project = seedProject();
+    database.state.project.ownerId = supervisor.id;
+
     const result = await addProjectNode(supervisor, {
       projectId,
       expectedVersion: 1,
-      name: "主管新增",
+      name: "主管自有项目新增",
     });
     expect(result.projectVersion).toBe(2);
   });

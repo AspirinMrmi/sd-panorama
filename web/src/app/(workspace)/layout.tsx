@@ -25,7 +25,7 @@ const navigation: NavigationItem[] = [
   { label: "团队项目", href: "/team-projects", roles: ["SUPERVISOR"] },
   { label: "已完成项目", href: "/completed" },
   { label: "节点模板", href: "/templates" },
-  { label: "团队管理", href: "/team", roles: ["ADMIN"] },
+  { label: "团队管理", href: "/team", roles: ["ADMIN", "SUPERVISOR"] },
 ];
 
 export default async function WorkspaceLayout({

@@ -1,11 +1,10 @@
+import {
+  toProjectTimelineView,
+  type ProjectTimelineView,
+} from "@/features/projects/server/project-queries";
 import type { Actor } from "@/lib/authorization";
 
-export type CompletedProjectView = {
-  id: string;
-  name: string;
-  customer: string;
-  owner: { id: string; name: string };
-  version: number;
+export type CompletedProjectView = ProjectTimelineView & {
   completedAt: string;
 };
 
@@ -22,11 +21,18 @@ export async function listVisibleCompletedProjects(
     orderBy: { completedAt: "desc" },
     select: {
       id: true,
+      code: true,
       name: true,
       customer: true,
+      description: true,
       version: true,
+      updatedAt: true,
       completedAt: true,
       owner: { select: { id: true, name: true } },
+      nodes: {
+        orderBy: { sortOrder: "asc" },
+        include: { responsibleUser: { select: { name: true } } },
+      },
     },
   });
 
@@ -34,11 +40,7 @@ export async function listVisibleCompletedProjects(
     project.completedAt
       ? [
           {
-            id: project.id,
-            name: project.name,
-            customer: project.customer,
-            owner: project.owner,
-            version: project.version,
+            ...toProjectTimelineView(project),
             completedAt: project.completedAt.toISOString(),
           },
         ]

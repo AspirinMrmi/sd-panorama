@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { updateProjectMetadataAction, deleteProjectNodeAction } from "@/features/projects/manage-actions";
 import { updateNodeAction } from "@/features/timeline/actions";
@@ -85,143 +85,71 @@ function renderWorkspace(
   );
 }
 
-describe("TeamProjectsWorkspace mutation convergence", () => {
+describe("TeamProjectsWorkspace supervisor read-only convergence", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("removes the only blocked project and updates group and page totals after an inline mutation", async () => {
-    const user = userEvent.setup();
-    vi.mocked(updateNodeAction).mockResolvedValue({
-      ok: true,
-      result: {
-        projectVersion: 3,
-        changedNodes: [
-          {
-            id: "node-blocked",
-            status: "IN_PROGRESS",
-            plannedCompletedAt: new Date("2026-07-23T16:00:00.000Z"),
-            actualCompletedAt: null,
-          },
-        ],
-        shouldPromptProjectCompletion: false,
-      },
-    });
+  it("keeps a subordinate's blocked project visible and disables inline mutation for a supervisor", async () => {
     renderWorkspace({ exception: "blocked" });
 
     const node = screen.getByTestId("timeline-node-node-blocked");
-    await user.click(
-      within(node).getByRole("combobox", { name: "节点状态：阻塞" }),
-    );
-    await user.click(screen.getByRole("option", { name: "进行中" }));
+    const statusSelect = within(node).getByRole("combobox", {
+      name: "节点状态：阻塞",
+    });
+    expect(statusSelect).toBeDisabled();
 
-    await waitFor(() =>
-      expect(screen.queryByText("SD-001 抗体项目")).not.toBeInTheDocument(),
-    );
-    expect(screen.getByText("林悦 · 0 个项目 · 0 个异常")).toBeVisible();
-    expect(screen.getByText("1 名成员 · 0 个项目 · 0 个异常")).toBeVisible();
-    expect(router.refresh).toHaveBeenCalledOnce();
+    expect(updateNodeAction).not.toHaveBeenCalled();
+    expect(screen.getByText("SD-001 抗体项目")).toBeVisible();
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 
-  it("removes a project from a q filter after drawer metadata is committed", async () => {
+  it("opens a subordinate's project drawer in read-only mode without committing metadata", async () => {
     const user = userEvent.setup();
-    vi.mocked(updateProjectMetadataAction).mockResolvedValue({
-      ok: true,
-      result: {
-        projectVersion: 3,
-        project: {
-          code: "SD-001",
-          name: "其他项目",
-          customer: "启明生物",
-          description: "抗体药物开发支持",
-        },
-      },
-    });
     renderWorkspace({ q: "抗体" });
 
     await user.click(
       screen.getByRole("button", { name: "打开项目详情：SD-001 抗体项目" }),
     );
-    const name = screen.getByLabelText("项目名称");
-    await user.clear(name);
-    await user.type(name, "其他项目");
-    await user.click(screen.getByRole("button", { name: "保存项目资料" }));
+    expect(screen.getByLabelText("项目名称")).toBeDisabled();
+    expect(screen.getByText("仅可查看，无编辑权限")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "保存项目资料" }),
+    ).not.toBeInTheDocument();
 
-    await waitFor(() =>
-      expect(screen.queryByText("SD-001 抗体项目")).not.toBeInTheDocument(),
-    );
-    expect(screen.getByText("1 名成员 · 0 个项目 · 0 个异常")).toBeVisible();
-    expect(router.refresh).toHaveBeenCalledOnce();
+    expect(updateProjectMetadataAction).not.toHaveBeenCalled();
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 
-  it("recomputes blocked statistics after a drawer node deletion", async () => {
+  it("shows read-only node controls and disables deletion for a subordinate's project", async () => {
     const user = userEvent.setup();
-    vi.mocked(deleteProjectNodeAction).mockResolvedValue({
-      ok: true,
-      result: { projectVersion: 3, deletedNodeId: "node-blocked" },
-    });
     renderWorkspace({ exception: "blocked" }, group([blockedNode, normalNode]));
 
     await user.click(
       screen.getByRole("button", { name: "打开项目详情：SD-001 抗体项目" }),
     );
     await user.click(screen.getByRole("tab", { name: "节点设置" }));
-    await user.click(
-      screen.getByRole("button", { name: "删除节点：方案确认" }),
-    );
-    await user.click(
-      within(screen.getByRole("alertdialog")).getByRole("button", {
-        name: "确认删除",
-      }),
-    );
 
-    await waitFor(() =>
-      expect(screen.queryByText("SD-001 抗体项目")).not.toBeInTheDocument(),
-    );
-    expect(screen.getByText("林悦 · 0 个项目 · 0 个异常")).toBeVisible();
-    expect(screen.getByText("1 名成员 · 0 个项目 · 0 个异常")).toBeVisible();
-    expect(router.refresh).toHaveBeenCalledOnce();
+    expect(screen.getByText("仅可查看，无编辑权限")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "删除节点：方案确认" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "新增节点" }),
+    ).not.toBeInTheDocument();
+
+    expect(deleteProjectNodeAction).not.toHaveBeenCalled();
   });
 
-  it("removes a completed project and synchronizes active totals after confirmation", async () => {
-    const user = userEvent.setup();
-    vi.mocked(updateNodeAction).mockResolvedValueOnce({
-      ok: true,
-      result: {
-        projectVersion: 3,
-        changedNodes: [
-          {
-            id: "node-blocked",
-            status: "COMPLETED",
-            plannedCompletedAt: new Date("2026-07-23T16:00:00.000Z"),
-            actualCompletedAt: new Date("2026-07-22T06:30:00.000Z"),
-          },
-        ],
-        shouldPromptProjectCompletion: true,
-      },
-    });
-    vi.mocked(completeProjectAction).mockResolvedValueOnce({
-      ok: true,
-      result: {
-        projectId: "project-1",
-        projectVersion: 4,
-        status: "COMPLETED",
-        completedAt: new Date("2026-07-22T06:31:00.000Z"),
-      },
-    });
+  it("does not allow a supervisor to complete a subordinate's project inline", async () => {
     renderWorkspace({});
 
     const node = screen.getByTestId("timeline-node-node-blocked");
-    await user.click(
+    expect(
       within(node).getByRole("combobox", { name: "节点状态：阻塞" }),
-    );
-    await user.click(screen.getByRole("option", { name: "已完成" }));
-    await user.click(screen.getByRole("button", { name: "确认完成" }));
+    ).toBeDisabled();
 
-    await waitFor(() =>
-      expect(screen.getByText("林悦 · 0 个项目 · 0 个异常")).toBeVisible(),
-    );
-    expect(screen.getByText("1 名成员 · 0 个项目 · 0 个异常")).toBeVisible();
-    expect(screen.queryByText("SD-001 抗体项目")).not.toBeInTheDocument();
+    expect(completeProjectAction).not.toHaveBeenCalled();
+    expect(screen.getByText("SD-001 抗体项目")).toBeVisible();
   });
 });

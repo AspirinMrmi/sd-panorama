@@ -29,6 +29,7 @@ type ProjectMetadata = {
 type Props = {
   project: ProjectMetadata;
   action?: UpdateProjectMetadataAction;
+  readOnly?: boolean;
   onSaved: (
     result: {
       projectVersion: number;
@@ -40,6 +41,7 @@ type Props = {
 export function ProjectForm({
   project,
   action = updateProjectMetadataAction,
+  readOnly = false,
   onSaved,
 }: Props) {
   const [values, setValues] = useState({
@@ -53,6 +55,7 @@ export function ProjectForm({
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (readOnly) return;
     const parsed = projectMetadataSchema.safeParse(values);
     if (!parsed.success) {
       setValidationMessage("请完整填写项目编号、名称和客户");
@@ -93,6 +96,7 @@ export function ProjectForm({
             id={`${project.id}-code`}
             value={values.code}
             maxLength={50}
+            disabled={readOnly}
             onChange={(event) =>
               setValues((current) => ({ ...current, code: event.target.value }))
             }
@@ -104,6 +108,7 @@ export function ProjectForm({
             id={`${project.id}-name`}
             value={values.name}
             maxLength={120}
+            disabled={readOnly}
             onChange={(event) =>
               setValues((current) => ({ ...current, name: event.target.value }))
             }
@@ -116,6 +121,7 @@ export function ProjectForm({
           id={`${project.id}-customer`}
           value={values.customer}
           maxLength={120}
+          disabled={readOnly}
           onChange={(event) =>
             setValues((current) => ({ ...current, customer: event.target.value }))
           }
@@ -128,6 +134,7 @@ export function ProjectForm({
           value={values.description}
           maxLength={1000}
           rows={5}
+          disabled={readOnly}
           onChange={(event) =>
             setValues((current) => ({
               ...current,
@@ -142,11 +149,15 @@ export function ProjectForm({
           {validationMessage}
         </p>
       )}
-      <div className="flex justify-end border-t border-slate-200 pt-4">
-        <Button type="submit" disabled={pending} className="rounded-md">
-          <Save aria-hidden="true" />
-          {pending ? "保存中" : "保存项目资料"}
-        </Button>
+      <div className="flex items-center justify-end border-t border-slate-200 pt-4">
+        {readOnly ? (
+          <p className="text-xs text-slate-400">仅可查看，无编辑权限</p>
+        ) : (
+          <Button type="submit" disabled={pending} className="rounded-md">
+            <Save aria-hidden="true" />
+            {pending ? "保存中" : "保存项目资料"}
+          </Button>
+        )}
       </div>
     </form>
   );

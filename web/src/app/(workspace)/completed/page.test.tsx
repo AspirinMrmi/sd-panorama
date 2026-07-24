@@ -8,6 +8,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/features/projects/server/completed-project-queries", () => ({
   listVisibleCompletedProjects: vi.fn(),
 }));
+vi.mock("@/features/projects/server/project-queries", () => ({
+  listTeamMemberOptions: vi.fn().mockResolvedValue([]),
+}));
 
 it("provides a real completed route using server-derived visibility", async () => {
   const actor = {

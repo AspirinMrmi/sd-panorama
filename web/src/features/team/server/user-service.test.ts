@@ -1,11 +1,14 @@
 import { compare } from "bcryptjs";
 import type { Role } from "@/generated/prisma/enums";
+import { AuthorizationError } from "@/lib/authorization";
 import type { Actor } from "@/lib/authorization";
 import {
   createUser,
+  deleteUser,
   listTeamUsers,
   resetPassword,
   setUserActive,
+  updateUserManager,
   updateUserRole,
   UserServiceError,
 } from "./user-service";
@@ -17,8 +20,10 @@ type StoredUser = {
   passwordHash: string;
   role: Role;
   active: boolean;
+  managerId: string | null;
   sessionVersion: number;
   teamId: string;
+  deletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -33,8 +38,24 @@ const { state, transaction, dbMock } = vi.hoisted(() => {
         .map(([key]) => [key, user[key as keyof StoredUser]]),
     );
   };
-  const matches = (user: StoredUser, where: Record<string, unknown>) =>
-    Object.entries(where).every(([key, value]) => user[key as keyof StoredUser] === value);
+  const matches = (user: StoredUser, where: Record<string, unknown>): boolean =>
+    Object.entries(where).every(([key, value]) => {
+      if (key === "OR") {
+        return Array.isArray(value) && value.some((clause) => matches(user, clause));
+      }
+      if (
+        value &&
+        typeof value === "object" &&
+        !Array.isArray(value) &&
+        "in" in value &&
+        Array.isArray((value as { in: unknown }).in)
+      ) {
+        return ((value as { in: unknown[] }).in as unknown[]).includes(
+          user[key as keyof StoredUser],
+        );
+      }
+      return user[key as keyof StoredUser] === value;
+    });
 
   const transaction = {
     user: {
@@ -59,6 +80,7 @@ const { state, transaction, dbMock } = vi.hoisted(() => {
           id: `user-${state.nextId++}`,
           active: true,
           sessionVersion: 0,
+          deletedAt: null,
           createdAt: now,
           updatedAt: now,
           ...data,
@@ -109,6 +131,7 @@ const supervisor: Actor = {
   role: "SUPERVISOR",
   teamId: "team-1",
 };
+const member: Actor = { id: "member-1", role: "MEMBER", teamId: "team-1" };
 
 function addUser(overrides: Partial<StoredUser> = {}) {
   const now = new Date("2026-07-22T08:00:00.000Z");
@@ -119,8 +142,10 @@ function addUser(overrides: Partial<StoredUser> = {}) {
     passwordHash: "old-hash",
     role: "MEMBER",
     active: true,
+    managerId: null,
     sessionVersion: 0,
     teamId: "team-1",
+    deletedAt: null,
     createdAt: now,
     updatedAt: now,
     ...overrides,
@@ -152,15 +177,48 @@ describe("team user service", () => {
     expect(created).not.toHaveProperty("passwordHash");
   });
 
-  it("authorizes before validating or touching the database", async () => {
+  it("forbids a non-manager (member) from creating a user", async () => {
     await expect(
-      createUser(supervisor, {
+      createUser(member, {
         name: "",
         login: "bad login",
         password: "short",
         role: "MEMBER",
       }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(transaction.user.create).not.toHaveBeenCalled();
+  });
+
+  it("allows a supervisor to create a same-team member", async () => {
+    const created = await createUser(supervisor, {
+      name: "李雷",
+      login: "li.lei",
+      password: "ChangeMe123!",
+      role: "MEMBER",
+    });
+
+    expect(transaction.user.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ teamId: "team-1", role: "MEMBER" }),
+      }),
+    );
+    expect(state.users.find((user) => user.login === "li.lei")).toMatchObject({
+      teamId: "team-1",
+      role: "MEMBER",
+    });
+    expect(created).toMatchObject({ role: "MEMBER" });
+    expect(created).not.toHaveProperty("passwordHash");
+  });
+
+  it("forbids a supervisor from creating an administrator", async () => {
+    await expect(
+      createUser(supervisor, {
+        name: "越权成员",
+        login: "power.user",
+        password: "ChangeMe123!",
+        role: "ADMIN",
+      }),
+    ).rejects.toEqual(new UserServiceError("CANNOT_MANAGE_ADMIN"));
     expect(transaction.user.create).not.toHaveBeenCalled();
   });
 
@@ -207,7 +265,7 @@ describe("team user service", () => {
     const users = await listTeamUsers(admin);
 
     expect(transaction.user.findMany).toHaveBeenCalledWith({
-      where: { teamId: "team-1" },
+      where: { teamId: "team-1", deletedAt: null },
       orderBy: [{ active: "desc" }, { name: "asc" }],
       select: expect.not.objectContaining({ passwordHash: true }),
     });
@@ -322,5 +380,255 @@ describe("team user service", () => {
     await expect(setUserActive(admin, "other-1", false)).rejects.toEqual(
       new UserServiceError("USER_NOT_FOUND"),
     );
+  });
+
+  it("soft-deletes a same-team member and bumps sessionVersion", async () => {
+    addUser({ id: "member-1" });
+
+    const updated = await deleteUser(admin, "member-1");
+
+    expect(updated).not.toHaveProperty("deletedAt");
+    expect(updated).not.toHaveProperty("passwordHash");
+    expect(state.users.find((user) => user.id === "member-1")?.deletedAt).toBeInstanceOf(Date);
+    expect(state.users.find((user) => user.id === "member-1")?.sessionVersion).toBe(1);
+    expect(transaction.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "member-1", teamId: "team-1", sessionVersion: 0 },
+      data: { deletedAt: expect.any(Date), sessionVersion: { increment: 1 } },
+    });
+    expect(dbMock.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      { isolationLevel: "Serializable" },
+    );
+  });
+
+  it("rejects deleting the current administrator", async () => {
+    await expect(deleteUser(admin, admin.id)).rejects.toEqual(
+      new UserServiceError("CANNOT_DELETE_SELF"),
+    );
+  });
+
+  it("prevents deleting the last active administrator", async () => {
+    const onlyAdmin = addUser({ id: "admin-2", login: "admin2", role: "ADMIN" });
+    state.users.find((user) => user.id === admin.id)!.active = false;
+
+    await expect(deleteUser(admin, onlyAdmin.id)).rejects.toEqual(
+      new UserServiceError("LAST_ACTIVE_ADMIN"),
+    );
+  });
+
+  it("does not delete across teams", async () => {
+    addUser({ id: "other-1", teamId: "team-2" });
+
+    await expect(deleteUser(admin, "other-1")).rejects.toEqual(
+      new UserServiceError("USER_NOT_FOUND"),
+    );
+    expect(transaction.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects deleting an already-removed member", async () => {
+    const target = addUser({
+      id: "member-1",
+      deletedAt: new Date("2026-07-23T00:00:00.000Z"),
+    });
+
+    await expect(deleteUser(admin, target.id)).rejects.toEqual(
+      new UserServiceError("USER_NOT_FOUND"),
+    );
+  });
+
+  describe("supervisor boundaries", () => {
+    it("forbids a supervisor from resetting an administrator password", async () => {
+      const target = addUser({ id: "admin-2", login: "admin2", role: "ADMIN" });
+
+      await expect(resetPassword(supervisor, target.id, "A-new-password-123")).rejects.toEqual(
+        new UserServiceError("CANNOT_MANAGE_ADMIN"),
+      );
+      expect(transaction.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("allows a supervisor to reset a member password", async () => {
+      const target = addUser({ id: "member-1" });
+
+      const updated = await resetPassword(supervisor, target.id, "A-new-password-123");
+      const stored = state.users.find((user) => user.id === "member-1")!;
+      expect(await compare("A-new-password-123", stored.passwordHash)).toBe(true);
+      expect(updated).toMatchObject({ id: "member-1" });
+    });
+
+    it("forbids a supervisor from changing an administrator role", async () => {
+      const target = addUser({ id: "admin-2", login: "admin2", role: "ADMIN" });
+
+      await expect(updateUserRole(supervisor, target.id, "MEMBER")).rejects.toEqual(
+        new UserServiceError("CANNOT_MANAGE_ADMIN"),
+      );
+      expect(transaction.user.update).not.toHaveBeenCalled();
+    });
+
+    it("allows a supervisor to promote a member to supervisor", async () => {
+      const target = addUser({ id: "member-1" });
+
+      const updated = await updateUserRole(supervisor, target.id, "SUPERVISOR");
+
+      expect(updated).toMatchObject({ id: "member-1", role: "SUPERVISOR" });
+      expect(transaction.user.updateMany).toHaveBeenCalledWith({
+        where: { id: "member-1", teamId: "team-1", sessionVersion: 0 },
+        data: { role: "SUPERVISOR", sessionVersion: { increment: 1 } },
+      });
+    });
+
+    it("forbids a supervisor from disabling an administrator", async () => {
+      const target = addUser({ id: "admin-2", login: "admin2", role: "ADMIN" });
+
+      await expect(setUserActive(supervisor, target.id, false)).rejects.toEqual(
+        new UserServiceError("CANNOT_MANAGE_ADMIN"),
+      );
+      expect(transaction.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("allows a supervisor to disable a member", async () => {
+      const target = addUser({ id: "member-1" });
+
+      expect(await setUserActive(supervisor, target.id, false)).toMatchObject({
+        active: false,
+      });
+    });
+
+    it("forbids a supervisor from deleting an administrator", async () => {
+      const target = addUser({ id: "admin-2", login: "admin2", role: "ADMIN" });
+
+      await expect(deleteUser(supervisor, target.id)).rejects.toEqual(
+        new UserServiceError("CANNOT_MANAGE_ADMIN"),
+      );
+      expect(transaction.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("allows a supervisor to delete a member", async () => {
+      const target = addUser({ id: "member-1" });
+
+      const updated = await deleteUser(supervisor, target.id);
+
+      expect(updated).not.toHaveProperty("deletedAt");
+      expect(state.users.find((user) => user.id === "member-1")?.deletedAt).toBeInstanceOf(Date);
+    });
+  });
+
+  describe("org structure (managerId)", () => {
+    it("scopes a supervisor to their direct reports plus themselves", async () => {
+      addUser({ id: "report-1", managerId: "supervisor-1" });
+      addUser({ id: "report-2", managerId: "supervisor-1" });
+      addUser({ id: "other-report", managerId: "supervisor-2" });
+      addUser({ id: "supervisor-1", login: "sup", role: "SUPERVISOR" });
+      addUser({ id: "cross-team", teamId: "team-2", managerId: "supervisor-1" });
+
+      const users = await listTeamUsers(supervisor);
+
+      expect(transaction.user.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            teamId: "team-1",
+            deletedAt: null,
+            OR: [{ managerId: "supervisor-1" }, { id: "supervisor-1" }],
+          }),
+        }),
+      );
+      expect(users.map((user) => user.id).sort()).toEqual([
+        "report-1",
+        "report-2",
+        "supervisor-1",
+      ]);
+    });
+
+    it("lets an admin assign a new member to a supervisor", async () => {
+      addUser({ id: "sup-1", login: "sup", role: "SUPERVISOR" });
+      const created = await createUser(admin, {
+        name: "王明",
+        login: "wang.ming_02",
+        password: "ChangeMe123!",
+        role: "MEMBER",
+        managerId: "sup-1",
+      });
+
+      expect(state.users.find((user) => user.login === "wang.ming_02")).toMatchObject({
+        role: "MEMBER",
+        managerId: "sup-1",
+      });
+      expect(created).toMatchObject({ role: "MEMBER", managerId: "sup-1" });
+    });
+
+    it("rejects an admin assigning a member to an invalid manager", async () => {
+      await expect(
+        createUser(admin, {
+          name: "越权成员",
+          login: "bad.manager",
+          password: "ChangeMe123!",
+          role: "MEMBER",
+          managerId: "ghost-supervisor",
+        }),
+      ).rejects.toEqual(new UserServiceError("INVALID_MANAGER"));
+      expect(transaction.user.create).not.toHaveBeenCalled();
+    });
+
+    it("auto-assigns a supervisor's new member to that supervisor", async () => {
+      const created = await createUser(supervisor, {
+        name: "李雷",
+        login: "li.lei_2",
+        password: "ChangeMe123!",
+        role: "MEMBER",
+      });
+
+      expect(state.users.find((user) => user.login === "li.lei_2")).toMatchObject({
+        managerId: "supervisor-1",
+      });
+      expect(created).toMatchObject({ managerId: "supervisor-1" });
+    });
+
+    it("forbids a non-admin from reassigning a manager", async () => {
+      addUser({ id: "member-1", managerId: "supervisor-1" });
+      await expect(updateUserManager(supervisor, "member-1", null)).rejects.toBeInstanceOf(
+        AuthorizationError,
+      );
+      expect(transaction.user.update).not.toHaveBeenCalled();
+    });
+
+    it("reassigns a member to another supervisor", async () => {
+      addUser({ id: "member-1", managerId: "sup-old" });
+      addUser({ id: "sup-old", login: "supold", role: "SUPERVISOR" });
+      addUser({ id: "sup-new", login: "supnew", role: "SUPERVISOR" });
+
+      const updated = await updateUserManager(admin, "member-1", "sup-new");
+
+      expect(state.users.find((user) => user.id === "member-1")).toMatchObject({
+        managerId: "sup-new",
+      });
+      expect(updated).toMatchObject({ id: "member-1", managerId: "sup-new" });
+    });
+
+    it("clears a member's manager when given null", async () => {
+      addUser({ id: "member-1", managerId: "sup-old" });
+      addUser({ id: "sup-old", login: "supold", role: "SUPERVISOR" });
+
+      const updated = await updateUserManager(admin, "member-1", null);
+
+      expect(state.users.find((user) => user.id === "member-1")).toMatchObject({
+        managerId: null,
+      });
+      expect(updated).toMatchObject({ managerId: null });
+    });
+
+    it("refuses to set a manager on a non-member (supervisor/admin)", async () => {
+      addUser({ id: "sup-1", login: "sup", role: "SUPERVISOR" });
+      await expect(updateUserManager(admin, "sup-1", null)).rejects.toEqual(
+        new UserServiceError("INVALID_MANAGER"),
+      );
+      expect(transaction.user.update).not.toHaveBeenCalled();
+    });
+
+    it("rejects reassignment to an invalid manager", async () => {
+      addUser({ id: "member-1", managerId: null });
+      await expect(
+        updateUserManager(admin, "member-1", "ghost"),
+      ).rejects.toEqual(new UserServiceError("INVALID_MANAGER"));
+      expect(transaction.user.update).not.toHaveBeenCalled();
+    });
   });
 });

@@ -9,6 +9,16 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/features/projects/complete-actions", () => ({
   restoreProjectAction: vi.fn(),
 }));
+vi.mock("@/features/projects/manage-actions", () => ({
+  updateProjectMetadataAction: vi.fn(),
+  addProjectNodeAction: vi.fn(),
+  updateProjectNodeAction: vi.fn(),
+  deleteProjectNodeAction: vi.fn(),
+  reorderProjectNodesAction: vi.fn(),
+}));
+vi.mock("@/features/audit/actions", () => ({
+  loadProjectAuditAction: vi.fn().mockResolvedValue({ ok: true, events: [] }),
+}));
 vi.mock("@/features/auth/client/redirect-to-login", async (importOriginal) => {
   const actual = await importOriginal<
     typeof import("@/features/auth/client/redirect-to-login")
@@ -18,11 +28,15 @@ vi.mock("@/features/auth/client/redirect-to-login", async (importOriginal) => {
 
 const project = {
   id: "project-1",
+  code: "SD-001",
   name: "抗体项目",
   customer: "启明生物",
+  description: "",
   owner: { id: "member-1", name: "林悦" },
   version: 6,
+  updatedAt: "2026-07-22T02:24:00.000Z",
   completedAt: "2026-07-22T18:30:00.000Z",
+  nodes: [],
 };
 
 describe("CompletedProjectsList", () => {
@@ -31,9 +45,15 @@ describe("CompletedProjectsList", () => {
   });
 
   it("shows archive fields without a restore command to members", () => {
-    render(<CompletedProjectsList projects={[project]} canRestore={false} />);
+    render(
+      <CompletedProjectsList
+        projects={[project]}
+        canRestore={false}
+        members={[]}
+      />,
+    );
 
-    expect(screen.getByText("抗体项目")).toBeVisible();
+    expect(screen.getByText("SD-001 抗体项目")).toBeVisible();
     expect(screen.getByText("启明生物")).toBeVisible();
     expect(screen.getByText("林悦")).toBeVisible();
     expect(screen.getByText("2026-07-23")).toBeVisible();
@@ -53,7 +73,9 @@ describe("CompletedProjectsList", () => {
         completedAt: null,
       },
     });
-    render(<CompletedProjectsList projects={[project]} canRestore />);
+    render(
+      <CompletedProjectsList projects={[project]} canRestore members={[]} />,
+    );
 
     await user.click(screen.getByRole("button", { name: "恢复为进行中" }));
     const dialog = screen.getByRole("alertdialog");
@@ -66,7 +88,7 @@ describe("CompletedProjectsList", () => {
       expectedVersion: 6,
     });
     await waitFor(() =>
-      expect(screen.queryByText("抗体项目")).not.toBeInTheDocument(),
+      expect(screen.queryByText("SD-001 抗体项目")).not.toBeInTheDocument(),
     );
     expect(screen.getByText("暂无已完成项目")).toBeVisible();
     expect(router.refresh).toHaveBeenCalledOnce();
@@ -77,7 +99,9 @@ describe("CompletedProjectsList", () => {
     vi.mocked(restoreProjectAction).mockRejectedValueOnce(
       new Error("network failed"),
     );
-    render(<CompletedProjectsList projects={[project]} canRestore />);
+    render(
+      <CompletedProjectsList projects={[project]} canRestore members={[]} />,
+    );
 
     await user.click(screen.getByRole("button", { name: "恢复为进行中" }));
     await user.click(
@@ -87,7 +111,7 @@ describe("CompletedProjectsList", () => {
     );
 
     expect(await screen.findByText("操作失败，请重试")).toBeVisible();
-    expect(screen.getByText("抗体项目")).toBeVisible();
+    expect(screen.getByText("SD-001 抗体项目")).toBeVisible();
     expect(screen.getByRole("button", { name: "确认恢复" })).toBeEnabled();
   });
 
@@ -98,7 +122,9 @@ describe("CompletedProjectsList", () => {
       code: "UNAUTHENTICATED",
       message: "登录状态已失效，请重新登录",
     });
-    render(<CompletedProjectsList projects={[project]} canRestore />);
+    render(
+      <CompletedProjectsList projects={[project]} canRestore members={[]} />,
+    );
 
     await user.click(screen.getByRole("button", { name: "恢复为进行中" }));
     await user.click(

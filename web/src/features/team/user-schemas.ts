@@ -35,6 +35,7 @@ export const createUserSchema = z.object({
   login: loginSchema,
   password: passwordSchema,
   role: roleSchema,
+  managerId: userIdSchema.optional(),
 });
 
 export const updateUserRoleSchema = z.object({
@@ -52,7 +53,18 @@ export const setUserActiveSchema = z.object({
   active: z.boolean(),
 });
 
+export const deleteUserSchema = z.object({
+  userId: userIdSchema,
+});
+
+export const updateUserManagerSchema = z.object({
+  userId: userIdSchema,
+  managerId: userIdSchema.nullable(),
+});
+
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type UpdateUserRoleInput = z.infer<typeof updateUserRoleSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type SetUserActiveInput = z.infer<typeof setUserActiveSchema>;
+export type DeleteUserInput = z.infer<typeof deleteUserSchema>;
+export type UpdateUserManagerInput = z.infer<typeof updateUserManagerSchema>;

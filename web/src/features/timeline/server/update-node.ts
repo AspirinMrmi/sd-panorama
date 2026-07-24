@@ -2,7 +2,7 @@ import type { NodeStatus } from "@/features/timeline/domain/types";
 import { transitionNode } from "@/features/timeline/domain/transition-node";
 import { ApplicationError, isApplicationError } from "@/lib/application-error";
 import {
-  assertProjectAccess,
+  assertProjectWriteAccess,
   type Actor,
 } from "@/lib/authorization";
 
@@ -106,7 +106,7 @@ export async function updateNode(
       });
 
       if (!project) throw new ApplicationError("NOT_FOUND");
-      assertProjectAccess(actor, project);
+      assertProjectWriteAccess(actor, project);
 
       if (project.version !== input.expectedVersion) {
         throw new ApplicationError("VERSION_CONFLICT");

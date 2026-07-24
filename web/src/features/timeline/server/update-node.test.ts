@@ -228,7 +228,22 @@ describe("updateNode", () => {
     expect(database.transaction.projectNode.update).not.toHaveBeenCalled();
   });
 
-  it("allows a supervisor to update a project in the same team", async () => {
+  it("denies a non-owner supervisor from updating a subordinate's project", async () => {
+    await expect(
+      updateNode(supervisor, {
+        projectId,
+        nodeId: firstNodeId,
+        expectedVersion: 1,
+        status: "BLOCKED",
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(database.transaction.projectNode.update).not.toHaveBeenCalled();
+    expect(statusOf(firstNodeId)).toBe("IN_PROGRESS");
+  });
+
+  it("allows a supervisor to update a project they own", async () => {
+    database.state.project!.ownerId = supervisor.id;
+
     const result = await updateNode(supervisor, {
       projectId,
       nodeId: firstNodeId,

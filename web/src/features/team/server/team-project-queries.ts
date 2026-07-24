@@ -19,8 +19,8 @@ export type TeamProjectGroup = {
 
 export const teamProjectFilterSchema = z.object({
   member: z.preprocess(
-    (value) => (value === "" ? undefined : value),
-    z.string().cuid().optional(),
+    (value) => (value === "" || value === "__all__" ? undefined : value),
+    z.string().min(1).optional(),
   ),
   exception: z.enum(["blocked", "overdue"]).optional(),
   q: z.string().trim().max(100).optional(),
@@ -47,6 +47,8 @@ export async function listTeamActiveProjectGroups(
   const members = await db.user.findMany({
     where: {
       ...(filters.member ? { id: filters.member } : {}),
+      // 主管只看自己名下的直属成员（managerId），而非整个团队。
+      managerId: actor.id,
       teamId: actor.teamId,
       active: true,
     },
@@ -66,26 +68,28 @@ export async function listTeamActiveProjectGroups(
     },
   });
 
-  return members.map((member) => {
-    const matchingProjects = filterProjectsByException(
-      member.ownedProjects
-        .map(toProjectTimelineView)
-        .filter((project) => matchesQuery(project, filters.q)),
-      filters.exception,
-      now,
-    );
+  return members
+    .map((member) => {
+      const matchingProjects = filterProjectsByException(
+        member.ownedProjects
+          .map(toProjectTimelineView)
+          .filter((project) => matchesQuery(project, filters.q)),
+        filters.exception,
+        now,
+      );
 
-    return {
-      member: { id: member.id, name: member.name },
-      projectCount: matchingProjects.length,
-      blockedCount: matchingProjects.filter(projectIsBlocked).length,
-      overdueCount: matchingProjects.filter((project) =>
-        projectIsOverdue(project, now),
-      ).length,
-      exceptionProjectCount: matchingProjects.filter(
-        (project) => projectIsBlocked(project) || projectIsOverdue(project, now),
-      ).length,
-      projects: matchingProjects,
-    };
-  });
+      return {
+        member: { id: member.id, name: member.name },
+        projectCount: matchingProjects.length,
+        blockedCount: matchingProjects.filter(projectIsBlocked).length,
+        overdueCount: matchingProjects.filter((project) =>
+          projectIsOverdue(project, now),
+        ).length,
+        exceptionProjectCount: matchingProjects.filter(
+          (project) => projectIsBlocked(project) || projectIsOverdue(project, now),
+        ).length,
+        projects: matchingProjects,
+      };
+    })
+    .filter((group) => group.projects.length > 0);
 }
