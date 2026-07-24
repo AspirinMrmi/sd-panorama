@@ -24,6 +24,7 @@ export default async function CompletedProjectsPage() {
         <CompletedProjectsList
           projects={projects}
           canRestore={actor.role === "SUPERVISOR"}
+          canDelete={actor.role === "SUPERVISOR"}
           members={members}
         />
       </div>

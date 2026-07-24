@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCcw } from "lucide-react";
+import { RotateCcw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { restoreProjectAction } from "@/features/projects/complete-actions";
+import { deleteProjectAction } from "@/features/projects/delete-actions";
 import type { CompletedProjectView } from "@/features/projects/server/completed-project-queries";
 import { ProjectDrawer } from "@/features/projects/components/project-drawer";
 
@@ -36,10 +37,12 @@ function formatCompletedAt(value: string) {
 export function CompletedProjectsList({
   projects,
   canRestore,
+  canDelete,
   members,
 }: {
   projects: CompletedProjectView[];
   canRestore: boolean;
+  canDelete: boolean;
   members: Array<{ id: string; name: string }>;
 }) {
   const router = useRouter();
@@ -47,6 +50,9 @@ export function CompletedProjectsList({
     () => new Set(),
   );
   const [restoreTarget, setRestoreTarget] = useState<CompletedProjectView | null>(
+    null,
+  );
+  const [deleteTarget, setDeleteTarget] = useState<CompletedProjectView | null>(
     null,
   );
   const [pending, setPending] = useState(false);
@@ -89,6 +95,40 @@ export function CompletedProjectsList({
     }
   }
 
+  async function confirmDelete() {
+    if (!deleteTarget || pending) return;
+    setPending(true);
+    setErrorMessage(null);
+
+    try {
+      const response = await deleteProjectAction({
+        projectId: deleteTarget.id,
+        expectedVersion: deleteTarget.version,
+      });
+      if (!response.ok) {
+        if (isUnauthenticatedActionResult(response)) {
+          redirectToLogin();
+          return;
+        }
+        setErrorMessage(response.message);
+        return;
+      }
+
+      const deletedProjectId = deleteTarget.id;
+      setHiddenProjectIds((current) => {
+        const next = new Set(current);
+        next.add(deletedProjectId);
+        return next;
+      });
+      setDeleteTarget(null);
+      router.refresh();
+    } catch {
+      setErrorMessage("操作失败，请重试");
+    } finally {
+      setPending(false);
+    }
+  }
+
   if (visibleProjects.length === 0) {
     return (
       <div className="flex min-h-72 items-center justify-center border-t border-slate-200 bg-white text-sm text-slate-500">
@@ -107,7 +147,7 @@ export function CompletedProjectsList({
               <th className="w-[24%] px-4 font-medium">客户</th>
               <th className="w-[18%] px-4 font-medium">负责人</th>
               <th className="w-[16%] px-4 font-medium">完成日期</th>
-              {canRestore ? (
+              {canRestore || canDelete ? (
                 <th className="w-[132px] px-4 text-right font-medium">操作</th>
               ) : null}
             </tr>
@@ -128,20 +168,38 @@ export function CompletedProjectsList({
                 <td className="px-4 tabular-nums">
                   {formatCompletedAt(project.completedAt)}
                 </td>
-                {canRestore ? (
+                {canRestore || canDelete ? (
                   <td className="px-4 text-right">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setErrorMessage(null);
-                        setRestoreTarget(project);
-                      }}
-                    >
-                      <RotateCcw className="size-3.5" aria-hidden="true" />
-                      恢复为进行中
-                    </Button>
+                    <div className="flex items-center justify-end gap-2">
+                      {canRestore ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setErrorMessage(null);
+                            setRestoreTarget(project);
+                          }}
+                        >
+                          <RotateCcw className="size-3.5" aria-hidden="true" />
+                          恢复为进行中
+                        </Button>
+                      ) : null}
+                      {canDelete ? (
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => {
+                            setErrorMessage(null);
+                            setDeleteTarget(project);
+                          }}
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                          删除
+                        </Button>
+                      ) : null}
+                    </div>
                   </td>
                 ) : null}
               </tr>
@@ -181,6 +239,43 @@ export function CompletedProjectsList({
               }}
             >
               {pending ? "正在恢复" : "确认恢复"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !pending) {
+            setDeleteTarget(null);
+            setErrorMessage(null);
+          }
+        }}
+      >
+        <AlertDialogContent className="rounded-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>彻底删除项目？</AlertDialogTitle>
+            <AlertDialogDescription>
+              项目「{deleteTarget?.name}」及其全部节点、审计记录将被永久删除，此操作不可恢复。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {errorMessage ? (
+            <p role="alert" className="text-sm text-red-700">
+              {errorMessage}
+            </p>
+          ) : null}
+          <AlertDialogFooter className="rounded-b-lg">
+            <AlertDialogCancel disabled={pending}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={pending}
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmDelete();
+              }}
+            >
+              {pending ? "正在删除" : "确认删除"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
