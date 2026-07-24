@@ -68,11 +68,13 @@ export const requireUser = cache(async (): Promise<Actor> => {
       teamId: true,
       active: true,
       sessionVersion: true,
+      deletedAt: true,
     },
   });
 
   if (
     !user?.active ||
+    user.deletedAt ||
     user.sessionVersion !== token.sessionVersion
   ) {
     throw new AuthenticationError();

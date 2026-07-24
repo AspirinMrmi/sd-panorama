@@ -35,6 +35,7 @@ export type UserServiceErrorCode =
   | "USER_NOT_FOUND"
   | "CANNOT_DISABLE_SELF"
   | "CANNOT_DEMOTE_SELF"
+  | "CANNOT_DELETE_SELF"
   | "LAST_ACTIVE_ADMIN"
   | "USER_VERSION_CONFLICT";
 
@@ -58,7 +59,7 @@ export async function listTeamUsers(actor: Actor): Promise<TeamUser[]> {
   assertAdmin(actor);
   const { db } = await import("@/lib/db");
   return db.user.findMany({
-    where: { teamId: actor.teamId },
+    where: { teamId: actor.teamId, deletedAt: null },
     orderBy: [{ active: "desc" }, { name: "asc" }],
     select: safeUserSelect,
   });
@@ -225,6 +226,54 @@ export async function setUserActive(
         if (updated.count !== 1) {
           throw new UserServiceError("USER_VERSION_CONFLICT");
         }
+      }
+
+      const user = await transaction.user.findFirst({
+        where: { id: target.id, teamId: actor.teamId },
+        select: safeUserSelect,
+      });
+      if (!user) throw new UserServiceError("USER_NOT_FOUND");
+      return user;
+    },
+    { isolationLevel: "Serializable" },
+  );
+}
+
+export async function deleteUser(
+  actor: Actor,
+  userId: string,
+): Promise<TeamUser> {
+  assertAdmin(actor);
+  const targetId = userIdSchema.parse(userId);
+  const { db } = await import("@/lib/db");
+
+  return db.$transaction(
+    async (transaction) => {
+      const target = await transaction.user.findFirst({
+        where: { id: targetId, teamId: actor.teamId },
+        select: { id: true, role: true, active: true, sessionVersion: true, deletedAt: true },
+      });
+      if (!target) throw new UserServiceError("USER_NOT_FOUND");
+      if (target.deletedAt) throw new UserServiceError("USER_NOT_FOUND");
+      if (target.id === actor.id) throw new UserServiceError("CANNOT_DELETE_SELF");
+
+      if (target.active && target.role === "ADMIN") {
+        const activeAdminCount = await transaction.user.count({
+          where: { teamId: actor.teamId, role: "ADMIN", active: true, deletedAt: null },
+        });
+        if (activeAdminCount <= 1) throw new UserServiceError("LAST_ACTIVE_ADMIN");
+      }
+
+      const updated = await transaction.user.updateMany({
+        where: {
+          id: target.id,
+          teamId: actor.teamId,
+          sessionVersion: target.sessionVersion,
+        },
+        data: { deletedAt: new Date(), sessionVersion: { increment: 1 } },
+      });
+      if (updated.count !== 1) {
+        throw new UserServiceError("USER_VERSION_CONFLICT");
       }
 
       const user = await transaction.user.findFirst({

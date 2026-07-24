@@ -49,6 +49,7 @@ model User {
   ownedProjects    Project[]     @relation("ProjectOwner")
   responsibleNodes ProjectNode[] @relation("NodeResponsibleUser")
   auditEvents      AuditEvent[]
+  deletedAt        DateTime?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 }

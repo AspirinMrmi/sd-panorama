@@ -59,6 +59,7 @@ describe("requireUser", () => {
         teamId: true,
         active: true,
         sessionVersion: true,
+        deletedAt: true,
       },
     });
     expect(actor).toEqual({
@@ -147,6 +148,21 @@ describe("requireUser", () => {
       teamId: "team-1",
       active: true,
       sessionVersion: 3,
+    });
+
+    await expect(requireUser()).rejects.toEqual(new AuthenticationError());
+  });
+
+  it("rejects a soft-deleted user", async () => {
+    readSessionTokenMock.mockResolvedValue(staleSession());
+    findUnique.mockResolvedValue({
+      id: "user-1",
+      name: "已删除成员",
+      role: "MEMBER",
+      teamId: "old-team",
+      active: true,
+      sessionVersion: 0,
+      deletedAt: new Date("2026-07-23T00:00:00.000Z"),
     });
 
     await expect(requireUser()).rejects.toEqual(new AuthenticationError());

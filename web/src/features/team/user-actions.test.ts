@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/authorization";
 import {
   createUser,
+  deleteUser,
   resetPassword,
   setUserActive,
   updateUserRole,
@@ -9,6 +10,7 @@ import {
 } from "@/features/team/server/user-service";
 import {
   createUserAction,
+  deleteUserAction,
   resetPasswordAction,
   setUserActiveAction,
   updateUserRoleAction,
@@ -18,6 +20,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/authorization", () => ({ requireUser: vi.fn() }));
 vi.mock("@/features/team/server/user-service", () => ({
   createUser: vi.fn(),
+  deleteUser: vi.fn(),
   resetPassword: vi.fn(),
   setUserActive: vi.fn(),
   updateUserRole: vi.fn(),
@@ -101,6 +104,10 @@ describe("team user actions", () => {
     [
       () => setUserActiveAction({ userId: "member-1", active: false }),
       setUserActive,
+    ],
+    [
+      () => deleteUserAction({ userId: "member-1" }),
+      deleteUser,
     ],
   ])("runs an authenticated mutation and refreshes /team", async (run, service) => {
     const result = await run();

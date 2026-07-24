@@ -52,7 +52,12 @@ export const setUserActiveSchema = z.object({
   active: z.boolean(),
 });
 
+export const deleteUserSchema = z.object({
+  userId: userIdSchema,
+});
+
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type UpdateUserRoleInput = z.infer<typeof updateUserRoleSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type SetUserActiveInput = z.infer<typeof setUserActiveSchema>;
+export type DeleteUserInput = z.infer<typeof deleteUserSchema>;

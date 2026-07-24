@@ -1,6 +1,13 @@
 "use client";
 
-import { KeyRound, LoaderCircle, Power, PowerOff, ShieldCheck } from "lucide-react";
+import {
+  KeyRound,
+  LoaderCircle,
+  Power,
+  PowerOff,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import {
@@ -47,10 +54,12 @@ import {
 } from "@/components/ui/table";
 import {
   createUserAction,
+  deleteUserAction,
   resetPasswordAction,
   setUserActiveAction,
   updateUserRoleAction,
   type CreateUserAction,
+  type DeleteUserAction,
   type ResetPasswordAction,
   type SetUserActiveAction,
   type UpdateUserRoleAction,
@@ -64,6 +73,7 @@ export type TeamUserActions = {
   updateUserRole: UpdateUserRoleAction;
   resetPassword: ResetPasswordAction;
   setUserActive: SetUserActiveAction;
+  deleteUser: DeleteUserAction;
 };
 
 const defaultActions: TeamUserActions = {
@@ -71,6 +81,7 @@ const defaultActions: TeamUserActions = {
   updateUserRole: updateUserRoleAction,
   resetPassword: resetPasswordAction,
   setUserActive: setUserActiveAction,
+  deleteUser: deleteUserAction,
 };
 
 const roleLabels = { MEMBER: "成员", SUPERVISOR: "主管", ADMIN: "管理员" } as const;
@@ -296,6 +307,81 @@ function ActivationDialog({ user, action }: { user: TeamUser; action: SetUserAct
   );
 }
 
+function DeleteDialog({ user, action }: { user: TeamUser; action: DeleteUserAction }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<string>();
+
+  async function confirm() {
+    setPending(true);
+    setMessage(undefined);
+    try {
+      const result = await action({ userId: user.id });
+      if (!result.ok) {
+        if (isUnauthenticatedActionResult(result)) {
+          redirectToLogin();
+          return;
+        }
+        setMessage(result.message);
+        return;
+      }
+      setOpen(false);
+      router.refresh();
+    } catch {
+      setMessage("提交失败，请稍后重试");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen);
+        if (!nextOpen) setMessage(undefined);
+      }}
+    >
+      <Button
+        type="button"
+        size="icon-sm"
+        variant="ghost"
+        title={`删除成员`}
+        aria-label={`删除${user.name}`}
+        onClick={() => setOpen(true)}
+      >
+        <Trash2 />
+      </Button>
+      <AlertDialogContent className="rounded-md">
+        <AlertDialogHeader>
+          <AlertDialogTitle>删除成员</AlertDialogTitle>
+          <AlertDialogDescription>
+            确认删除 {user.name}？该成员将从团队移除，其名下的项目与审计记录保留。
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {message ? (
+          <p role="alert" className="text-sm text-destructive">
+            {message}
+          </p>
+        ) : null}
+        <AlertDialogFooter className="rounded-b-md">
+          <AlertDialogCancel disabled={pending}>取消</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={pending}
+            onClick={(event) => {
+              event.preventDefault();
+              void confirm();
+            }}
+          >
+            {pending ? "正在提交" : "确认删除"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 export function TeamMemberTable({
   actorId,
   users,
@@ -347,6 +433,7 @@ export function TeamMemberTable({
                       ) : null}
                       <MemberEditDialog user={user} action={actions.resetPassword} mode="password" />
                       {!isSelf ? <ActivationDialog user={user} action={actions.setUserActive} /> : null}
+                      {!isSelf ? <DeleteDialog user={user} action={actions.deleteUser} /> : null}
                     </div>
                   </TableCell>
                 </TableRow>

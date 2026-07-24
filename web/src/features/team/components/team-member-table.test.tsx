@@ -46,6 +46,7 @@ function actions(overrides: Partial<TeamUserActions> = {}): TeamUserActions {
       ok: true,
       user: { ...users[1], active: false },
     }),
+    deleteUser: vi.fn().mockResolvedValue({ ok: true, user: users[1] }),
     ...overrides,
   };
 }
@@ -178,6 +179,24 @@ describe("TeamMemberTable", () => {
 
     expect(within(ownRow).queryByRole("button", { name: /修改.*角色/ })).toBeNull();
     expect(within(ownRow).queryByRole("button", { name: /停用/ })).toBeNull();
+    expect(within(ownRow).queryByRole("button", { name: /删除/ })).toBeNull();
+  });
+
+  it("deletes a member through an AlertDialog", async () => {
+    const user = userEvent.setup();
+    const teamActions = actions();
+    render(<TeamMemberTable actorId="admin-1" users={users} actions={teamActions} />);
+
+    const memberRow = screen.getByRole("row", { name: /王明/ });
+    await user.click(within(memberRow).getByRole("button", { name: "删除王明" }));
+    const alert = screen.getByRole("alertdialog", { name: "删除成员" });
+    await user.click(within(alert).getByRole("button", { name: "确认删除" }));
+
+    await waitFor(() =>
+      expect(teamActions.deleteUser).toHaveBeenCalledWith({ userId: "member-1" }),
+    );
+    expect(refresh).toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog", { name: "删除成员" })).toBeNull();
   });
 
   it("redirects to login when a member action reports an expired session", async () => {

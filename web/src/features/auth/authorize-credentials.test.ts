@@ -81,4 +81,21 @@ describe("authorizeCredentials", () => {
       authorizeCredentials({ login: "legacy.member", password: "old-pass" }),
     ).resolves.toEqual({ id: "user-1", name: "旧账号", sessionVersion: 5 });
   });
+
+  it("rejects a soft-deleted user even when the password is correct", async () => {
+    findUnique.mockResolvedValue({
+      id: "user-1",
+      name: "已删除成员",
+      login: "deleted.member",
+      passwordHash: await hash("ChangeMe123!", 4),
+      role: "MEMBER",
+      teamId: "team-1",
+      active: true,
+      deletedAt: new Date("2026-07-23T00:00:00.000Z"),
+    });
+
+    await expect(
+      authorizeCredentials({ login: "deleted.member", password: "ChangeMe123!" }),
+    ).resolves.toBeNull();
+  });
 });

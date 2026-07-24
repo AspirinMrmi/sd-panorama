@@ -3,6 +3,7 @@ import type { Role } from "@/generated/prisma/enums";
 import type { Actor } from "@/lib/authorization";
 import {
   createUser,
+  deleteUser,
   listTeamUsers,
   resetPassword,
   setUserActive,
@@ -19,6 +20,7 @@ type StoredUser = {
   active: boolean;
   sessionVersion: number;
   teamId: string;
+  deletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -59,6 +61,7 @@ const { state, transaction, dbMock } = vi.hoisted(() => {
           id: `user-${state.nextId++}`,
           active: true,
           sessionVersion: 0,
+          deletedAt: null,
           createdAt: now,
           updatedAt: now,
           ...data,
@@ -121,6 +124,7 @@ function addUser(overrides: Partial<StoredUser> = {}) {
     active: true,
     sessionVersion: 0,
     teamId: "team-1",
+    deletedAt: null,
     createdAt: now,
     updatedAt: now,
     ...overrides,
@@ -207,7 +211,7 @@ describe("team user service", () => {
     const users = await listTeamUsers(admin);
 
     expect(transaction.user.findMany).toHaveBeenCalledWith({
-      where: { teamId: "team-1" },
+      where: { teamId: "team-1", deletedAt: null },
       orderBy: [{ active: "desc" }, { name: "asc" }],
       select: expect.not.objectContaining({ passwordHash: true }),
     });
@@ -320,6 +324,60 @@ describe("team user service", () => {
     addUser({ id: "other-1", teamId: "team-2" });
 
     await expect(setUserActive(admin, "other-1", false)).rejects.toEqual(
+      new UserServiceError("USER_NOT_FOUND"),
+    );
+  });
+
+  it("soft-deletes a same-team member and bumps sessionVersion", async () => {
+    addUser({ id: "member-1" });
+
+    const updated = await deleteUser(admin, "member-1");
+
+    expect(updated).not.toHaveProperty("deletedAt");
+    expect(updated).not.toHaveProperty("passwordHash");
+    expect(state.users.find((user) => user.id === "member-1")?.deletedAt).toBeInstanceOf(Date);
+    expect(state.users.find((user) => user.id === "member-1")?.sessionVersion).toBe(1);
+    expect(transaction.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "member-1", teamId: "team-1", sessionVersion: 0 },
+      data: { deletedAt: expect.any(Date), sessionVersion: { increment: 1 } },
+    });
+    expect(dbMock.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      { isolationLevel: "Serializable" },
+    );
+  });
+
+  it("rejects deleting the current administrator", async () => {
+    await expect(deleteUser(admin, admin.id)).rejects.toEqual(
+      new UserServiceError("CANNOT_DELETE_SELF"),
+    );
+  });
+
+  it("prevents deleting the last active administrator", async () => {
+    const onlyAdmin = addUser({ id: "admin-2", login: "admin2", role: "ADMIN" });
+    state.users.find((user) => user.id === admin.id)!.active = false;
+
+    await expect(deleteUser(admin, onlyAdmin.id)).rejects.toEqual(
+      new UserServiceError("LAST_ACTIVE_ADMIN"),
+    );
+  });
+
+  it("does not delete across teams", async () => {
+    addUser({ id: "other-1", teamId: "team-2" });
+
+    await expect(deleteUser(admin, "other-1")).rejects.toEqual(
+      new UserServiceError("USER_NOT_FOUND"),
+    );
+    expect(transaction.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects deleting an already-removed member", async () => {
+    const target = addUser({
+      id: "member-1",
+      deletedAt: new Date("2026-07-23T00:00:00.000Z"),
+    });
+
+    await expect(deleteUser(admin, target.id)).rejects.toEqual(
       new UserServiceError("USER_NOT_FOUND"),
     );
   });
