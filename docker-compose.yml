@@ -28,6 +28,9 @@ services:
       AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in the root .env file}
       AUTH_TRUST_HOST: "true"
       APP_TIMEZONE: Asia/Shanghai
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
     ports:
       - "3000:3000"
     depends_on:

@@ -90,7 +90,10 @@ if [ -z "${DATABASE_URL:-}" ]; then
   echo "✗ 解析数据库连接失败，请检查: npx prisma dev ls" >&2
   exit 1
 fi
-export AUTH_TRUST_HOST=true APP_TIMEZONE=Asia/Shanghai E2E_ALLOW_DATABASE_RESET=false
+export AUTH_TRUST_HOST=true APP_TIMEZONE=Asia/Shanghai E2E_ALLOW_DATABASE_RESET=false \
+  DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-} \
+  DEEPSEEK_BASE_URL=${DEEPSEEK_BASE_URL:-https://api.deepseek.com} \
+  DEEPSEEK_MODEL=${DEEPSEEK_MODEL:-deepseek-chat}
 echo "▸ 数据库: ${DATABASE_URL}"
 
 # ---------- 等待真正可连接（避免端口已分配但后端未就绪的竞态）----------
@@ -141,6 +144,9 @@ BOOTSTRAP_ADMIN_PASSWORD=
 AUTH_SECRET=${SECRET}
 AUTH_TRUST_HOST=true
 APP_TIMEZONE=Asia/Shanghai
+DEEPSEEK_API_KEY=
+DEEPSEEK_BASE_URL=https://api.deepseek.com
+DEEPSEEK_MODEL=deepseek-chat
 EOF
   echo "▸ 已生成 web/.env.local"
 else
