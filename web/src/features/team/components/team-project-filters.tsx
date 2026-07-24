@@ -71,7 +71,7 @@ export function TeamProjectFilters({
             ))}
           </SelectContent>
         </Select>
-        <input type="hidden" name="member" value={member} />
+        <input type="hidden" name="member" value={member === "__all__" ? "" : member} />
         {filters.exception ? (
           <input type="hidden" name="exception" value={filters.exception} />
         ) : null}

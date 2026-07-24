@@ -14,6 +14,7 @@ type TimelineNodeProps = {
   projectId: string;
   projectVersion: number;
   node: ProjectTimelineNodeView;
+  canEdit?: boolean;
   onCommitted: (result: UpdateNodeResult) => void;
 };
 
@@ -26,6 +27,7 @@ export function TimelineNode({
   projectId,
   projectVersion,
   node,
+  canEdit = true,
   onCommitted,
 }: TimelineNodeProps) {
   const [statusOverride, setStatusOverride] = useState<{
@@ -65,6 +67,7 @@ export function TimelineNode({
           nodeId={node.id}
           value={status}
           showIcon={false}
+          readOnly={!canEdit}
           onLocalValueChange={(nextStatus) =>
             setStatusOverride({
               sourceStatus: node.status,
@@ -89,6 +92,7 @@ export function TimelineNode({
           status={status}
           plannedCompletedAt={optionalDate(node.plannedCompletedAt)}
           actualCompletedAt={optionalDate(node.actualCompletedAt)}
+          readOnly={!canEdit}
           onCommitted={onCommitted}
         />
       </span>

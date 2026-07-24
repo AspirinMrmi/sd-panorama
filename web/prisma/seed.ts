@@ -205,6 +205,18 @@ export async function seedDatabase(
   const member = usersByLogin.member;
   if (!member) throw new Error("member seed user was not created");
 
+  // 成员归属到主管，形成「主管 → 成员」的组织架构（供主管视图与团队树展示）。
+  await db.user.update({
+    where: { id: "e2e-member-user" },
+    data: { managerId: "e2e-supervisor-user" },
+  });
+
+  // 成员归属到主管，形成组织架构（主管 → 成员），供主管视图与超管的团队树展示。
+  await db.user.update({
+    where: { id: "e2e-member-user" },
+    data: { managerId: "e2e-supervisor-user" },
+  });
+
   const template = await db.nodeTemplate.upsert({
     where: { id: "e2e-standard-template" },
     update: { name: "标准 SD 流程", teamId: team.id },

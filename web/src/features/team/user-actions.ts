@@ -6,6 +6,7 @@ import {
   deleteUser,
   resetPassword,
   setUserActive,
+  updateUserManager,
   updateUserRole,
   UserServiceError,
   type TeamUser,
@@ -16,11 +17,13 @@ import {
   deleteUserSchema,
   resetPasswordSchema,
   setUserActiveSchema,
+  updateUserManagerSchema,
   updateUserRoleSchema,
   type CreateUserInput,
   type DeleteUserInput,
   type ResetPasswordInput,
   type SetUserActiveInput,
+  type UpdateUserManagerInput,
   type UpdateUserRoleInput,
 } from "@/features/team/user-schemas";
 import { requireUser } from "@/lib/authorization";
@@ -49,6 +52,9 @@ export type SetUserActiveAction = (
 export type DeleteUserAction = (
   input: DeleteUserInput,
 ) => Promise<UserActionResult>;
+export type UpdateUserManagerAction = (
+  input: UpdateUserManagerInput,
+) => Promise<UserActionResult>;
 
 const errorMessages: Record<UserActionErrorCode, string> = {
   LOGIN_EXISTS: "登录账号已存在",
@@ -57,6 +63,8 @@ const errorMessages: Record<UserActionErrorCode, string> = {
   CANNOT_DEMOTE_SELF: "不能降低当前登录账号的管理员角色",
   CANNOT_DELETE_SELF: "不能删除当前登录账号",
   LAST_ACTIVE_ADMIN: "团队必须至少保留一个启用中的管理员",
+  CANNOT_MANAGE_ADMIN: "无权操作管理员账号",
+  INVALID_MANAGER: "成员只能归属启用中的主管或管理员",
   USER_VERSION_CONFLICT: "成员信息已被更新，请刷新后重试",
   UNAUTHENTICATED: "登录状态已失效，请重新登录",
   FORBIDDEN: "无权维护团队成员",
@@ -169,6 +177,25 @@ export const deleteUserAction: DeleteUserAction = async (input) => {
       };
     }
     return success(await deleteUser(actor, parsed.data.userId));
+  } catch (error) {
+    return failure(error);
+  }
+};
+
+export const updateUserManagerAction: UpdateUserManagerAction = async (input) => {
+  try {
+    const actor = await requireUser();
+    const parsed = updateUserManagerSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        code: "VALIDATION_ERROR",
+        message: errorMessages.VALIDATION_ERROR,
+      };
+    }
+    return success(
+      await updateUserManager(actor, parsed.data.userId, parsed.data.managerId),
+    );
   } catch (error) {
     return failure(error);
   }

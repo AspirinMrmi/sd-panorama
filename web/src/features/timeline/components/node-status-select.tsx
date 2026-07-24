@@ -34,6 +34,7 @@ type Props = {
   nodeId: string;
   value: NodeStatus;
   showIcon?: boolean;
+  readOnly?: boolean;
   onLocalValueChange?: (status: NodeStatus) => void;
   onCommitted: (result: UpdateNodeResult) => void;
 };
@@ -55,6 +56,7 @@ export function NodeStatusSelect({
   nodeId,
   value,
   showIcon = true,
+  readOnly = false,
   onLocalValueChange,
   onCommitted,
 }: Props) {
@@ -122,7 +124,11 @@ export function NodeStatusSelect({
 
   return (
     <>
-      <Select value={status} onValueChange={selectStatus} disabled={isSaving}>
+      <Select
+        value={status}
+        onValueChange={selectStatus}
+        disabled={isSaving || readOnly}
+      >
         <SelectTrigger
           size="sm"
           className="min-w-28 rounded-md"

@@ -1,6 +1,6 @@
 import { ApplicationError, isApplicationError } from "@/lib/application-error";
 import {
-  assertProjectAccess,
+  assertProjectWriteAccess,
   assertSupervisor,
   AuthorizationError,
   type Actor,
@@ -50,7 +50,7 @@ async function mutateProjectStatus(
 
       if (!project) throw new ApplicationError("NOT_FOUND");
       if (operation === "COMPLETE") {
-        assertProjectAccess(actor, project);
+        assertProjectWriteAccess(actor, project);
       } else if (project.teamId !== actor.teamId) {
         throw new AuthorizationError();
       }

@@ -73,7 +73,7 @@ describe("listTeamActiveProjectGroups", () => {
     await listTeamActiveProjectGroups(supervisor);
 
     expect(db.user.findMany).toHaveBeenCalledWith({
-      where: { teamId: "team-1", active: true },
+      where: { managerId: "supervisor-1", teamId: "team-1", active: true },
       orderBy: { name: "asc" },
       include: {
         ownedProjects: {
@@ -146,6 +146,7 @@ describe("listTeamActiveProjectGroups", () => {
       expect.objectContaining({
         where: {
           id: otherTeamMemberId,
+          managerId: "supervisor-1",
           teamId: "team-1",
           active: true,
         },
@@ -160,12 +161,12 @@ describe("listTeamActiveProjectGroups", () => {
 
     expect(db.user.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { teamId: "team-1", active: true },
+        where: { managerId: "supervisor-1", teamId: "team-1", active: true },
       }),
     );
   });
 
-  it("returns every active member, including members with zero projects, with server counts", async () => {
+  it("excludes members whose filtered project list is empty", async () => {
     database.findMany.mockResolvedValue([
       {
         id: memberId,
@@ -194,7 +195,7 @@ describe("listTeamActiveProjectGroups", () => {
       new Date("2026-07-21T16:00:00.000Z"),
     );
 
-    expect(groups).toHaveLength(2);
+    expect(groups).toHaveLength(1);
     expect(groups[0]).toMatchObject({
       member: { id: memberId, name: "林悦" },
       projectCount: 3,
@@ -204,14 +205,6 @@ describe("listTeamActiveProjectGroups", () => {
     expect(groups[0].projects[0].nodes[0]).toMatchObject({
       id: "blocked-node",
       responsibleUserName: "林悦",
-    });
-    expect(groups[1]).toEqual({
-      member: { id: "member-2", name: "陈序" },
-      projectCount: 0,
-      blockedCount: 0,
-      overdueCount: 0,
-      exceptionProjectCount: 0,
-      projects: [],
     });
   });
 
@@ -277,8 +270,21 @@ describe("listTeamActiveProjectGroups", () => {
     await expect(
       listTeamActiveProjectGroups(supervisor, { exception: "late" }),
     ).rejects.toMatchObject({ name: "ZodError" });
+    // member 不再严格格式校验（兼容 seed 固定 id 如 e2e-member-user），
+    // 非法 id 不崩溃，原样传入查询
+    await listTeamActiveProjectGroups(supervisor, { member: "not-a-cuid" });
+    expect(db.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: "not-a-cuid" }),
+      }),
+    );
+  });
+
+  it("treats the __all__ sentinel as 'no member filter'", async () => {
+    database.findMany.mockResolvedValue([]);
+
     await expect(
-      listTeamActiveProjectGroups(supervisor, { member: "not-a-cuid" }),
-    ).rejects.toMatchObject({ name: "ZodError" });
+      listTeamActiveProjectGroups(supervisor, { member: "__all__" }),
+    ).resolves.toEqual([]);
   });
 });

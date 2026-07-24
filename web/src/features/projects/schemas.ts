@@ -5,7 +5,7 @@ export const createProjectSchema = z.object({
   name: z.string().trim().min(1).max(120),
   customer: z.string().trim().min(1).max(120),
   description: z.string().trim().max(1000).default(""),
-  templateId: z.string().cuid(),
+  templateId: z.string().min(1),
 });
 
 export type CreateProjectInput = z.input<typeof createProjectSchema>;

@@ -37,6 +37,7 @@ const tabs: Array<{ id: Tab; label: string }> = [
 type Props = {
   project: ProjectTimelineView;
   members: Array<{ id: string; name: string }>;
+  canEdit?: boolean;
   loadAuditAction?: LoadProjectAuditAction;
   onProjectChanged: (project: ProjectTimelineView) => void;
 };
@@ -51,6 +52,7 @@ type AuditState = {
 export function ProjectDrawer({
   project,
   members,
+  canEdit = true,
   loadAuditAction = loadProjectAuditAction,
   onProjectChanged,
 }: Props) {
@@ -207,6 +209,7 @@ export function ProjectDrawer({
             >
               <ProjectForm
                 project={project}
+                readOnly={!canEdit}
                 onSaved={(result) => {
                   commitProject({
                     ...project,
@@ -227,6 +230,7 @@ export function ProjectDrawer({
                 projectVersion={project.version}
                 nodes={project.nodes}
                 members={members}
+                readOnly={!canEdit}
                 onCommitted={(projectVersion, nodes) => {
                   commitProject({ ...project, version: projectVersion, nodes });
                 }}

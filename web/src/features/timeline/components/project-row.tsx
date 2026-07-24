@@ -20,16 +20,19 @@ function formatUpdatedAt(value: string) {
 export function ProjectCell({
   project,
   members,
+  canEdit = true,
   onProjectChanged,
   onRequestCompletion,
 }: {
   project: ProjectTimelineView;
   members: Array<{ id: string; name: string }>;
+  canEdit?: boolean;
   onProjectChanged: (project: ProjectTimelineView) => void;
   onRequestCompletion: (project: ProjectTimelineView) => void;
 }) {
   const blockedCount = project.nodes.filter((node) => node.status === "BLOCKED").length;
   const canComplete =
+    canEdit &&
     project.nodes.length > 0 &&
     project.nodes.every((node) => node.status === "COMPLETED");
 
@@ -41,6 +44,7 @@ export function ProjectCell({
       <ProjectDrawer
         project={project}
         members={members}
+        canEdit={canEdit}
         onProjectChanged={onProjectChanged}
       />
       <p className="mt-1 truncate text-[11px] leading-4 text-slate-500">
@@ -76,14 +80,14 @@ export function ProjectCell({
 type ProjectRowProps = {
   actorId: string;
   project: ProjectTimelineView;
-  slotCount: number;
+  canEdit?: boolean;
   onCommitted: (result: UpdateNodeResult) => void;
 };
 
 export function ProjectRow({
   actorId,
   project,
-  slotCount,
+  canEdit = true,
   onCommitted,
 }: ProjectRowProps) {
   const completedPrefixLength = project.nodes.findIndex(
@@ -97,7 +101,10 @@ export function ProjectRow({
     <div className="relative flex h-36 min-w-max border-b border-slate-200 bg-white">
       {project.nodes.length > 1 && (
         <>
-          <span className="absolute left-20 right-20 top-[76px] h-0.5 bg-slate-200" />
+          <span
+            className="absolute left-20 top-[76px] h-0.5 bg-slate-200"
+            style={{ width: Math.max(project.nodes.length - 1, 0) * 160 }}
+          />
           <span
             className="absolute left-20 top-[76px] h-0.5 bg-emerald-500"
             style={{ width: progressWidth }}
@@ -111,19 +118,10 @@ export function ProjectRow({
           projectId={project.id}
           projectVersion={project.version}
           node={node}
+          canEdit={canEdit}
           onCommitted={onCommitted}
         />
       ))}
-      {Array.from({ length: Math.max(slotCount - project.nodes.length, 0) }).map(
-        (_, index) => (
-          <div
-            key={`empty-${index}`}
-            className="flex h-36 w-40 shrink-0 items-center justify-center text-[11px] text-slate-300"
-          >
-            未设置
-          </div>
-        ),
-      )}
     </div>
   );
 }

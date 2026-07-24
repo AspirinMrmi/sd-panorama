@@ -88,14 +88,26 @@ export const requireUser = cache(async (): Promise<Actor> => {
   };
 });
 
+/**
+ * 只读门禁：主管可查看团队内全部项目；成员/管理员仅可查看本人负责的项目。
+ */
 export function assertProjectAccess(actor: Actor, project: ProjectOwnership) {
   if (actor.teamId !== project.teamId) throw new AuthorizationError();
-  if (actor.role === "MEMBER" && actor.id !== project.ownerId) {
+  if (actor.role !== "SUPERVISOR" && actor.id !== project.ownerId) {
     throw new AuthorizationError();
   }
-  if (actor.role === "ADMIN" && actor.id !== project.ownerId) {
-    throw new AuthorizationError();
-  }
+}
+
+/**
+ * 写入门禁：任何角色都只能修改本人负责（owner）的项目。
+ * 主管对下属/他人项目只读，不能改状态或编辑（项目恢复走 assertSupervisor 单独授权）。
+ */
+export function assertProjectWriteAccess(
+  actor: Actor,
+  project: ProjectOwnership,
+) {
+  if (actor.teamId !== project.teamId) throw new AuthorizationError();
+  if (actor.id !== project.ownerId) throw new AuthorizationError();
 }
 
 export function assertSupervisor(actor: Actor) {
@@ -104,4 +116,15 @@ export function assertSupervisor(actor: Actor) {
 
 export function assertAdmin(actor: Actor) {
   if (actor.role !== "ADMIN") throw new AuthorizationError();
+}
+
+/**
+ * 团队管理门禁：超级管理员与主管均可维护本团队成员。
+ * 主管仅能操作本团队（各 service 内部以 teamId 限定），且不可操作管理员账号
+ * （见 user-service 内的细粒度校验：不能改管理员密码、不能改/删/停用管理员、不能赋管理员角色）。
+ */
+export function assertTeamManager(actor: Actor) {
+  if (actor.role !== "ADMIN" && actor.role !== "SUPERVISOR") {
+    throw new AuthorizationError();
+  }
 }

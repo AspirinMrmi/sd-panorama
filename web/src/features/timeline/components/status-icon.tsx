@@ -17,7 +17,7 @@ const iconByStatus: Record<NodeStatus, LucideIcon> = {
 
 const classByStatus: Record<NodeStatus, string> = {
   COMPLETED: "bg-emerald-600 text-white",
-  IN_PROGRESS: "bg-blue-600 text-white ring-4 ring-blue-100",
+  IN_PROGRESS: "bg-blue-600 text-white",
   BLOCKED: "bg-red-600 text-white",
   NOT_STARTED: "bg-slate-300 text-white",
 };

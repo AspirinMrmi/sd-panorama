@@ -8,7 +8,7 @@ import {
   isApplicationError,
   type ApplicationErrorCode,
 } from "@/lib/application-error";
-import { assertProjectAccess, type Actor } from "@/lib/authorization";
+import { assertProjectWriteAccess, type Actor } from "@/lib/authorization";
 
 const versionedProjectSchema = z.object({
   projectId: z.string().min(1),
@@ -211,7 +211,7 @@ export async function updateProjectMetadata(
         where: { id: data.projectId },
       });
       if (!project) throw new ApplicationError("NOT_FOUND");
-      assertProjectAccess(actor, project);
+      assertProjectWriteAccess(actor, project);
       if (project.version !== data.expectedVersion) {
         throw new ApplicationError("VERSION_CONFLICT");
       }
@@ -268,7 +268,7 @@ export async function addProjectNode(actor: Actor, input: AddProjectNodeInput) {
         include: { nodes: { orderBy: { sortOrder: "asc" } } },
       });
       if (!project) throw new ApplicationError("NOT_FOUND");
-      assertProjectAccess(actor, project);
+      assertProjectWriteAccess(actor, project);
       if (project.version !== data.expectedVersion) {
         throw new ApplicationError("VERSION_CONFLICT");
       }
@@ -332,7 +332,7 @@ export async function updateProjectNode(
         include: { nodes: { orderBy: { sortOrder: "asc" } } },
       });
       if (!project) throw new ApplicationError("NOT_FOUND");
-      assertProjectAccess(actor, project);
+      assertProjectWriteAccess(actor, project);
       if (project.version !== data.expectedVersion) {
         throw new ApplicationError("VERSION_CONFLICT");
       }
@@ -392,7 +392,7 @@ export async function deleteProjectNode(
         include: { nodes: { orderBy: { sortOrder: "asc" } } },
       });
       if (!project) throw new ApplicationError("NOT_FOUND");
-      assertProjectAccess(actor, project);
+      assertProjectWriteAccess(actor, project);
       if (project.version !== data.expectedVersion) {
         throw new ApplicationError("VERSION_CONFLICT");
       }
@@ -440,7 +440,7 @@ export async function reorderProjectNodes(
         include: { nodes: { orderBy: { sortOrder: "asc" } } },
       });
       if (!project) throw new ApplicationError("NOT_FOUND");
-      assertProjectAccess(actor, project);
+      assertProjectWriteAccess(actor, project);
       if (project.version !== data.expectedVersion) {
         throw new ApplicationError("VERSION_CONFLICT");
       }

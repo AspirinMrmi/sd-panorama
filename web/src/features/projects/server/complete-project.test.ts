@@ -179,8 +179,22 @@ describe("project completion transactions", () => {
     ]);
   });
 
-  it("allows a supervisor to complete a project in the same team", async () => {
+  it("denies a non-owner supervisor from completing a subordinate's project", async () => {
     database.state.project!.nodes[1].status = "COMPLETED";
+
+    await expect(
+      completeProject(supervisor, { projectId, expectedVersion: 4 }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(database.transaction.project.updateMany).not.toHaveBeenCalled();
+    expect(database.state.project).toMatchObject({
+      status: "ACTIVE",
+      version: 4,
+    });
+  });
+
+  it("allows a supervisor to complete a project they own", async () => {
+    database.state.project!.nodes[1].status = "COMPLETED";
+    database.state.project!.ownerId = supervisor.id;
 
     await expect(
       completeProject(supervisor, { projectId, expectedVersion: 4 }),
