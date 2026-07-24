@@ -68,13 +68,12 @@ export default function LoginPage() {
           className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-black/40"
           aria-hidden="true"
         />
-        <div className="relative flex items-center gap-3 text-sm font-medium">
+        <div className="relative">
           <img
             src="https://cdn.biocytogen.com/web/frontend/Public/Images/25logo-cn.png"
             alt="百奥赛图"
-            className="h-7 w-auto"
+            className="h-12 w-auto"
           />
-          百奥赛图
         </div>
         <h1 className="relative max-w-xl text-4xl font-semibold leading-tight">SD 项目工作台</h1>
       </section>
