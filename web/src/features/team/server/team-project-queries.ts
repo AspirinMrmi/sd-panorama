@@ -45,13 +45,14 @@ export async function listTeamActiveProjectGroups(
   const filters = teamProjectFilterSchema.parse(input);
   const { db } = await import("@/lib/db");
   const members = await db.user.findMany({
-    where: {
-      ...(filters.member ? { id: filters.member } : {}),
-      // 主管只看自己名下的直属成员（managerId），而非整个团队。
-      managerId: actor.id,
-      teamId: actor.teamId,
-      active: true,
-    },
+      where: {
+        ...(filters.member ? { id: filters.member } : {}),
+        // 主管只看自己名下的直属成员（managerId），而非整个团队。
+        managerId: actor.id,
+        teamId: actor.teamId,
+        active: true,
+        deletedAt: null,
+      },
     orderBy: { name: "asc" },
     include: {
       ownedProjects: {

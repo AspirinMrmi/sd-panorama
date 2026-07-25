@@ -165,7 +165,13 @@ export async function listTeamMemberOptions(
 ): Promise<ProjectMemberOption[]> {
   const { db } = await import("@/lib/db");
   return db.user.findMany({
-    where: { teamId: actor.teamId, active: true },
+    where: {
+      teamId: actor.teamId,
+      active: true,
+      deletedAt: null,
+      // 主管只看到自己名下的直属成员，不应出现其他主管或超管。
+      ...(actor.role === "SUPERVISOR" ? { managerId: actor.id } : {}),
+    },
     orderBy: { name: "asc" },
     select: { id: true, name: true },
   });

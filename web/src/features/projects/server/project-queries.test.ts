@@ -3,14 +3,19 @@ import type { Actor } from "@/lib/authorization";
 import {
   listOwnedActiveProjectOverview,
   listOwnedActiveProjects,
+  listTeamMemberOptions,
 } from "./project-queries";
 
 const database = vi.hoisted(() => ({
-  findMany: vi.fn(),
+  projectFindMany: vi.fn(),
+  userFindMany: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
-  db: { project: { findMany: database.findMany } },
+  db: {
+    project: { findMany: database.projectFindMany },
+    user: { findMany: database.userFindMany },
+  },
 }));
 
 const actor: Actor = {
@@ -25,7 +30,7 @@ describe("listOwnedActiveProjects", () => {
   });
 
   it("scopes the personal query to the authenticated actor and returns an ordered DTO", async () => {
-    database.findMany.mockResolvedValue([
+    database.projectFindMany.mockResolvedValue([
       {
         id: "project-1",
         code: "BCT-26071",
@@ -96,7 +101,7 @@ describe("listOwnedActiveProjects", () => {
   });
 
   it("forces the personal overview to the actor owner and calculates total counts before filtering", async () => {
-    database.findMany.mockResolvedValue([
+    database.projectFindMany.mockResolvedValue([
       {
         id: "project-blocked",
         code: "SD-001",
@@ -172,5 +177,61 @@ describe("listOwnedActiveProjects", () => {
     await expect(
       listOwnedActiveProjectOverview(actor, { exception: "completed" }),
     ).rejects.toMatchObject({ name: "ZodError" });
+  });
+});
+
+describe("listTeamMemberOptions", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("excludes soft-deleted users via deletedAt: null", async () => {
+    database.userFindMany.mockResolvedValue([
+      { id: "member-1", name: "林悦" },
+      { id: "member-2", name: "王明" },
+    ]);
+
+    const options = await listTeamMemberOptions(actor);
+
+    expect(database.userFindMany).toHaveBeenCalledWith({
+      where: { teamId: "team-1", active: true, deletedAt: null },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    });
+    expect(options).toEqual([
+      { id: "member-1", name: "林悦" },
+      { id: "member-2", name: "王明" },
+    ]);
+  });
+
+  it("never surfaces a soft-deleted member in the dropdown options", async () => {
+    // 软删除只置 deletedAt，不改 active；过滤器必须在 DB 层排除，
+    // 否则被删成员仍会出现在「团队成员」与「负责人」下拉中。
+    await listTeamMemberOptions(actor);
+
+    const call = database.userFindMany.mock.calls[0][0];
+    expect(call.where).toMatchObject({ deletedAt: null });
+  });
+
+  it("scopes the options to a supervisor's own subordinates only", async () => {
+    const supervisor: Actor = {
+      id: "sup-1",
+      role: "SUPERVISOR",
+      teamId: "team-1",
+    };
+    database.userFindMany.mockResolvedValue([{ id: "member-1", name: "林悦" }]);
+
+    await listTeamMemberOptions(supervisor);
+
+    expect(database.userFindMany).toHaveBeenCalledWith({
+      where: {
+        teamId: "team-1",
+        active: true,
+        deletedAt: null,
+        managerId: "sup-1",
+      },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    });
   });
 });

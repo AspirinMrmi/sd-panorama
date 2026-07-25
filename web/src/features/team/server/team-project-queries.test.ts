@@ -73,7 +73,7 @@ describe("listTeamActiveProjectGroups", () => {
     await listTeamActiveProjectGroups(supervisor);
 
     expect(db.user.findMany).toHaveBeenCalledWith({
-      where: { managerId: "supervisor-1", teamId: "team-1", active: true },
+      where: { managerId: "supervisor-1", teamId: "team-1", active: true, deletedAt: null },
       orderBy: { name: "asc" },
       include: {
         ownedProjects: {
@@ -149,6 +149,7 @@ describe("listTeamActiveProjectGroups", () => {
           managerId: "supervisor-1",
           teamId: "team-1",
           active: true,
+          deletedAt: null,
         },
       }),
     );
@@ -161,7 +162,7 @@ describe("listTeamActiveProjectGroups", () => {
 
     expect(db.user.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { managerId: "supervisor-1", teamId: "team-1", active: true },
+        where: { managerId: "supervisor-1", teamId: "team-1", active: true, deletedAt: null },
       }),
     );
   });
