@@ -31,13 +31,13 @@ export function EmptyState({
         alt=""
         aria-hidden="true"
         className={cn(
-          "mb-6 h-40 w-40 select-none",
+          "mb-6 h-40 w-40 select-none dark:brightness-[0.72] dark:contrast-[0.88]",
           illustrationClassName,
         )}
       />
-      <p className="mb-2 text-sm font-medium text-slate-600">{title}</p>
+      <p className="mb-2 text-sm font-medium text-muted-foreground">{title}</p>
       {description ? (
-        <p className="mb-4 max-w-sm text-xs text-slate-400">{description}</p>
+        <p className="mb-4 max-w-sm text-xs text-muted-foreground">{description}</p>
       ) : null}
       {children ? <div className="mt-2">{children}</div> : null}
     </div>

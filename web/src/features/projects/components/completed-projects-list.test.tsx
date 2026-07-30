@@ -49,6 +49,7 @@ describe("CompletedProjectsList", () => {
       <CompletedProjectsList
         projects={[project]}
         canRestore={false}
+        canDelete={false}
         members={[]}
       />,
     );
@@ -74,7 +75,7 @@ describe("CompletedProjectsList", () => {
       },
     });
     render(
-      <CompletedProjectsList projects={[project]} canRestore members={[]} />,
+      <CompletedProjectsList projects={[project]} canRestore canDelete={false} members={[]} />,
     );
 
     await user.click(screen.getByRole("button", { name: "恢复为进行中" }));
@@ -100,7 +101,7 @@ describe("CompletedProjectsList", () => {
       new Error("network failed"),
     );
     render(
-      <CompletedProjectsList projects={[project]} canRestore members={[]} />,
+      <CompletedProjectsList projects={[project]} canRestore canDelete={false} members={[]} />,
     );
 
     await user.click(screen.getByRole("button", { name: "恢复为进行中" }));
@@ -123,7 +124,7 @@ describe("CompletedProjectsList", () => {
       message: "登录状态已失效，请重新登录",
     });
     render(
-      <CompletedProjectsList projects={[project]} canRestore members={[]} />,
+      <CompletedProjectsList projects={[project]} canRestore canDelete={false} members={[]} />,
     );
 
     await user.click(screen.getByRole("button", { name: "恢复为进行中" }));

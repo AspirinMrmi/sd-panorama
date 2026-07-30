@@ -13,6 +13,7 @@ import {
 } from "@/lib/authorization";
 import { WorkspaceNavigation } from "./workspace-navigation";
 import { UserMenu } from "./user-menu";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 type NavigationItem = {
   label: string;
@@ -57,24 +58,26 @@ export default async function WorkspaceLayout({
   );
 
   return (
-    <div className="flex min-h-screen min-w-[1180px] bg-slate-100 text-slate-900">
-      <aside className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white">
-        <div className="flex h-13 shrink-0 items-center gap-2 border-b border-slate-200 px-5">
-          <Link href="/projects" className="flex items-center gap-2">
+    <div className="flex min-h-screen min-w-[1180px] bg-surface-1 text-foreground">
+      <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-surface-2">
+        <div className="flex h-13 shrink-0 items-center gap-2 border-b border-border bg-surface-2 px-5">
+          <Link href="/projects" aria-label="SD 项目工作台">
             <img
               src="https://cdn.biocytogen.com/web/frontend/Public/Images/25logo-cn.png"
               alt="百奥赛图"
-              className="h-7 w-auto"
+              className="h-9 w-auto"
             />
-            <span className="text-sm font-bold text-brand">SD 项目工作台</span>
           </Link>
+          <div className="ml-auto">
+            <ThemeToggle />
+          </div>
         </div>
         <WorkspaceNavigation
           items={visibleWorkspaceNav}
-          groupLabel="工作台"
+          groupLabel="SD 项目工作台"
           grow
         />
-        <div className="mx-3 border-t border-slate-100" />
+        <div className="mx-3 border-t border-border" />
         <WorkspaceNavigation
           items={visibleToolNav}
           groupLabel="工具箱"

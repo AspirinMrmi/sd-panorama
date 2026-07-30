@@ -162,7 +162,7 @@ export function ProjectDrawer({
         <button
           type="button"
           aria-label={`打开项目详情：${project.code} ${project.name}`}
-          className="block max-w-full truncate text-left text-[13px] font-semibold text-slate-800 outline-none hover:text-brand hover:underline focus-visible:ring-2 focus-visible:ring-brand"
+          className="block max-w-full truncate text-left text-[13px] font-semibold text-foreground outline-none hover:text-brand hover:underline focus-visible:ring-2 focus-visible:ring-brand"
         >
           {project.code} {project.name}
         </button>
@@ -172,7 +172,7 @@ export function ProjectDrawer({
         aria-label={project.name}
         className="w-[680px]! max-w-[calc(100vw-24px)]! gap-0 sm:max-w-[680px]!"
       >
-        <SheetHeader className="border-b border-slate-200 px-5 py-4">
+        <SheetHeader className="border-b border-border px-5 py-4">
           <SheetTitle>{project.name}</SheetTitle>
           <SheetDescription>
             {project.code} · {project.customer} · 负责人 {project.owner.name}
@@ -183,7 +183,7 @@ export function ProjectDrawer({
           onValueChange={selectTab}
           className="contents"
         >
-          <TabsPrimitive.List className="flex h-10 border-b border-slate-200 px-5">
+          <TabsPrimitive.List className="flex h-10 border-b border-border px-5">
             {tabs.map((item) => {
               const tabId = `project-drawer-tab-${project.id}-${item.id}`;
               const panelId = `project-drawer-panel-${project.id}-${item.id}`;
@@ -193,7 +193,7 @@ export function ProjectDrawer({
                   id={tabId}
                   value={item.id}
                   aria-controls={panelId}
-                  className="mr-6 border-b-2 border-transparent px-0 text-xs font-medium text-slate-500 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand data-[state=active]:border-brand data-[state=active]:text-brand"
+                  className="mr-6 border-b-2 border-transparent px-0 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand data-[state=active]:border-brand data-[state=active]:text-brand"
                 >
                   {item.label}
                 </TabsPrimitive.Trigger>
@@ -245,7 +245,7 @@ export function ProjectDrawer({
               {auditState.status === "loading" ? (
                 <div
                   role="status"
-                  className="flex h-44 items-center justify-center gap-2 text-xs text-slate-500"
+                  className="flex h-44 items-center justify-center gap-2 text-xs text-muted-foreground"
                 >
                   <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
                   正在加载操作记录

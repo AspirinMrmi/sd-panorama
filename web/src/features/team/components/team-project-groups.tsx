@@ -35,21 +35,21 @@ export function TeamProjectGroups({
   }
 
   return (
-    <div className="divide-y divide-slate-200 border-y border-slate-200 bg-white">
+    <div className="divide-y divide-slate-200 border-y border-border bg-surface-2">
       {groups.map((group) => {
         const expanded = !collapsedMemberIds.has(group.member.id);
         const contentId = `team-projects-${group.member.id}`;
 
         return (
           <section key={group.member.id} aria-labelledby={`${contentId}-title`}>
-            <div className="flex h-11 items-center bg-slate-50 px-4">
+            <div className="flex h-11 items-center bg-muted px-4">
               <button
                 type="button"
                 aria-expanded={expanded}
                 aria-controls={contentId}
                 aria-label={`${expanded ? "折叠" : "展开"}${group.member.name}的项目`}
                 onClick={() => toggleMember(group.member.id)}
-                className="mr-2 grid size-7 place-items-center rounded text-slate-500 hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand"
+                className="mr-2 grid size-7 place-items-center rounded text-muted-foreground hover:bg-border hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand"
               >
                 {expanded ? (
                   <ChevronDown className="size-4" aria-hidden="true" />
@@ -59,12 +59,12 @@ export function TeamProjectGroups({
               </button>
               <span
                 id={`${contentId}-title`}
-                className="text-xs font-semibold text-slate-800"
+                className="text-xs font-semibold text-foreground"
               >
                 {group.member.name} · {group.projectCount} 个项目 ·{" "}
                 {group.exceptionProjectCount} 个异常
               </span>
-              <div className="ml-auto flex items-center gap-3 text-[11px] text-slate-500">
+              <div className="ml-auto flex items-center gap-3 text-[11px] text-muted-foreground">
                 <span>阻塞 {group.blockedCount}</span>
                 <span>逾期 {group.overdueCount}</span>
               </div>
@@ -83,7 +83,7 @@ export function TeamProjectGroups({
                     />
                   </div>
                 ) : (
-                  <div className="flex h-20 items-center justify-center bg-white text-xs text-slate-500">
+                  <div className="flex h-20 items-center justify-center bg-surface-2 text-xs text-muted-foreground">
                     当前筛选下暂无项目
                   </div>
                 )}

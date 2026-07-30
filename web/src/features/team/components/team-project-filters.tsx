@@ -42,7 +42,7 @@ export function TeamProjectFilters({
   ];
 
   return (
-    <div className="flex h-12 items-center gap-3 border-b border-slate-200 bg-white px-4">
+    <div className="flex h-12 items-center gap-3 border-b border-border bg-surface-2 px-4">
       <form
         action="/team-projects"
         method="get"
@@ -58,7 +58,7 @@ export function TeamProjectFilters({
           <SelectTrigger
             type="button"
             id="team-project-member"
-            className="h-8 min-w-32 rounded border border-input bg-white px-2 text-xs text-slate-700 outline-none focus-visible:border-brand focus-visible:ring-0"
+            className="h-8 min-w-32 rounded border border-input bg-surface-2 px-2 text-xs text-foreground outline-none focus-visible:border-brand focus-visible:ring-0"
           >
             <SelectValue placeholder="全部成员" />
           </SelectTrigger>
@@ -78,7 +78,7 @@ export function TeamProjectFilters({
         <label className="relative" htmlFor="team-project-query">
           <span className="sr-only">搜索项目</span>
           <Search
-            className="pointer-events-none absolute top-2 left-2 size-4 text-slate-400"
+            className="pointer-events-none absolute top-2 left-2 size-4 text-muted-foreground"
             aria-hidden="true"
           />
           <input
@@ -87,7 +87,7 @@ export function TeamProjectFilters({
             name="q"
             defaultValue={filters.q ?? ""}
             placeholder="项目编号、名称或客户"
-            className="h-8 w-56 rounded border border-slate-300 bg-white pr-2 pl-8 text-xs text-slate-700 outline-none placeholder:text-slate-400 focus:border-brand focus:ring-2 focus:ring-brand-muted"
+            className="h-8 w-56 rounded border border-border bg-surface-2 pr-2 pl-8 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-brand focus:ring-2 focus:ring-brand-muted"
           />
         </label>
         <button
@@ -100,7 +100,7 @@ export function TeamProjectFilters({
       </form>
 
       <nav
-        className="ml-auto inline-flex rounded border border-slate-300 bg-slate-50 p-0.5"
+        className="ml-auto inline-flex rounded border border-border bg-muted p-0.5"
         aria-label="异常筛选"
       >
         {segments.map((segment) => {
@@ -112,8 +112,8 @@ export function TeamProjectFilters({
               aria-current={active ? "page" : undefined}
               className={
                 active
-                  ? "rounded px-3 py-1 text-xs font-medium bg-white text-slate-900 shadow-sm"
-                  : "rounded px-3 py-1 text-xs text-slate-500 hover:text-slate-800"
+                  ? "rounded px-3 py-1 text-xs font-medium bg-surface-2 text-foreground shadow-sm"
+                  : "rounded px-3 py-1 text-xs text-muted-foreground hover:text-foreground"
               }
             >
               {segment.label}

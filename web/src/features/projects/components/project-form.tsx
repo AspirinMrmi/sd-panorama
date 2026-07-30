@@ -149,9 +149,9 @@ export function ProjectForm({
           {validationMessage}
         </p>
       )}
-      <div className="flex items-center justify-end border-t border-slate-200 pt-4">
+      <div className="flex items-center justify-end border-t border-border pt-4">
         {readOnly ? (
-          <p className="text-xs text-slate-400">仅可查看，无编辑权限</p>
+          <p className="text-xs text-muted-foreground">仅可查看，无编辑权限</p>
         ) : (
           <Button type="submit" disabled={pending} className="rounded-md">
             <Save aria-hidden="true" />

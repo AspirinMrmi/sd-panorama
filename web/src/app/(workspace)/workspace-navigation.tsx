@@ -29,7 +29,7 @@ export function WorkspaceNavigation({
       aria-label={groupLabel ?? "工作台主导航"}
     >
       {groupLabel ? (
-        <p className="px-3 pb-1 text-[11px] font-medium tracking-wide text-slate-400">
+        <p className="px-3 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground">
           {groupLabel}
         </p>
       ) : null}
@@ -44,7 +44,7 @@ export function WorkspaceNavigation({
             className={
               active
                 ? "flex items-center rounded-md bg-brand-muted px-3 py-2 text-[13px] font-semibold text-brand"
-                : "flex items-center rounded-md px-3 py-2 text-[13px] text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                : "flex items-center rounded-md px-3 py-2 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground"
             }
           >
             {item.label}

@@ -55,7 +55,7 @@ export function TimelineNode({
       )}
     >
       <span
-        className="h-4 max-w-32 truncate text-center text-xs font-semibold text-slate-700"
+        className="h-4 max-w-32 truncate text-center text-xs font-semibold text-foreground"
         title={node.name}
       >
         {node.name}

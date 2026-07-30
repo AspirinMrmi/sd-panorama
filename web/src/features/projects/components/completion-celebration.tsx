@@ -35,7 +35,7 @@ export function CompletionCelebration() {
       aria-live="polite"
       aria-atomic="true"
       data-celebrating={celebrating}
-      className="fixed right-5 top-18 z-50 w-64 rounded border border-emerald-200 bg-white p-3 text-emerald-800 shadow-md"
+      className="fixed right-5 top-18 z-50 w-64 rounded border border-emerald-200 bg-surface-2 p-3 text-emerald-800 shadow-md"
     >
       <div className="flex items-center gap-2 text-sm font-semibold">
         <CheckCircle2
@@ -56,7 +56,7 @@ export function CompletionCelebration() {
         </Link>
         <Link
           href="/projects"
-          className="flex items-center gap-1.5 rounded px-2 py-1.5 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-600"
+          className="flex items-center gap-1.5 rounded px-2 py-1.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-600"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           返回在行项目

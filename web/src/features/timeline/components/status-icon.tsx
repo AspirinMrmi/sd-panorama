@@ -32,7 +32,7 @@ export function StatusIcon({ status }: StatusIconProps) {
   return (
     <span
       className={cn(
-        "relative z-10 grid size-7 shrink-0 place-items-center rounded-full shadow-[0_0_0_4px_white]",
+        "relative z-10 grid size-7 shrink-0 place-items-center rounded-full",
         classByStatus[status],
       )}
       aria-hidden="true"

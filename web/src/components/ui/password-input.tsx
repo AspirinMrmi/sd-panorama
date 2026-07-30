@@ -20,7 +20,7 @@ export function PasswordInput({ className, ...props }: PasswordInputProps) {
       <button
         type="button"
         onClick={() => setShow((current) => !current)}
-        className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 transition-colors hover:text-slate-600 focus-visible:outline-none dark:hover:text-slate-300"
+        className="absolute inset-y-0 right-0 flex items-center pr-3 text-muted-foreground transition-colors hover:text-muted-foreground focus-visible:outline-none dark:hover:text-slate-300"
         aria-label={show ? "隐藏密码" : "显示密码"}
       >
         {show ? (

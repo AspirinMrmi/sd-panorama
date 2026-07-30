@@ -70,7 +70,7 @@ function SortableNode({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       data-testid={`template-editor-row-${node.id}`}
       data-node-id={node.id}
-      className={`flex items-center gap-2 border-b border-slate-200 bg-white px-2 py-2 ${
+      className={`flex items-center gap-2 border-b border-border bg-surface-2 px-2 py-2 ${
         isDragging ? "z-10 shadow-sm" : ""
       }`}
     >
@@ -80,7 +80,7 @@ function SortableNode({
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="shrink-0 rounded-md text-slate-500"
+            className="shrink-0 rounded-md text-muted-foreground"
             aria-label={`拖动排序：${node.name || "未命名节点"}`}
             disabled={disabled}
             {...attributes}
@@ -246,7 +246,7 @@ export function TemplateEditor({ template, onSave }: Props) {
           onChange={(event) => setName(event.target.value)}
         />
         <div className="space-y-1">
-          <label htmlFor="template-description" className="text-xs font-medium text-slate-700">
+          <label htmlFor="template-description" className="text-xs font-medium text-foreground">
             模板描述
           </label>
           <Textarea
@@ -260,7 +260,7 @@ export function TemplateEditor({ template, onSave }: Props) {
             onChange={(event) => setDescription(event.target.value)}
           />
         </div>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-muted-foreground">
           责任信息在项目中单独维护，可设置责任类型、需 SD 跟进和仅作为上下文。
         </p>
         <DndContext
@@ -273,7 +273,7 @@ export function TemplateEditor({ template, onSave }: Props) {
             items={nodes.map((node) => node.id)}
             strategy={verticalListSortingStrategy}
           >
-            <div className="border border-slate-200">
+            <div className="border border-border">
               {nodes.map((node) => (
                 <SortableNode
                   key={node.id}

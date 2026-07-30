@@ -78,7 +78,7 @@ export default function LoginPage() {
         <h1 className="relative max-w-xl text-4xl font-semibold leading-tight">SD 项目工作台</h1>
       </section>
 
-      <section className="flex items-center justify-center border-l bg-white px-16">
+      <section className="flex items-center justify-center border-l bg-surface-2 px-16">
         <Suspense
           fallback={
             <div
