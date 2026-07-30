@@ -7,6 +7,7 @@ import remarkGfm from "remark-gfm";
 import jsPDF from "jspdf";
 import { domToCanvas } from "modern-screenshot";
 import { generateWeeklyReportAction } from "../actions";
+import { EmptyState } from "@/components/empty-state";
 
 type WeeklyReportProps = {
   hasSubordinates: boolean;
@@ -122,11 +123,14 @@ export function WeeklyReport({ hasSubordinates }: WeeklyReportProps) {
       ) : null}
 
       {!report && !error && !isPending ? (
-        <div className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-10 text-center text-sm text-slate-500">
-          {hasSubordinates
-            ? "点击右上角「生成本周周报」即可一键生成"
-            : "当前团队暂无在行项目，暂无可汇总数据"}
-        </div>
+        <EmptyState
+          className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50"
+          title={
+            hasSubordinates
+              ? "点击右上角「生成本周周报」即可一键生成"
+              : "当前团队暂无在行项目，暂无可汇总数据"
+          }
+        />
       ) : null}
 
       {report ? (

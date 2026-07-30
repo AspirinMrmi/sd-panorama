@@ -9,9 +9,8 @@ import {
   type TeamUserActions,
 } from "./member-row-actions";
 import { ManagerAssignDialog } from "./manager-assign-dialog";
+import { RoleBadge, MemberStatusBadge } from "./member-badges";
 import type { TeamUser } from "@/features/team/server/user-service";
-
-const roleLabels = { MEMBER: "成员", SUPERVISOR: "主管", ADMIN: "管理员" } as const;
 
 function MemberRow({
   user,
@@ -31,9 +30,7 @@ function MemberRow({
         <p className="truncate font-mono text-xs text-slate-500">{user.login}</p>
       </div>
       <div className="flex shrink-0 items-center gap-3">
-        <Badge variant={user.active ? "secondary" : "outline"}>
-          {user.active ? "已启用" : "已停用"}
-        </Badge>
+        <MemberStatusBadge active={user.active} />
         <div className="flex min-w-28 justify-end gap-1">
           <ManagerAssignDialog
             user={user}
@@ -110,7 +107,9 @@ export function TeamOrgTree({
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-900">{parent.name}</p>
-                  <p className="text-xs text-slate-500">{roleLabels[parent.role]}</p>
+                  <div className="mt-0.5">
+                    <RoleBadge role={parent.role} />
+                  </div>
                 </div>
                 <Badge variant="outline" className="ml-auto">
                   {children.length} 名成员

@@ -19,6 +19,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/empty-state";
 import {
   Dialog,
   DialogContent,
@@ -249,8 +250,10 @@ export function TemplateList({
             </div>
           ))}
           {!templates.length ? (
-            <div className="m-4 rounded-lg border border-dashed border-border px-4 py-8 text-center">
-              <p className="text-sm text-muted-foreground">暂无节点模板</p>
+            <EmptyState
+              className="m-4 rounded-lg border border-dashed border-border"
+              title="暂无节点模板"
+            >
               {isSupervisor ? (
                 <Button
                   type="button"
@@ -266,7 +269,7 @@ export function TemplateList({
                   新建模板
                 </Button>
               ) : null}
-            </div>
+            </EmptyState>
           ) : null}
         </div>
       </div>

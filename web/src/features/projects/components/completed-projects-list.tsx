@@ -18,6 +18,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/empty-state";
 import { restoreProjectAction } from "@/features/projects/complete-actions";
 import { deleteProjectAction } from "@/features/projects/delete-actions";
 import type { CompletedProjectView } from "@/features/projects/server/completed-project-queries";
@@ -131,9 +132,10 @@ export function CompletedProjectsList({
 
   if (visibleProjects.length === 0) {
     return (
-      <div className="flex min-h-72 items-center justify-center border-t border-slate-200 bg-white text-sm text-slate-500">
-        暂无已完成项目
-      </div>
+      <EmptyState
+        className="min-h-72 border-t border-slate-200 bg-white"
+        title="暂无已完成项目"
+      />
     );
   }
 
