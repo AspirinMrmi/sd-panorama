@@ -175,7 +175,7 @@ export function NodeDatePicker({
           variant="ghost"
           size="sm"
           disabled={isSaving || readOnly}
-          className="h-7 rounded-md px-2 text-xs font-normal tabular-nums text-slate-600"
+          className="h-7 rounded-md px-2 text-xs font-normal tabular-nums text-muted-foreground"
           aria-label={buttonText}
         >
           <CalendarDays aria-hidden="true" />

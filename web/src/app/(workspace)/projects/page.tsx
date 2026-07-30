@@ -27,7 +27,7 @@ function PersonalProjectFilters({ exception }: { exception?: string }) {
   return (
     <nav
       aria-label="我的项目异常筛选"
-      className="inline-flex rounded border border-slate-300 bg-slate-50 p-0.5"
+      className="inline-flex rounded border border-border bg-muted p-0.5"
     >
       {options.map((option) => {
         const active = exception === option.value;
@@ -38,8 +38,8 @@ function PersonalProjectFilters({ exception }: { exception?: string }) {
             aria-current={active ? "page" : undefined}
             className={
               active
-                ? "rounded bg-white px-3 py-1 text-xs font-medium text-slate-900 shadow-sm"
-                : "rounded px-3 py-1 text-xs text-slate-500 hover:text-slate-800"
+                ? "rounded bg-surface-2 px-3 py-1 text-xs font-medium text-foreground shadow-sm"
+                : "rounded px-3 py-1 text-xs text-muted-foreground hover:text-foreground"
             }
           >
             {option.label}
@@ -70,11 +70,11 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
       ? rawFilters.exception
       : undefined;
   return (
-    <div className="flex min-h-full flex-col bg-slate-100">
-      <div className="flex h-14 items-center border-b border-slate-200 bg-white px-4">
+    <div className="flex min-h-full flex-col bg-surface-1">
+      <div className="flex h-14 items-center border-b border-border bg-surface-2 px-4">
         <div>
-          <h1 className="text-sm font-semibold text-slate-800">我的在行项目</h1>
-          <p className="mt-0.5 text-[11px] text-slate-500">共 {projects.length} 个项目</p>
+          <h1 className="text-sm font-semibold text-foreground">我的在行项目</h1>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">共 {projects.length} 个项目</p>
         </div>
         <div className="ml-7 inline-flex h-7 items-center rounded border border-brand/30 bg-brand-muted px-2.5 text-xs font-medium text-brand">
           全流程时间轴
@@ -84,8 +84,8 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
         </div>
       </div>
 
-      <div className="flex h-11 items-center gap-5 border-b border-slate-200 bg-white px-4">
-        <span className="text-xs font-medium text-slate-700">
+      <div className="flex h-11 items-center gap-5 border-b border-border bg-surface-2 px-4">
+        <span className="text-xs font-medium text-foreground">
           在行项目 {overview.projectCount}
         </span>
         <span className="text-xs text-red-700">阻塞 {overview.blockedCount}</span>
@@ -95,9 +95,9 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
         </div>
       </div>
 
-      <div className="flex h-9 items-center gap-5 border-b border-slate-200 bg-slate-50 px-4">
+      <div className="flex h-9 items-center gap-5 border-b border-border bg-muted px-4">
         {legend.map(({ label, Icon, className }) => (
-          <span key={label} className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+          <span key={label} className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <span className={`grid size-4 place-items-center rounded-full text-white ${className}`}>
               <Icon className="size-2.5" aria-hidden="true" />
             </span>
@@ -116,7 +116,7 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
         </div>
       ) : (
         <EmptyState
-          className="min-h-80 border-t border-slate-200 bg-white"
+          className="min-h-80 border-t border-border bg-surface-2"
           title={overview.projectCount > 0 ? "当前筛选下暂无项目" : "还没有在行项目"}
         >
           {overview.projectCount === 0 ? (

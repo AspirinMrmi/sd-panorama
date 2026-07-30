@@ -129,7 +129,7 @@ function SortableNodeRow({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       data-testid={`node-editor-row-${node.id}`}
       data-node-id={node.id}
-      className={`grid grid-cols-[32px_minmax(130px,1.2fr)_minmax(120px,1fr)_minmax(120px,1fr)_106px_106px_64px] items-center gap-2 border-b border-slate-200 bg-white px-2 py-2 ${
+      className={`grid grid-cols-[32px_minmax(130px,1.2fr)_minmax(120px,1fr)_minmax(120px,1fr)_106px_106px_64px] items-center gap-2 border-b border-border bg-surface-2 px-2 py-2 ${
         isDragging ? "z-10 shadow-md" : ""
       }`}
     >
@@ -141,7 +141,7 @@ function SortableNodeRow({
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="cursor-grab rounded-md text-slate-400 active:cursor-grabbing"
+            className="cursor-grab rounded-md text-muted-foreground active:cursor-grabbing"
             aria-label={`拖动排序：${node.name}`}
             {...attributes}
             {...listeners}
@@ -196,7 +196,7 @@ function SortableNodeRow({
         }
         className="h-8 rounded-md"
       />
-      <label className="flex items-center gap-1.5 whitespace-nowrap text-[11px] text-slate-600">
+      <label className="flex items-center gap-1.5 whitespace-nowrap text-[11px] text-muted-foreground">
         <input
           type="checkbox"
           checked={values.requiresSdFollowUp}
@@ -207,11 +207,11 @@ function SortableNodeRow({
               requiresSdFollowUp: event.target.checked,
             }))
           }
-          className="size-4 rounded border-slate-300"
+          className="size-4 rounded border-border"
         />
         需要 SD 跟进
       </label>
-      <label className="flex items-center gap-1.5 whitespace-nowrap text-[11px] text-slate-600">
+      <label className="flex items-center gap-1.5 whitespace-nowrap text-[11px] text-muted-foreground">
         <input
           type="checkbox"
           checked={values.contextOnly}
@@ -222,7 +222,7 @@ function SortableNodeRow({
               contextOnly: event.target.checked,
             }))
           }
-          className="size-4 rounded border-slate-300"
+          className="size-4 rounded border-border"
         />
         仅作为上下文
       </label>
@@ -506,11 +506,11 @@ export function NodeEditor({
     <TooltipProvider>
       <div className="space-y-3">
         {readOnly ? (
-          <p className="border-b border-slate-200 pb-3 text-xs text-slate-400">
+          <p className="border-b border-border pb-3 text-xs text-muted-foreground">
             仅可查看，无编辑权限
           </p>
         ) : (
-          <div className="flex gap-2 border-b border-slate-200 pb-3">
+          <div className="flex gap-2 border-b border-border pb-3">
             <Input
               aria-label="新节点名称"
               value={newNodeName}
@@ -538,9 +538,9 @@ export function NodeEditor({
           </div>
         )}
 
-        <div className="overflow-x-auto border border-slate-200">
+        <div className="overflow-x-auto border border-border">
           <div className="min-w-[850px]">
-            <div className="grid h-8 grid-cols-[32px_minmax(130px,1.2fr)_minmax(120px,1fr)_minmax(120px,1fr)_106px_106px_64px] items-center gap-2 border-b border-slate-200 bg-slate-50 px-2 text-[10px] font-semibold text-slate-500">
+            <div className="grid h-8 grid-cols-[32px_minmax(130px,1.2fr)_minmax(120px,1fr)_minmax(120px,1fr)_106px_106px_64px] items-center gap-2 border-b border-border bg-muted px-2 text-[10px] font-semibold text-muted-foreground">
               <span />
               <span>节点名称</span>
               <span>内部责任人</span>
@@ -574,7 +574,7 @@ export function NodeEditor({
                 </SortableContext>
               </DndContext>
             ) : (
-              <p className="py-10 text-center text-xs text-slate-400">
+              <p className="py-10 text-center text-xs text-muted-foreground">
                 暂无节点，可从上方新增
               </p>
             )}

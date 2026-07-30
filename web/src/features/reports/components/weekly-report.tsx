@@ -19,11 +19,11 @@ type WeeklyReportProps = {
  * - 标题仅比正文略大（h1=16px / h2、h3=14px 且加粗），避免出现"标题过大、字号超出主体"的失衡。
  */
 const PROSE_CLASS =
-  "prose prose-sm max-w-none rounded-lg border border-slate-200 bg-white p-4 " +
-  "text-slate-700 " +
-  "prose-headings:mt-3 prose-headings:mb-1.5 prose-headings:font-semibold prose-headings:text-slate-800 " +
+  "prose prose-sm max-w-none rounded-lg border border-border bg-surface-2 p-4 " +
+  "text-foreground " +
+  "prose-headings:mt-3 prose-headings:mb-1.5 prose-headings:font-semibold prose-headings:text-foreground " +
   "prose-h1:text-base prose-h2:text-sm prose-h3:text-sm " +
-  "prose-p:text-slate-700 prose-li:text-slate-700 prose-strong:text-slate-800 " +
+  "prose-p:text-foreground prose-li:text-foreground prose-strong:text-foreground " +
   "prose-pre:bg-slate-900 prose-pre:text-slate-100 prose-pre:text-xs " +
   "prose-a:text-brand prose-th:text-left prose-table:text-sm";
 
@@ -95,11 +95,11 @@ export function WeeklyReport({ hasSubordinates }: WeeklyReportProps) {
   }
 
   return (
-    <article className="rounded-lg border border-slate-200 bg-white p-5">
+    <article className="rounded-lg border border-border bg-surface-2 p-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-sm font-semibold text-slate-800">本周团队周报</h2>
-          <p className="mt-0.5 text-[11px] text-slate-500">
+          <h2 className="text-sm font-semibold text-foreground">本周团队周报</h2>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
             基于团队在行项目与异常统计，由大模型一键生成
           </p>
         </div>
@@ -124,7 +124,7 @@ export function WeeklyReport({ hasSubordinates }: WeeklyReportProps) {
 
       {!report && !error && !isPending ? (
         <EmptyState
-          className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50"
+          className="mt-6 rounded-lg border border-dashed border-border bg-muted"
           title={
             hasSubordinates
               ? "点击右上角「生成本周周报」即可一键生成"
@@ -136,7 +136,7 @@ export function WeeklyReport({ hasSubordinates }: WeeklyReportProps) {
       {report ? (
         <div className="mt-4">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-muted-foreground">
               统计区间：{weekLabel}
             </span>
             <div className="flex items-center gap-3">

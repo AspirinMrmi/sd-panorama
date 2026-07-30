@@ -34,10 +34,10 @@ export function TeamMemberTable({
     <section aria-labelledby="team-member-list-title">
       <div className="mb-4 flex items-center justify-between gap-4">
         <div>
-          <h2 id="team-member-list-title" className="text-base font-semibold text-slate-900">
+          <h2 id="team-member-list-title" className="text-base font-semibold text-foreground">
             团队成员
           </h2>
-          <p className="mt-1 text-sm text-slate-600">共 {users.length} 个账号</p>
+          <p className="mt-1 text-sm text-muted-foreground">共 {users.length} 个账号</p>
         </div>
         <TeamMemberDialog
           action={actions.createUser}
@@ -45,7 +45,7 @@ export function TeamMemberTable({
           actorRole={actorRole}
         />
       </div>
-      <div className="overflow-hidden rounded-md border border-slate-200 bg-white">
+      <div className="overflow-hidden rounded-md border border-border bg-surface-2">
         <Table>
           <TableHeader>
             <TableRow>
@@ -61,7 +61,7 @@ export function TeamMemberTable({
               return (
                 <TableRow key={user.id}>
                   <TableCell className="font-medium">{user.name}</TableCell>
-                  <TableCell className="font-mono text-xs text-slate-600">{user.login}</TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">{user.login}</TableCell>
                   <TableCell>
                     <RoleBadge role={user.role} />
                   </TableCell>

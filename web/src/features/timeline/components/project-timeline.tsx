@@ -175,10 +175,10 @@ export function ProjectTimeline({
         data-completion-prompt-project-id={
           completionPrompt?.projectId ?? undefined
         }
-        className="grid min-w-[1180px] grid-cols-[240px_minmax(960px,1fr)] bg-white"
+        className="grid min-w-[1180px] grid-cols-[240px_minmax(960px,1fr)] bg-surface-2"
       >
-        <aside className="sticky left-0 z-20 border-r border-slate-200 bg-white shadow-[4px_0_10px_rgba(15,23,42,0.04)]">
-          <div className="flex h-12 items-center border-b border-slate-200 bg-slate-50 px-4 text-[11px] font-semibold text-slate-500">
+        <aside className="sticky left-0 z-20 border-r border-border bg-surface-2 shadow-[4px_0_10px_rgba(15,23,42,0.04)]">
+          <div className="flex h-12 items-center border-b border-border bg-muted px-4 text-[11px] font-semibold text-muted-foreground">
             项目 / 负责人
           </div>
           {timelineProjects.map((project) => (
@@ -201,11 +201,11 @@ export function ProjectTimeline({
 
         <section className="overflow-x-auto" aria-label="项目完整节点时间轴">
           <div className="min-w-max">
-            <div className="flex h-12 border-b border-slate-200 bg-slate-50">
+            <div className="flex h-12 border-b border-border bg-muted">
               {Array.from({ length: slotCount }).map((_, index) => (
                 <div
                   key={index}
-                  className="flex w-40 shrink-0 items-center justify-center border-r border-slate-200/70 text-[11px] font-medium text-slate-500"
+                  className="flex w-40 shrink-0 items-center justify-center border-r border-border/70 text-[11px] font-medium text-muted-foreground"
                 >
                   节点 {index + 1}
                 </div>

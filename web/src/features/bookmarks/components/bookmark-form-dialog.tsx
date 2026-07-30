@@ -160,7 +160,7 @@ export function BookmarkFormDialog({
               </SelectContent>
             </Select>
             {categories.length === 0 ? (
-              <p className="text-xs text-slate-400">请先在左侧新建一个分类</p>
+              <p className="text-xs text-muted-foreground">请先在左侧新建一个分类</p>
             ) : null}
           </div>
           <div className="space-y-2">

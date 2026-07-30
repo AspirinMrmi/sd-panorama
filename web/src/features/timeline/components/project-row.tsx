@@ -39,7 +39,7 @@ export function ProjectCell({
   return (
     <div
       data-testid={`project-cell-${project.id}`}
-      className="h-36 border-b border-slate-200 px-4 py-4"
+      className="h-36 border-b border-border px-4 py-4"
     >
       <ProjectDrawer
         project={project}
@@ -47,13 +47,13 @@ export function ProjectCell({
         canEdit={canEdit}
         onProjectChanged={onProjectChanged}
       />
-      <p className="mt-1 truncate text-[11px] leading-4 text-slate-500">
+      <p className="mt-1 truncate text-[11px] leading-4 text-muted-foreground">
         客户：{project.customer}
       </p>
-      <p className="truncate text-[11px] leading-4 text-slate-500">
+      <p className="truncate text-[11px] leading-4 text-muted-foreground">
         负责人：{project.owner.name}
       </p>
-      <p className="truncate text-[11px] leading-4 text-slate-400">
+      <p className="truncate text-[11px] leading-4 text-muted-foreground">
         更新于 {formatUpdatedAt(project.updatedAt)}
       </p>
       {blockedCount > 0 && (
@@ -98,11 +98,11 @@ export function ProjectRow({
   const progressWidth = Math.max(completedNodeCount - 1, 0) * 160;
 
   return (
-    <div className="relative flex h-36 min-w-max border-b border-slate-200 bg-white">
+    <div className="relative flex h-36 min-w-max border-b border-border bg-surface-2">
       {project.nodes.length > 1 && (
         <>
           <span
-            className="absolute left-20 top-[76px] h-0.5 bg-slate-200"
+            className="absolute left-20 top-[76px] h-0.5 bg-border"
             style={{ width: Math.max(project.nodes.length - 1, 0) * 160 }}
           />
           <span

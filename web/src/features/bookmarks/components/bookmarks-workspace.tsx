@@ -69,19 +69,19 @@ export function BookmarksWorkspace({
   }
 
   return (
-    <div className="flex min-h-full flex-col bg-slate-100">
-      <div className="flex h-14 items-center border-b border-slate-200 bg-white px-5">
+    <div className="flex min-h-full flex-col bg-surface-1">
+      <div className="flex h-14 items-center border-b border-border bg-surface-2 px-5">
         <div>
-          <h1 className="text-sm font-semibold text-slate-800">常用网站</h1>
-          <p className="mt-0.5 text-[11px] text-slate-500">
+          <h1 className="text-sm font-semibold text-foreground">常用网站</h1>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
             收录团队常用网站，按分类整理 · 共 {allBookmarks.length} 个网站
           </p>
         </div>
       </div>
 
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-56 shrink-0 flex-col border-r border-slate-200 bg-white p-3">
-          <p className="px-2 pb-2 text-[11px] font-medium tracking-wide text-slate-400">
+        <aside className="flex w-56 shrink-0 flex-col border-r border-border bg-surface-2 p-3">
+          <p className="px-2 pb-2 text-[11px] font-medium tracking-wide text-muted-foreground">
             分类
           </p>
           <div className="flex-1 space-y-0.5 overflow-y-auto">
@@ -92,11 +92,11 @@ export function BookmarksWorkspace({
                 "flex w-full items-center justify-between rounded-md px-3 py-2 text-[13px]",
                 selected === "all"
                   ? "bg-brand-muted font-semibold text-brand"
-                  : "text-slate-600 hover:bg-slate-100",
+                  : "text-muted-foreground hover:bg-surface-1",
               )}
             >
               <span>全部</span>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] text-muted-foreground">
                 {allBookmarks.length}
               </span>
             </button>
@@ -107,7 +107,7 @@ export function BookmarksWorkspace({
                   "group flex items-center justify-between rounded-md px-3 py-2 text-[13px]",
                   selected === cat.id
                     ? "bg-brand-muted font-semibold text-brand"
-                    : "text-slate-600 hover:bg-slate-100",
+                    : "text-muted-foreground hover:bg-surface-1",
                 )}
               >
                 <button
@@ -118,7 +118,7 @@ export function BookmarksWorkspace({
                   {cat.name}
                 </button>
                 <span className="flex shrink-0 items-center gap-1">
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-muted-foreground">
                     {cat.bookmarks.length}
                   </span>
                   <span className="hidden gap-0.5 group-hover:flex">
@@ -130,7 +130,7 @@ export function BookmarksWorkspace({
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="size-6 text-slate-400 hover:text-slate-700"
+                          className="size-6 text-muted-foreground hover:text-foreground"
                           aria-label={`重命名分类 ${cat.name}`}
                         >
                           <Pencil className="size-3" aria-hidden="true" />
@@ -141,7 +141,7 @@ export function BookmarksWorkspace({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="size-6 text-slate-400 hover:text-red-600"
+                      className="size-6 text-muted-foreground hover:text-red-600"
                       aria-label={`删除分类 ${cat.name}`}
                       onClick={() =>
                         setDeleteTarget({
@@ -159,7 +159,7 @@ export function BookmarksWorkspace({
               </div>
             ))}
             {categories.length === 0 ? (
-              <p className="px-3 py-2 text-xs text-slate-400">
+              <p className="px-3 py-2 text-xs text-muted-foreground">
                 暂无分类，先新建一个
               </p>
             ) : null}
@@ -171,7 +171,7 @@ export function BookmarksWorkspace({
 
         <div className="min-w-0 flex-1 overflow-y-auto p-5">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-medium text-slate-700">
+            <h2 className="text-sm font-medium text-foreground">
               {selectedCategory ? selectedCategory.name : "全部网站"}
             </h2>
             {categories.length > 0 ? (
@@ -189,7 +189,7 @@ export function BookmarksWorkspace({
                 return (
                   <article
                     key={bm.id}
-                    className="group flex flex-col rounded-lg border border-slate-200 bg-white p-4"
+                    className="group flex flex-col rounded-lg border border-border bg-surface-2 p-4"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
@@ -197,11 +197,11 @@ export function BookmarksWorkspace({
                           <Globe className="size-4" aria-hidden="true" />
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-slate-900">
+                          <p className="truncate text-sm font-medium text-foreground">
                             {bm.name}
                           </p>
                           {cat ? (
-                            <p className="text-[11px] text-slate-400">
+                            <p className="text-[11px] text-muted-foreground">
                               {cat.name}
                             </p>
                           ) : null}
@@ -216,7 +216,7 @@ export function BookmarksWorkspace({
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="size-7 text-slate-400 hover:text-slate-700"
+                              className="size-7 text-muted-foreground hover:text-foreground"
                               aria-label={`编辑网站 ${bm.name}`}
                             >
                               <Pencil
@@ -230,7 +230,7 @@ export function BookmarksWorkspace({
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="size-7 text-slate-400 hover:text-red-600"
+                          className="size-7 text-muted-foreground hover:text-red-600"
                           aria-label={`删除网站 ${bm.name}`}
                           onClick={() =>
                             setDeleteTarget({
@@ -245,7 +245,7 @@ export function BookmarksWorkspace({
                       </div>
                     </div>
                     {bm.description ? (
-                      <p className="mt-2 line-clamp-2 text-xs text-slate-500">
+                      <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
                         {bm.description}
                       </p>
                     ) : null}

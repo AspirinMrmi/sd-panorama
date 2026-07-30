@@ -24,10 +24,10 @@ function MemberRow({
   actions: TeamUserActions;
 }) {
   return (
-    <li className="flex items-center justify-between gap-3 rounded-md px-3 py-2 hover:bg-slate-50">
+    <li className="flex items-center justify-between gap-3 rounded-md px-3 py-2 hover:bg-muted">
       <div className="min-w-0">
-        <p className="truncate text-sm font-medium text-slate-900">{user.name}</p>
-        <p className="truncate font-mono text-xs text-slate-500">{user.login}</p>
+        <p className="truncate text-sm font-medium text-foreground">{user.name}</p>
+        <p className="truncate font-mono text-xs text-muted-foreground">{user.login}</p>
       </div>
       <div className="flex shrink-0 items-center gap-3">
         <MemberStatusBadge active={user.active} />
@@ -78,10 +78,10 @@ export function TeamOrgTree({
     <section aria-labelledby="team-org-tree-title">
       <div className="mb-4 flex items-center justify-between gap-4">
         <div>
-          <h2 id="team-org-tree-title" className="text-base font-semibold text-slate-900">
+          <h2 id="team-org-tree-title" className="text-base font-semibold text-foreground">
             组织架构
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-muted-foreground">
             父级为主管 / 管理员，子级为名下成员。共 {users.length} 个账号，其中 {members.length} 名成员。
           </p>
         </div>
@@ -99,14 +99,14 @@ export function TeamOrgTree({
           return (
             <article
               key={parent.id}
-              className="overflow-hidden rounded-md border border-slate-200 bg-white"
+              className="overflow-hidden rounded-md border border-border bg-surface-2"
             >
-              <header className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/60 px-4 py-3">
+              <header className="flex items-center gap-3 border-b border-border bg-muted/60 px-4 py-3">
                 <span className="flex size-8 items-center justify-center rounded-full bg-brand-muted text-sm font-semibold text-brand">
                   {parent.name.slice(0, 1)}
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900">{parent.name}</p>
+                  <p className="text-sm font-semibold text-foreground">{parent.name}</p>
                   <div className="mt-0.5">
                     <RoleBadge role={parent.role} />
                   </div>
@@ -128,7 +128,7 @@ export function TeamOrgTree({
                   ))}
                 </ul>
               ) : (
-                <p className="px-4 py-3 text-sm text-slate-400">暂无名下成员</p>
+                <p className="px-4 py-3 text-sm text-muted-foreground">暂无名下成员</p>
               )}
             </article>
           );

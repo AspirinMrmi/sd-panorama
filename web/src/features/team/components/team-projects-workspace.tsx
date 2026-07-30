@@ -120,11 +120,11 @@ export function TeamProjectsWorkspace({
   }
 
   return (
-    <div className="flex min-h-full flex-col bg-slate-100">
-      <div className="flex h-14 items-center border-b border-slate-200 bg-white px-4">
+    <div className="flex min-h-full flex-col bg-surface-1">
+      <div className="flex h-14 items-center border-b border-border bg-surface-2 px-4">
         <div>
-          <h1 className="text-sm font-semibold text-slate-800">团队在行项目</h1>
-          <p className="mt-0.5 text-[11px] text-slate-500">
+          <h1 className="text-sm font-semibold text-foreground">团队在行项目</h1>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
             {visibleGroups.length} 名成员 · {projectCount} 个项目 ·{" "}
             {exceptionCount} 个异常
           </p>
@@ -142,7 +142,7 @@ export function TeamProjectsWorkspace({
           />
         </div>
       ) : (
-        <div className="flex min-h-80 flex-1 items-center justify-center border-t border-slate-200 bg-white text-sm text-slate-500">
+        <div className="flex min-h-80 flex-1 items-center justify-center border-t border-border bg-surface-2 text-sm text-muted-foreground">
           未找到符合条件的团队成员
         </div>
       )}

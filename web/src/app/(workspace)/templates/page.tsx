@@ -7,11 +7,11 @@ export default async function TemplatesPage() {
   const templates = await listTemplates(actor);
 
   return (
-    <div className="flex min-h-full flex-col bg-slate-100">
-      <div className="flex h-14 items-center border-b border-slate-200 bg-white px-5">
+    <div className="flex min-h-full flex-col bg-surface-1">
+      <div className="flex h-14 items-center border-b border-border bg-surface-2 px-5">
         <div>
-          <h1 className="text-sm font-semibold text-slate-800">节点模板</h1>
-          <p className="mt-0.5 text-[11px] text-slate-500">
+          <h1 className="text-sm font-semibold text-foreground">节点模板</h1>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
             查看并维护团队公共节点顺序
           </p>
         </div>

@@ -133,7 +133,7 @@ export function CompletedProjectsList({
   if (visibleProjects.length === 0) {
     return (
       <EmptyState
-        className="min-h-72 border-t border-slate-200 bg-white"
+        className="min-h-72 border-t border-border bg-surface-2"
         title="暂无已完成项目"
       />
     );
@@ -141,10 +141,10 @@ export function CompletedProjectsList({
 
   return (
     <>
-      <div className="overflow-x-auto border-y border-slate-200 bg-white">
+      <div className="overflow-x-auto border-y border-border bg-surface-2">
         <table className="w-full min-w-[900px] table-fixed text-left">
-          <thead className="bg-slate-50 text-xs font-medium text-slate-500">
-            <tr className="h-10 border-b border-slate-200">
+          <thead className="bg-muted text-xs font-medium text-muted-foreground">
+            <tr className="h-10 border-b border-border">
               <th className="w-[34%] px-5 font-medium">项目名称</th>
               <th className="w-[24%] px-4 font-medium">客户</th>
               <th className="w-[18%] px-4 font-medium">负责人</th>
@@ -156,7 +156,7 @@ export function CompletedProjectsList({
           </thead>
           <tbody className="divide-y divide-slate-200">
             {visibleProjects.map((project) => (
-              <tr key={project.id} className="h-14 text-sm text-slate-700">
+              <tr key={project.id} className="h-14 text-sm text-foreground">
                 <td className="px-5">
                   <ProjectDrawer
                     project={project}
