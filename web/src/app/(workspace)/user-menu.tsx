@@ -38,23 +38,34 @@ export function UserMenu({
   }
 
   return (
-    <div className="ml-auto">
+    <div className="shrink-0 border-t border-slate-200 p-3">
       <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
             aria-label="账户菜单"
             aria-expanded={open}
-            className="grid size-7 place-items-center rounded-full bg-brand-muted text-[11px] font-bold text-brand outline-none ring-offset-2 transition-colors hover:bg-brand hover:text-brand-fg focus-visible:ring-2 focus-visible:ring-brand"
+            className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left outline-none transition-colors hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-brand"
           >
-            {initial}
+            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-muted text-[11px] font-bold text-brand">
+              {initial}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-medium text-slate-900">
+                {displayName}
+              </span>
+              <span className="block truncate text-[11px] text-slate-500">
+                {roleLabels[role]}
+              </span>
+            </span>
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
           portalled={false}
-          align="end"
-          sideOffset={0}
-          className="w-52 pt-2"
+          align="start"
+          side="top"
+          sideOffset={4}
+          className="w-52"
         >
           <DropdownMenuLabel className="flex flex-col gap-0.5">
             <span className="text-sm font-medium text-slate-900">

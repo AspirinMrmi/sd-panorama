@@ -26,14 +26,16 @@ enum NodeStatus {
 }
 
 model Team {
-  id        String         @id @default(cuid())
-  name      String
-  timezone  String         @default("Asia/Shanghai")
-  users     User[]
-  projects  Project[]
-  templates NodeTemplate[]
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  id                 String             @id @default(cuid())
+  name               String
+  timezone           String             @default("Asia/Shanghai")
+  users              User[]
+  projects           Project[]
+  templates          NodeTemplate[]
+  bookmarkCategories BookmarkCategory[]
+  bookmarks          Bookmark[]
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
 }
 
 model User {
@@ -141,4 +143,34 @@ model AuditEvent {
   createdAt     DateTime     @default(now())
 
   @@index([projectId, createdAt])
+}
+
+model BookmarkCategory {
+  id        String       @id @default(cuid())
+  teamId    String
+  team      Team         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  name      String
+  sortOrder Int          @default(0)
+  bookmarks Bookmark[]
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@unique([teamId, name])
+  @@index([teamId])
+}
+
+model Bookmark {
+  id          String           @id @default(cuid())
+  teamId      String
+  team        Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  categoryId  String
+  category    BookmarkCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name        String
+  url         String
+  description String?
+  sortOrder   Int              @default(0)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([teamId, categoryId])
 }

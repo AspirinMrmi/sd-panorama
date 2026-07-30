@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
 
 export type WorkspaceNavigationItem = {
   label: string;
@@ -10,13 +11,28 @@ export type WorkspaceNavigationItem = {
 
 export function WorkspaceNavigation({
   items,
+  groupLabel,
+  grow = false,
 }: {
   items: WorkspaceNavigationItem[];
+  groupLabel?: string;
+  grow?: boolean;
 }) {
   const pathname = usePathname();
 
   return (
-    <nav className="ml-10 flex h-full items-center gap-7" aria-label="工作台主导航">
+    <nav
+      className={cn(
+        "flex flex-col gap-1 px-3 py-3",
+        grow ? "min-h-0 flex-1" : "shrink-0",
+      )}
+      aria-label={groupLabel ?? "工作台主导航"}
+    >
+      {groupLabel ? (
+        <p className="px-3 pb-1 text-[11px] font-medium tracking-wide text-slate-400">
+          {groupLabel}
+        </p>
+      ) : null}
       {items.map((item) => {
         const active =
           pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -27,8 +43,8 @@ export function WorkspaceNavigation({
             aria-current={active ? "page" : undefined}
             className={
               active
-                ? "flex h-full items-center border-b-2 border-brand text-[13px] font-semibold text-brand"
-                : "flex h-full items-center border-b-2 border-transparent text-[13px] text-slate-500 hover:text-slate-800"
+                ? "flex items-center rounded-md bg-brand-muted px-3 py-2 text-[13px] font-semibold text-brand"
+                : "flex items-center rounded-md px-3 py-2 text-[13px] text-slate-500 hover:bg-slate-100 hover:text-slate-800"
             }
           >
             {item.label}

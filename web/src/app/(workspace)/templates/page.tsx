@@ -7,14 +7,18 @@ export default async function TemplatesPage() {
   const templates = await listTemplates(actor);
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-8 py-8">
-      <div className="mb-6 flex items-end justify-between gap-4 border-b border-slate-200 pb-4">
+    <div className="flex min-h-full flex-col bg-slate-100">
+      <div className="flex h-14 items-center border-b border-slate-200 bg-white px-5">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">节点模板</h1>
-          <p className="mt-1 text-sm text-slate-600">查看并维护团队公共节点顺序。</p>
+          <h1 className="text-sm font-semibold text-slate-800">节点模板</h1>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            查看并维护团队公共节点顺序
+          </p>
         </div>
       </div>
-      <TemplateList role={actor.role} templates={templates} />
-    </main>
+      <div className="min-h-0 flex-1 overflow-y-auto p-5">
+        <TemplateList role={actor.role} templates={templates} />
+      </div>
+    </div>
   );
 }

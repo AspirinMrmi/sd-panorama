@@ -8,17 +8,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { TeamMemberDialog } from "./team-member-dialog";
 import {
   MemberRowActions,
   defaultActions,
   type TeamUserActions,
 } from "./member-row-actions";
+import { RoleBadge, MemberStatusBadge } from "./member-badges";
 import type { TeamUser } from "@/features/team/server/user-service";
 import type { Actor } from "@/lib/authorization";
-
-const roleLabels = { MEMBER: "成员", SUPERVISOR: "主管", ADMIN: "管理员" } as const;
 
 export function TeamMemberTable({
   actorId,
@@ -64,11 +62,11 @@ export function TeamMemberTable({
                 <TableRow key={user.id}>
                   <TableCell className="font-medium">{user.name}</TableCell>
                   <TableCell className="font-mono text-xs text-slate-600">{user.login}</TableCell>
-                  <TableCell>{roleLabels[user.role]}</TableCell>
                   <TableCell>
-                    <Badge variant={user.active ? "secondary" : "outline"}>
-                      {user.active ? "已启用" : "已停用"}
-                    </Badge>
+                    <RoleBadge role={user.role} />
+                  </TableCell>
+                  <TableCell>
+                    <MemberStatusBadge active={user.active} />
                   </TableCell>
                   <TableCell>
                     <MemberRowActions

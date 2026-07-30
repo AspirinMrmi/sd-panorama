@@ -8,6 +8,7 @@ import {
 } from "@/features/projects/server/project-queries";
 import { ProjectTimeline } from "@/features/timeline/components/project-timeline";
 import { requireUser } from "@/lib/authorization";
+import { EmptyState } from "@/components/empty-state";
 
 const legend = [
   { label: "已完成", Icon: Check, className: "bg-emerald-600" },
@@ -114,14 +115,14 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
           />
         </div>
       ) : (
-        <div className="flex min-h-80 flex-1 flex-col items-center justify-center border-t border-slate-200 bg-white">
-          <p className="mb-4 text-sm font-medium text-slate-600">
-            {overview.projectCount > 0 ? "当前筛选下暂无项目" : "还没有在行项目"}
-          </p>
+        <EmptyState
+          className="min-h-80 border-t border-slate-200 bg-white"
+          title={overview.projectCount > 0 ? "当前筛选下暂无项目" : "还没有在行项目"}
+        >
           {overview.projectCount === 0 ? (
             <NewProjectDialog templates={templates} />
           ) : null}
-        </div>
+        </EmptyState>
       )}
     </div>
   );

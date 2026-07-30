@@ -21,18 +21,28 @@ export default async function TeamPage() {
     .map((user) => ({ id: user.id, name: user.name }));
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-8 py-8">
-      <header className="mb-6 border-b border-slate-200 pb-4">
-        <h1 className="text-xl font-semibold text-slate-900">
-          {actor.role === "ADMIN" ? "团队管理 · 组织架构" : "团队管理"}
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">维护当前团队的账号、角色与启停状态。</p>
-      </header>
-      {actor.role === "ADMIN" ? (
-        <TeamOrgTree actorId={actor.id} users={users} managers={managers} />
-      ) : (
-        <TeamMemberTable actorId={actor.id} actorRole={actor.role} users={users} />
-      )}
-    </main>
+    <div className="flex min-h-full flex-col bg-slate-100">
+      <div className="flex h-14 items-center border-b border-slate-200 bg-white px-5">
+        <div>
+          <h1 className="text-sm font-semibold text-slate-800">
+            {actor.role === "ADMIN" ? "团队管理 · 组织架构" : "团队管理"}
+          </h1>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            维护当前团队的账号、角色与启停状态
+          </p>
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-5">
+        {actor.role === "ADMIN" ? (
+          <TeamOrgTree actorId={actor.id} users={users} managers={managers} />
+        ) : (
+          <TeamMemberTable
+            actorId={actor.id}
+            actorRole={actor.role}
+            users={users}
+          />
+        )}
+      </div>
+    </div>
   );
 }
