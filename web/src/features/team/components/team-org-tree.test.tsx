@@ -5,7 +5,7 @@ import { TeamOrgTree } from "./team-org-tree";
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
-const base = { createdAt: new Date(), updatedAt: new Date() };
+const base = { createdAt: new Date(), updatedAt: new Date(), departmentId: null };
 const adminSelf = {
   id: "admin-1", name: "当前管理员", login: "admin", role: "ADMIN" as const,
   active: true, managerId: null, ...base,
@@ -43,7 +43,8 @@ describe("TeamOrgTree", () => {
       <TeamOrgTree
         actorId="admin-1"
         users={[adminSelf, supervisor, memberUnder, unassigned]}
-        managers={[{ id: "sup-1", name: "李主管" }, { id: "admin-1", name: "当前管理员" }]}
+        managers={[{ id: "sup-1", name: "李主管" }]}
+        departments={[]}
         actions={actions()}
       />,
     );
@@ -66,7 +67,8 @@ describe("TeamOrgTree", () => {
       <TeamOrgTree
         actorId="admin-1"
         users={[adminSelf, supervisor, memberUnder]}
-        managers={[{ id: "sup-1", name: "李主管" }, { id: "admin-1", name: "当前管理员" }]}
+        managers={[{ id: "sup-1", name: "李主管" }]}
+        departments={[]}
         actions={actions()}
       />,
     );

@@ -32,10 +32,24 @@ model Team {
   users              User[]
   projects           Project[]
   templates          NodeTemplate[]
+  departments        Department[]
   bookmarkCategories BookmarkCategory[]
   bookmarks          Bookmark[]
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
+}
+
+model Department {
+  id        String   @id @default(cuid())
+  name      String
+  teamId    String
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  users     User[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([teamId, name])
+  @@index([teamId])
 }
 
 model User {
@@ -49,6 +63,8 @@ model User {
   sortOrder        Int           @default(0)
   teamId           String
   team             Team          @relation(fields: [teamId], references: [id])
+  departmentId     String?
+  department       Department?   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   managerId        String?
   manager          User?         @relation("UserManager", fields: [managerId], references: [id])
   subordinates      User[]        @relation("UserManager")

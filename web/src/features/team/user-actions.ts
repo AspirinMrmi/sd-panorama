@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import {
+  assignSupervisorDepartment,
   createUser,
   deleteUser,
   reorderTeamUsers,
@@ -14,6 +15,7 @@ import {
   type UserServiceErrorCode,
 } from "@/features/team/server/user-service";
 import {
+  assignDepartmentSchema,
   createUserSchema,
   deleteUserSchema,
   reorderTeamUsersSchema,
@@ -21,6 +23,7 @@ import {
   setUserActiveSchema,
   updateUserManagerSchema,
   updateUserRoleSchema,
+  type AssignDepartmentInput,
   type CreateUserInput,
   type DeleteUserInput,
   type ReorderUsersInput,
@@ -64,6 +67,9 @@ export type DeleteUserAction = (
 export type UpdateUserManagerAction = (
   input: UpdateUserManagerInput,
 ) => Promise<UserActionResult>;
+export type AssignDepartmentAction = (
+  input: AssignDepartmentInput,
+) => Promise<UserActionResult>;
 
 const errorMessages: Record<UserActionErrorCode, string> = {
   LOGIN_EXISTS: "登录账号已存在",
@@ -73,7 +79,9 @@ const errorMessages: Record<UserActionErrorCode, string> = {
   CANNOT_DELETE_SELF: "不能删除当前登录账号",
   LAST_ACTIVE_ADMIN: "团队必须至少保留一个启用中的管理员",
   CANNOT_MANAGE_ADMIN: "无权操作管理员账号",
-  INVALID_MANAGER: "成员只能归属启用中的主管或管理员",
+  INVALID_MANAGER: "成员只能归属启用中且已设部门的主管",
+  DEPARTMENT_REQUIRED: "主管必须指定部门",
+  MANAGER_REQUIRED: "成员必须指定直属主管",
   USER_VERSION_CONFLICT: "成员信息已被更新，请刷新后重试",
   INVALID_ORDER: "成员顺序不合法",
   UNAUTHENTICATED: "登录状态已失效，请重新登录",
@@ -135,7 +143,29 @@ export const updateUserRoleAction: UpdateUserRoleAction = async (input) => {
         message: errorMessages.VALIDATION_ERROR,
       };
     }
-    return success(await updateUserRole(actor, parsed.data.userId, parsed.data.role));
+    return success(
+      await updateUserRole(actor, parsed.data.userId, parsed.data.role, {
+        departmentId: parsed.data.departmentId,
+        managerId: parsed.data.managerId,
+      }),
+    );
+  } catch (error) {
+    return failure(error);
+  }
+};
+
+export const assignSupervisorDepartmentAction: AssignDepartmentAction = async (input) => {
+  try {
+    const actor = await requireUser();
+    const parsed = assignDepartmentSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        code: "VALIDATION_ERROR",
+        message: errorMessages.VALIDATION_ERROR,
+      };
+    }
+    return success(await assignSupervisorDepartment(actor, parsed.data));
   } catch (error) {
     return failure(error);
   }

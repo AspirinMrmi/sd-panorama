@@ -21,6 +21,7 @@ const users = [
     role: "ADMIN" as const,
     active: true,
     managerId: null,
+    departmentId: null,
     createdAt: new Date("2026-07-22T08:00:00.000Z"),
     updatedAt: new Date("2026-07-22T08:00:00.000Z"),
   },
@@ -31,10 +32,13 @@ const users = [
     role: "MEMBER" as const,
     active: true,
     managerId: null,
+    departmentId: null,
     createdAt: new Date("2026-07-22T08:00:00.000Z"),
     updatedAt: new Date("2026-07-22T08:00:00.000Z"),
   },
 ];
+
+const departments = [{ id: "dept-1", name: "一部" }];
 
 function actions(overrides: Partial<TeamUserActions> = {}): TeamUserActions {
   return {
@@ -80,7 +84,15 @@ describe("TeamMemberTable", () => {
   it("creates a member through an accessible dialog and refreshes", async () => {
     const user = userEvent.setup();
     const teamActions = actions();
-    render(<TeamMemberTable actorId="admin-1" actorRole="ADMIN" users={users} actions={teamActions} />);
+    render(
+      <TeamMemberTable
+        actorId="admin-1"
+        actorRole="ADMIN"
+        users={users}
+        actions={teamActions}
+        departments={departments}
+      />,
+    );
 
     await user.click(screen.getByRole("button", { name: "新增成员" }));
     const dialog = screen.getByRole("dialog", { name: "新增成员" });
@@ -89,6 +101,8 @@ describe("TeamMemberTable", () => {
     await user.type(within(dialog).getByLabelText("初始密码"), "ChangeMe123!");
     await user.click(within(dialog).getByLabelText("角色"));
     await user.click(screen.getByRole("option", { name: "主管" }));
+    await user.click(within(dialog).getByLabelText("所属部门"));
+    await user.click(screen.getByRole("option", { name: "一部" }));
     await user.click(within(dialog).getByRole("button", { name: "创建账号" }));
 
     await waitFor(() =>
@@ -97,6 +111,7 @@ describe("TeamMemberTable", () => {
         login: "lin.yue",
         password: "ChangeMe123!",
         role: "SUPERVISOR",
+        departmentId: "dept-1",
       }),
     );
     expect(refresh).toHaveBeenCalled();
@@ -125,17 +140,28 @@ describe("TeamMemberTable", () => {
   it("changes a role and resets a password through member dialogs", async () => {
     const user = userEvent.setup();
     const teamActions = actions();
-    render(<TeamMemberTable actorId="admin-1" actorRole="ADMIN" users={users} actions={teamActions} />);
+    render(
+      <TeamMemberTable
+        actorId="admin-1"
+        actorRole="ADMIN"
+        users={users}
+        actions={teamActions}
+        departments={departments}
+      />,
+    );
 
     const memberRow = screen.getByRole("row", { name: /王明/ });
     await user.click(within(memberRow).getByRole("button", { name: "修改王明的角色" }));
     await user.click(screen.getByLabelText("新角色"));
     await user.click(screen.getByRole("option", { name: "主管" }));
+    await user.click(screen.getByLabelText("所属部门"));
+    await user.click(screen.getByRole("option", { name: "一部" }));
     await user.click(screen.getByRole("button", { name: "保存角色" }));
     await waitFor(() =>
       expect(teamActions.updateUserRole).toHaveBeenCalledWith({
         userId: "member-1",
         role: "SUPERVISOR",
+        departmentId: "dept-1",
       }),
     );
 

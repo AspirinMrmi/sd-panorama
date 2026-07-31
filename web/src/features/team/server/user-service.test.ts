@@ -3,6 +3,7 @@ import type { Role } from "@/generated/prisma/enums";
 import { AuthorizationError } from "@/lib/authorization";
 import type { Actor } from "@/lib/authorization";
 import {
+  assignSupervisorDepartment,
   createUser,
   deleteUser,
   listTeamUsers,
@@ -22,6 +23,7 @@ type StoredUser = {
   role: Role;
   active: boolean;
   managerId: string | null;
+  departmentId: string | null;
   sessionVersion: number;
   sortOrder: number;
   teamId: string;
@@ -30,8 +32,21 @@ type StoredUser = {
   updatedAt: Date;
 };
 
+type StoredDepartment = {
+  id: string;
+  name: string;
+  teamId: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 const { state, transaction, dbMock } = vi.hoisted(() => {
-  const state = { users: [] as StoredUser[], nextId: 1 };
+  const state = {
+    users: [] as StoredUser[],
+    departments: [] as StoredDepartment[],
+    nextId: 1,
+    nextDeptId: 1,
+  };
   const safeSelect = (user: StoredUser, select?: Record<string, boolean>) => {
     if (!select) return { ...user };
     return Object.fromEntries(
@@ -48,15 +63,37 @@ const { state, transaction, dbMock } = vi.hoisted(() => {
       if (
         value &&
         typeof value === "object" &&
+        !Array.isArray(value)
+      ) {
+        if ("in" in value && Array.isArray((value as { in: unknown }).in)) {
+          return ((value as { in: unknown[] }).in as unknown[]).includes(
+            user[key as keyof StoredUser],
+          );
+        }
+        if ("not" in value) {
+          return user[key as keyof StoredUser] !== (value as { not: unknown }).not;
+        }
+      }
+      return user[key as keyof StoredUser] === value;
+    });
+
+  const deptMatches = (
+    department: StoredDepartment,
+    where: Record<string, unknown>,
+  ): boolean =>
+    Object.entries(where).every(([key, value]) => {
+      if (
+        value &&
+        typeof value === "object" &&
         !Array.isArray(value) &&
         "in" in value &&
         Array.isArray((value as { in: unknown }).in)
       ) {
         return ((value as { in: unknown[] }).in as unknown[]).includes(
-          user[key as keyof StoredUser],
+          department[key as keyof StoredDepartment],
         );
       }
-      return user[key as keyof StoredUser] === value;
+      return department[key as keyof StoredDepartment] === value;
     });
 
   const transaction = {
@@ -82,6 +119,8 @@ const { state, transaction, dbMock } = vi.hoisted(() => {
           id: `user-${state.nextId++}`,
           active: true,
           sessionVersion: 0,
+          sortOrder: 0,
+          departmentId: null,
           deletedAt: null,
           createdAt: now,
           updatedAt: now,
@@ -114,12 +153,71 @@ const { state, transaction, dbMock } = vi.hoisted(() => {
         return { count: 1 };
       }),
     },
+    department: {
+      findFirst: vi.fn(async ({ where, select }) => {
+        const department = state.departments.find((candidate) =>
+          deptMatches(candidate, where),
+        );
+        if (!department) return null;
+        if (!select) return { ...department };
+        return Object.fromEntries(
+          Object.entries(select)
+            .filter(([, included]) => included)
+            .map(([key]) => [key, department[key as keyof StoredDepartment]]),
+        );
+      }),
+      findMany: vi.fn(async ({ where }) =>
+        state.departments.filter((department) => deptMatches(department, where)),
+      ),
+      count: vi.fn(async ({ where }) =>
+        state.departments.filter((department) => deptMatches(department, where)).length,
+      ),
+      create: vi.fn(async ({ data }) => {
+        if (
+          state.departments.some(
+            (department) =>
+              department.teamId === data.teamId && department.name === data.name,
+          )
+        ) {
+          throw { code: "P2002", meta: { target: ["teamId", "name"] } };
+        }
+        const now = new Date("2026-07-22T08:00:00.000Z");
+        const department: StoredDepartment = {
+          id: `dept-${state.nextDeptId++}`,
+          teamId: data.teamId,
+          name: data.name,
+          createdAt: now,
+          updatedAt: now,
+        };
+        state.departments.push(department);
+        return { ...department };
+      }),
+      update: vi.fn(async ({ where, data }) => {
+        const department = state.departments.find(
+          (candidate) => candidate.id === where.id,
+        );
+        if (!department) throw new Error("missing test department");
+        Object.assign(department, data, {
+          updatedAt: new Date("2026-07-22T09:00:00.000Z"),
+        });
+        return { ...department };
+      }),
+      delete: vi.fn(async ({ where }) => {
+        const index = state.departments.findIndex(
+          (candidate) => candidate.id === where.id,
+        );
+        if (index === -1) throw new Error("missing test department");
+        const [removed] = state.departments.splice(index, 1);
+        return { ...removed };
+      }),
+    },
   };
   return {
     state,
     transaction,
     dbMock: {
       user: transaction.user,
+      department: transaction.department,
       $transaction: vi.fn(async (callback) => callback(transaction)),
     },
   };
@@ -145,6 +243,7 @@ function addUser(overrides: Partial<StoredUser> = {}) {
     role: "MEMBER",
     active: true,
     managerId: null,
+    departmentId: null,
     sessionVersion: 0,
     sortOrder: 0,
     teamId: "team-1",
@@ -157,26 +256,46 @@ function addUser(overrides: Partial<StoredUser> = {}) {
   return user;
 }
 
+function addDepartment(overrides: Partial<StoredDepartment> = {}) {
+  const now = new Date("2026-07-22T08:00:00.000Z");
+  const department: StoredDepartment = {
+    id: `dept-seed-${state.nextDeptId++}`,
+    name: "测试部门",
+    teamId: "team-1",
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+  state.departments.push(department);
+  return department;
+}
+
 describe("team user service", () => {
   beforeEach(() => {
     state.users.length = 0;
+    state.departments.length = 0;
     state.nextId = 1;
+    state.nextDeptId = 1;
     vi.clearAllMocks();
     addUser({ id: admin.id, name: "当前管理员", login: "admin", role: "ADMIN" });
   });
 
   it("creates an active team member with a bcrypt hash and returns no passwordHash", async () => {
+    addDepartment({ id: "dept-1", name: "一部" });
+    addUser({ id: "sup-1", login: "sup", role: "SUPERVISOR", departmentId: "dept-1" });
+
     const created = await createUser(admin, {
       name: "王明",
       login: "wang.ming_01",
       password: "ChangeMe123!",
       role: "MEMBER",
+      managerId: "sup-1",
     });
 
     const stored = state.users.find((user) => user.id === created.id);
     expect(stored?.passwordHash).not.toBe("ChangeMe123!");
     expect(await compare("ChangeMe123!", stored?.passwordHash ?? "")).toBe(true);
-    expect(stored).toMatchObject({ teamId: "team-1", active: true });
+    expect(stored).toMatchObject({ teamId: "team-1", active: true, managerId: "sup-1" });
     expect(created).not.toHaveProperty("passwordHash");
   });
 
@@ -249,6 +368,8 @@ describe("team user service", () => {
   });
 
   it("maps a login P2002 race to LOGIN_EXISTS", async () => {
+    addDepartment({ id: "dept-1", name: "一部" });
+    addUser({ id: "sup-1", login: "sup", role: "SUPERVISOR", departmentId: "dept-1" });
     addUser({ login: "duplicate.login" });
 
     await expect(
@@ -257,6 +378,7 @@ describe("team user service", () => {
         login: "duplicate.login",
         password: "ChangeMe123!",
         role: "MEMBER",
+        managerId: "sup-1",
       }),
     ).rejects.toEqual(new UserServiceError("LOGIN_EXISTS"));
   });
@@ -335,9 +457,12 @@ describe("team user service", () => {
   });
 
   it("updates a team member to the exact Prisma role", async () => {
+    addDepartment({ id: "dept-1", name: "一部" });
     addUser({ id: "member-1" });
 
-    const updated = await updateUserRole(admin, "member-1", "SUPERVISOR");
+    const updated = await updateUserRole(admin, "member-1", "SUPERVISOR", {
+      departmentId: "dept-1",
+    });
 
     expect(updated).toMatchObject({ id: "member-1", role: "SUPERVISOR" });
     expect(updated).not.toHaveProperty("passwordHash");
@@ -345,7 +470,12 @@ describe("team user service", () => {
     expect(state.users.find((user) => user.id === "member-1")?.sessionVersion).toBe(1);
     expect(transaction.user.updateMany).toHaveBeenCalledWith({
       where: { id: "member-1", teamId: "team-1", sessionVersion: 0 },
-      data: { role: "SUPERVISOR", sessionVersion: { increment: 1 } },
+      data: {
+        role: "SUPERVISOR",
+        managerId: null,
+        departmentId: "dept-1",
+        sessionVersion: { increment: 1 },
+      },
     });
     expect(dbMock.$transaction).toHaveBeenCalledWith(
       expect.any(Function),
@@ -517,14 +647,22 @@ describe("team user service", () => {
     });
 
     it("allows a supervisor to promote a member to supervisor", async () => {
+      addDepartment({ id: "dept-1", name: "一部" });
       const target = addUser({ id: "member-1" });
 
-      const updated = await updateUserRole(supervisor, target.id, "SUPERVISOR");
+      const updated = await updateUserRole(supervisor, target.id, "SUPERVISOR", {
+        departmentId: "dept-1",
+      });
 
       expect(updated).toMatchObject({ id: "member-1", role: "SUPERVISOR" });
       expect(transaction.user.updateMany).toHaveBeenCalledWith({
         where: { id: "member-1", teamId: "team-1", sessionVersion: 0 },
-        data: { role: "SUPERVISOR", sessionVersion: { increment: 1 } },
+        data: {
+          role: "SUPERVISOR",
+          managerId: null,
+          departmentId: "dept-1",
+          sessionVersion: { increment: 1 },
+        },
       });
     });
 
@@ -591,7 +729,8 @@ describe("team user service", () => {
     });
 
     it("lets an admin assign a new member to a supervisor", async () => {
-      addUser({ id: "sup-1", login: "sup", role: "SUPERVISOR" });
+      addDepartment({ id: "dept-1", name: "一部" });
+      addUser({ id: "sup-1", login: "sup", role: "SUPERVISOR", departmentId: "dept-1" });
       const created = await createUser(admin, {
         name: "王明",
         login: "wang.ming_02",
@@ -643,9 +782,10 @@ describe("team user service", () => {
     });
 
     it("reassigns a member to another supervisor", async () => {
+      addDepartment({ id: "dept-1", name: "一部" });
       addUser({ id: "member-1", managerId: "sup-old" });
-      addUser({ id: "sup-old", login: "supold", role: "SUPERVISOR" });
-      addUser({ id: "sup-new", login: "supnew", role: "SUPERVISOR" });
+      addUser({ id: "sup-old", login: "supold", role: "SUPERVISOR", departmentId: "dept-1" });
+      addUser({ id: "sup-new", login: "supnew", role: "SUPERVISOR", departmentId: "dept-1" });
 
       const updated = await updateUserManager(admin, "member-1", "sup-new");
 
@@ -655,16 +795,15 @@ describe("team user service", () => {
       expect(updated).toMatchObject({ id: "member-1", managerId: "sup-new" });
     });
 
-    it("clears a member's manager when given null", async () => {
+    it("refuses to clear a member's manager (members must have a supervisor)", async () => {
+      addDepartment({ id: "dept-1", name: "一部" });
       addUser({ id: "member-1", managerId: "sup-old" });
-      addUser({ id: "sup-old", login: "supold", role: "SUPERVISOR" });
+      addUser({ id: "sup-old", login: "supold", role: "SUPERVISOR", departmentId: "dept-1" });
 
-      const updated = await updateUserManager(admin, "member-1", null);
-
-      expect(state.users.find((user) => user.id === "member-1")).toMatchObject({
-        managerId: null,
-      });
-      expect(updated).toMatchObject({ managerId: null });
+      await expect(updateUserManager(admin, "member-1", null)).rejects.toEqual(
+        new UserServiceError("MANAGER_REQUIRED"),
+      );
+      expect(transaction.user.update).not.toHaveBeenCalled();
     });
 
     it("refuses to set a manager on a non-member (supervisor/admin)", async () => {
@@ -681,6 +820,152 @@ describe("team user service", () => {
         updateUserManager(admin, "member-1", "ghost"),
       ).rejects.toEqual(new UserServiceError("INVALID_MANAGER"));
       expect(transaction.user.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("department invariants", () => {
+    it("requires a department when creating a supervisor", async () => {
+      await expect(
+        createUser(admin, {
+          name: "无部门主管",
+          login: "no.dept.sup",
+          password: "ChangeMe123!",
+          role: "SUPERVISOR",
+        }),
+      ).rejects.toEqual(new UserServiceError("DEPARTMENT_REQUIRED"));
+      expect(transaction.user.create).not.toHaveBeenCalled();
+    });
+
+    it("creates a supervisor with a department and no manager", async () => {
+      addDepartment({ id: "dept-1", name: "一部" });
+      const created = await createUser(admin, {
+        name: "主管甲",
+        login: "sup.alpha",
+        password: "ChangeMe123!",
+        role: "SUPERVISOR",
+        departmentId: "dept-1",
+      });
+      expect(created).toMatchObject({
+        role: "SUPERVISOR",
+        departmentId: "dept-1",
+        managerId: null,
+      });
+    });
+
+    it("requires a manager when an admin creates a member", async () => {
+      await expect(
+        createUser(admin, {
+          name: "无主管成员",
+          login: "no.mgr.member",
+          password: "ChangeMe123!",
+          role: "MEMBER",
+        }),
+      ).rejects.toEqual(new UserServiceError("MANAGER_REQUIRED"));
+      expect(transaction.user.create).not.toHaveBeenCalled();
+    });
+
+    it("rejects a member manager without a department", async () => {
+      addUser({ id: "sup-nodept", login: "supnodept", role: "SUPERVISOR" });
+      await expect(
+        createUser(admin, {
+          name: "成员甲",
+          login: "mem.alpha",
+          password: "ChangeMe123!",
+          role: "MEMBER",
+          managerId: "sup-nodept",
+        }),
+      ).rejects.toEqual(new UserServiceError("INVALID_MANAGER"));
+    });
+
+    it("rejects an admin as a member manager", async () => {
+      addUser({ id: "admin-2", login: "admin2", role: "ADMIN" });
+      await expect(
+        createUser(admin, {
+          name: "成员乙",
+          login: "mem.beta",
+          password: "ChangeMe123!",
+          role: "MEMBER",
+          managerId: "admin-2",
+        }),
+      ).rejects.toEqual(new UserServiceError("INVALID_MANAGER"));
+    });
+
+    it("requires a department when promoting to supervisor", async () => {
+      addUser({ id: "member-1" });
+      await expect(
+        updateUserRole(admin, "member-1", "SUPERVISOR"),
+      ).rejects.toEqual(new UserServiceError("DEPARTMENT_REQUIRED"));
+      expect(transaction.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("requires a manager when demoting to member", async () => {
+      addDepartment({ id: "dept-1", name: "一部" });
+      addUser({ id: "sup-1", login: "sup", role: "SUPERVISOR", departmentId: "dept-1" });
+      await expect(
+        updateUserRole(admin, "sup-1", "MEMBER"),
+      ).rejects.toEqual(new UserServiceError("MANAGER_REQUIRED"));
+      expect(transaction.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("demotes a supervisor to a member, clearing department and setting manager", async () => {
+      addDepartment({ id: "dept-1", name: "一部" });
+      addUser({ id: "sup-old", login: "supold", role: "SUPERVISOR", departmentId: "dept-1" });
+      addUser({ id: "sup-new", login: "supnew", role: "SUPERVISOR", departmentId: "dept-1" });
+
+      const updated = await updateUserRole(admin, "sup-old", "MEMBER", {
+        managerId: "sup-new",
+      });
+
+      expect(updated).toMatchObject({ role: "MEMBER", departmentId: null, managerId: "sup-new" });
+      expect(transaction.user.updateMany).toHaveBeenCalledWith({
+        where: { id: "sup-old", teamId: "team-1", sessionVersion: 0 },
+        data: {
+          role: "MEMBER",
+          managerId: "sup-new",
+          departmentId: null,
+          sessionVersion: { increment: 1 },
+        },
+      });
+    });
+
+    it("promotes to admin, clearing both manager and department", async () => {
+      addDepartment({ id: "dept-1", name: "一部" });
+      addUser({ id: "sup-1", login: "sup", role: "SUPERVISOR", departmentId: "dept-1" });
+
+      const updated = await updateUserRole(admin, "sup-1", "ADMIN");
+
+      expect(updated).toMatchObject({ role: "ADMIN", managerId: null, departmentId: null });
+    });
+
+    it("assigns a supervisor to a different department", async () => {
+      addDepartment({ id: "dept-1", name: "一部" });
+      addDepartment({ id: "dept-2", name: "二部" });
+      addUser({ id: "sup-1", login: "sup", role: "SUPERVISOR", departmentId: "dept-1" });
+
+      const updated = await assignSupervisorDepartment(admin, {
+        userId: "sup-1",
+        departmentId: "dept-2",
+      });
+
+      expect(updated).toMatchObject({ id: "sup-1", departmentId: "dept-2" });
+      expect(state.users.find((user) => user.id === "sup-1")?.departmentId).toBe("dept-2");
+    });
+
+    it("refuses to assign a department to a non-supervisor", async () => {
+      addDepartment({ id: "dept-1", name: "一部" });
+      addUser({ id: "member-1" });
+
+      await expect(
+        assignSupervisorDepartment(admin, { userId: "member-1", departmentId: "dept-1" }),
+      ).rejects.toEqual(new UserServiceError("DEPARTMENT_REQUIRED"));
+    });
+
+    it("refuses to assign a non-existent department", async () => {
+      addUser({ id: "sup-1", login: "sup", role: "SUPERVISOR", departmentId: null });
+
+      await expect(
+        assignSupervisorDepartment(admin, { userId: "sup-1", departmentId: "ghost-dept" }),
+      ).rejects.toMatchObject({ code: "DEPARTMENT_NOT_FOUND" });
     });
   });
 });

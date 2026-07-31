@@ -181,6 +181,13 @@ export async function seedDatabase(
     create: { id: "seed-team", name: teamName },
   });
 
+  // 默认部门：主管必须归属部门，成员的部门由其主管派生。
+  const department = await db.department.upsert({
+    where: { id: "seed-department-1" },
+    update: { name: "SD 一部", teamId: team.id },
+    create: { id: "seed-department-1", name: "SD 一部", teamId: team.id },
+  });
+
   const users = await Promise.all(
     seedUsers.map((user) =>
       db.user.upsert({
@@ -215,6 +222,12 @@ export async function seedDatabase(
   await db.user.update({
     where: { id: "e2e-member-user" },
     data: { managerId: "e2e-supervisor-user" },
+  });
+
+  // 主管归属默认部门（成员的部门由其主管派生）。
+  await db.user.update({
+    where: { id: "e2e-supervisor-user" },
+    data: { departmentId: department.id },
   });
 
   const template = await db.nodeTemplate.upsert({

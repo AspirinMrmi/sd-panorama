@@ -99,7 +99,7 @@ export function ManagerAssignDialog({
         <DialogHeader>
           <DialogTitle>调整直属主管</DialogTitle>
           <DialogDescription>
-            将 {user.name} 归入某位启用中的主管或管理员名下，用于组织架构管理。
+            将 {user.name} 归入某位启用中且已设部门的主管名下。成员的部门由其主管派生。
           </DialogDescription>
         </DialogHeader>
         <form className="grid gap-4" noValidate onSubmit={handleSubmit}>
@@ -111,10 +111,9 @@ export function ManagerAssignDialog({
                 id={`member-manager-${user.id}`}
                 className="h-8 w-full"
               >
-                <SelectValue placeholder="未指派" />
+                <SelectValue placeholder="请选择直属主管" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={MANAGER_NONE}>未指派</SelectItem>
                 {managers.map((manager) => (
                   <SelectItem key={manager.id} value={manager.id}>
                     {manager.name}

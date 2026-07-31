@@ -28,10 +28,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { TeamMemberDialog } from "./team-member-dialog";
+import { TeamMemberDialog, type ManagerOption } from "./team-member-dialog";
 import {
   MemberRowActions,
   defaultActions,
+  type DepartmentOption,
   type TeamUserActions,
 } from "./member-row-actions";
 import { RoleBadge, MemberStatusBadge } from "./member-badges";
@@ -43,11 +44,15 @@ function SortableMemberRow({
   actorId,
   actorRole,
   actions,
+  departments,
+  managers,
 }: {
   user: TeamUser;
   actorId: string;
   actorRole: Actor["role"];
   actions: TeamUserActions;
+  departments: DepartmentOption[];
+  managers: ManagerOption[];
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: user.id });
@@ -89,6 +94,8 @@ function SortableMemberRow({
           actorId={actorId}
           actorRole={actorRole}
           actions={actions}
+          departments={departments}
+          managers={managers}
         />
       </TableCell>
     </TableRow>
@@ -100,11 +107,15 @@ function SortableMemberList({
   actorRole,
   users,
   actions,
+  departments,
+  managers,
 }: {
   actorId: string;
   actorRole: Actor["role"];
   users: TeamUser[];
   actions: TeamUserActions;
+  departments: DepartmentOption[];
+  managers: ManagerOption[];
 }) {
   const router = useRouter();
   // 初始顺序来自 props；拖拽时本地乐观更新。组件因 key 变化而在
@@ -164,6 +175,8 @@ function SortableMemberList({
                 actorId={actorId}
                 actorRole={actorRole}
                 actions={actions}
+                departments={departments}
+                managers={managers}
               />
             ))}
           </SortableContext>
@@ -178,11 +191,15 @@ export function TeamMemberTable({
   actorRole,
   users,
   actions = defaultActions,
+  departments = [],
+  managers = [],
 }: {
   actorId: string;
   actorRole: Actor["role"];
   users: TeamUser[];
   actions?: TeamUserActions;
+  departments?: DepartmentOption[];
+  managers?: ManagerOption[];
 }) {
   const canAssignAdmin = actorRole === "ADMIN";
   return (
@@ -201,6 +218,8 @@ export function TeamMemberTable({
           action={actions.createUser}
           canAssignAdmin={canAssignAdmin}
           actorRole={actorRole}
+          managers={managers}
+          departments={departments}
         />
       </div>
       <div className="overflow-hidden rounded-md border border-border bg-surface-2">
@@ -210,6 +229,8 @@ export function TeamMemberTable({
           actorRole={actorRole}
           users={users}
           actions={actions}
+          departments={departments}
+          managers={managers}
         />
       </div>
     </section>

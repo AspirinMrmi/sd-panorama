@@ -1,6 +1,7 @@
 import { truncates } from "bcryptjs";
 import { Role } from "@/generated/prisma/enums";
 import { z } from "zod";
+import { departmentIdSchema } from "./department-schemas";
 
 export const userIdSchema = z.string().min(1).max(100);
 
@@ -36,11 +37,20 @@ export const createUserSchema = z.object({
   password: passwordSchema,
   role: roleSchema,
   managerId: userIdSchema.optional(),
+  departmentId: departmentIdSchema.optional(),
 });
 
 export const updateUserRoleSchema = z.object({
   userId: userIdSchema,
   role: roleSchema,
+  // 角色转换时所需的上下文：晋升主管需指定部门，降级为成员需指定直属主管。
+  departmentId: departmentIdSchema.optional(),
+  managerId: userIdSchema.optional(),
+});
+
+export const assignDepartmentSchema = z.object({
+  userId: userIdSchema,
+  departmentId: departmentIdSchema,
 });
 
 export const resetPasswordSchema = z.object({
@@ -74,3 +84,4 @@ export type SetUserActiveInput = z.infer<typeof setUserActiveSchema>;
 export type DeleteUserInput = z.infer<typeof deleteUserSchema>;
 export type UpdateUserManagerInput = z.infer<typeof updateUserManagerSchema>;
 export type ReorderUsersInput = z.infer<typeof reorderTeamUsersSchema>;
+export type AssignDepartmentInput = z.infer<typeof assignDepartmentSchema>;

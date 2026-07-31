@@ -5,9 +5,11 @@ import {
   passwordSchema,
   roleSchema,
   userIdSchema,
+  type AssignDepartmentInput,
   type CreateUserInput,
   type ReorderUsersInput,
 } from "@/features/team/user-schemas";
+import { resolveDepartment } from "@/features/team/server/department-service";
 import type { Actor } from "@/lib/authorization";
 import { assertAdmin, assertTeamManager } from "@/lib/authorization";
 
@@ -18,6 +20,7 @@ const safeUserSelect = {
   role: true,
   active: true,
   managerId: true,
+  departmentId: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -29,6 +32,7 @@ export type TeamUser = {
   role: Role;
   active: boolean;
   managerId: string | null;
+  departmentId: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -42,6 +46,8 @@ export type UserServiceErrorCode =
   | "LAST_ACTIVE_ADMIN"
   | "CANNOT_MANAGE_ADMIN"
   | "INVALID_MANAGER"
+  | "DEPARTMENT_REQUIRED"
+  | "MANAGER_REQUIRED"
   | "USER_VERSION_CONFLICT"
   | "INVALID_ORDER";
 
@@ -102,8 +108,9 @@ export async function listTeamUsers(actor: Actor): Promise<TeamUser[]> {
 }
 
 /**
- * 校验「直属主管」归属的合法性：目标主管必须同团队、启用中、且为
- * 主管或管理员（成员只能归属到主管）。返回通过校验的 managerId。
+ * 校验「直属主管」归属的合法性：目标主管必须同团队、启用中、为主管且已归属部门
+ * （成员只能归属到有部门的主管，从而成员必有派生部门；管理员不再直接带成员）。
+ * 返回通过校验的 managerId。
  */
 async function resolveManager(actor: Actor, managerId: string): Promise<string> {
   const { db } = await import("@/lib/db");
@@ -113,7 +120,8 @@ async function resolveManager(actor: Actor, managerId: string): Promise<string> 
       teamId: actor.teamId,
       deletedAt: null,
       active: true,
-      role: { in: ["SUPERVISOR", "ADMIN"] },
+      role: "SUPERVISOR",
+      departmentId: { not: null },
     },
     select: { id: true },
   });
@@ -130,15 +138,20 @@ export async function createUser(
   denySupervisorAssignAdmin(actor, data.role);
   const { db } = await import("@/lib/db");
 
-  // 成员才归属主管；主管/管理员是架构顶层（managerId 为空）。
+  // 成员才归属主管（且必须有带部门的主管）；主管必须归属部门；管理员两者皆空。
   // 主管创建成员时自动归属到自己名下；超管按弹窗选择的主管指派。
   let managerId: string | null = null;
+  let departmentId: string | null = null;
   if (data.role === "MEMBER") {
     if (actor.role === "SUPERVISOR") {
       managerId = actor.id;
-    } else if (actor.role === "ADMIN" && data.managerId) {
+    } else if (actor.role === "ADMIN") {
+      if (!data.managerId) throw new UserServiceError("MANAGER_REQUIRED");
       managerId = await resolveManager(actor, data.managerId);
     }
+  } else if (data.role === "SUPERVISOR") {
+    if (!data.departmentId) throw new UserServiceError("DEPARTMENT_REQUIRED");
+    departmentId = await resolveDepartment(actor, data.departmentId);
   }
 
   try {
@@ -152,6 +165,7 @@ export async function createUser(
         active: true,
         teamId: actor.teamId,
         managerId,
+        departmentId,
       },
       select: safeUserSelect,
     });
@@ -185,7 +199,9 @@ export async function updateUserManager(
     throw new UserServiceError("INVALID_MANAGER");
   }
 
-  const nextManagerId = managerId ? await resolveManager(actor, managerId) : null;
+  // 成员必须归属主管：不允许清空。
+  if (!managerId) throw new UserServiceError("MANAGER_REQUIRED");
+  const nextManagerId = await resolveManager(actor, managerId);
 
   const updated = await db.user.update({
     where: { id: target.id },
@@ -195,10 +211,17 @@ export async function updateUserManager(
   return updated;
 }
 
+/**
+ * 调整成员角色。角色转换时按目标角色收口归属关系：
+ * - 晋升为主管：必须提供部门（departmentId），并清空直属主管；
+ * - 降级为成员：必须提供直属主管（managerId），并清空部门；
+ * - 提升为管理员：同时清空主管与部门。
+ */
 export async function updateUserRole(
   actor: Actor,
   userId: string,
   role: Role,
+  context: { departmentId?: string; managerId?: string } = {},
 ): Promise<TeamUser> {
   assertTeamManager(actor);
   const targetId = userIdSchema.parse(userId);
@@ -226,13 +249,41 @@ export async function updateUserRole(
       }
 
       if (target.role !== nextRole) {
+        // 角色转换时按目标角色收口归属关系：
+        // - 晋升主管：需部门，清空主管；
+        // - 降级成员：需主管，清空部门；
+        // - 提升管理员：同时清空主管与部门。
+        let nextDepartmentId: string | null;
+        let nextManagerId: string | null;
+        if (nextRole === "SUPERVISOR") {
+          if (!context.departmentId) {
+            throw new UserServiceError("DEPARTMENT_REQUIRED");
+          }
+          nextDepartmentId = await resolveDepartment(actor, context.departmentId);
+          nextManagerId = null;
+        } else if (nextRole === "MEMBER") {
+          if (!context.managerId) {
+            throw new UserServiceError("MANAGER_REQUIRED");
+          }
+          nextManagerId = await resolveManager(actor, context.managerId);
+          nextDepartmentId = null;
+        } else {
+          nextDepartmentId = null;
+          nextManagerId = null;
+        }
+
         const updated = await transaction.user.updateMany({
           where: {
             id: target.id,
             teamId: actor.teamId,
             sessionVersion: target.sessionVersion,
           },
-          data: { role: nextRole, sessionVersion: { increment: 1 } },
+          data: {
+            role: nextRole,
+            managerId: nextManagerId,
+            departmentId: nextDepartmentId,
+            sessionVersion: { increment: 1 },
+          },
         });
         if (updated.count !== 1) {
           throw new UserServiceError("USER_VERSION_CONFLICT");
@@ -248,6 +299,32 @@ export async function updateUserRole(
     },
     { isolationLevel: "Serializable" },
   );
+}
+
+/**
+ * 调整主管所属部门（仅主管可设置部门；成员的部门由其主管派生）。
+ * 主管换部门后，其名下成员的派生部门自动跟随。
+ */
+export async function assignSupervisorDepartment(
+  actor: Actor,
+  input: AssignDepartmentInput,
+): Promise<TeamUser> {
+  assertAdmin(actor);
+  const { db } = await import("@/lib/db");
+  const target = await db.user.findFirst({
+    where: { id: input.userId, teamId: actor.teamId, deletedAt: null },
+    select: { id: true, role: true },
+  });
+  if (!target) throw new UserServiceError("USER_NOT_FOUND");
+  if (target.role !== "SUPERVISOR") {
+    throw new UserServiceError("DEPARTMENT_REQUIRED");
+  }
+  const departmentId = await resolveDepartment(actor, input.departmentId);
+  return db.user.update({
+    where: { id: target.id },
+    data: { departmentId },
+    select: safeUserSelect,
+  });
 }
 
 export async function resetPassword(

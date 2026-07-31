@@ -5,22 +5,34 @@ import { Badge } from "@/components/ui/badge";
 import { TeamMemberDialog, type ManagerOption } from "./team-member-dialog";
 import {
   MemberRowActions,
+  SupervisorDepartmentDialog,
   defaultActions,
+  type DepartmentOption,
   type TeamUserActions,
 } from "./member-row-actions";
 import { ManagerAssignDialog } from "./manager-assign-dialog";
 import { RoleBadge, MemberStatusBadge } from "./member-badges";
 import type { TeamUser } from "@/features/team/server/user-service";
 
+function departmentNameOf(
+  departmentId: string | null,
+  departments: DepartmentOption[],
+): string | null {
+  if (!departmentId) return null;
+  return departments.find((department) => department.id === departmentId)?.name ?? null;
+}
+
 function MemberRow({
   user,
   actorId,
   managers,
+  departments,
   actions,
 }: {
   user: TeamUser;
   actorId: string;
   managers: ManagerOption[];
+  departments: DepartmentOption[];
   actions: TeamUserActions;
 }) {
   return (
@@ -43,6 +55,8 @@ function MemberRow({
             actorId={actorId}
             actorRole="ADMIN"
             actions={actions}
+            departments={departments}
+            managers={managers}
           />
         </div>
       </div>
@@ -54,18 +68,20 @@ export function TeamOrgTree({
   actorId,
   users,
   managers,
+  departments,
   actions = defaultActions,
 }: {
   actorId: string;
   users: TeamUser[];
   managers: ManagerOption[];
+  departments: DepartmentOption[];
   actions?: TeamUserActions;
 }) {
   const parents = users.filter(
     (user) => user.role === "SUPERVISOR" || user.role === "ADMIN",
   );
   const members = users.filter((user) => user.role === "MEMBER");
-  const validManagerIds = new Set(parents.map((parent) => parent.id));
+  const validManagerIds = new Set(managers.map((manager) => manager.id));
   const unassigned = members.filter(
     (member) => !member.managerId || !validManagerIds.has(member.managerId),
   );
@@ -90,12 +106,17 @@ export function TeamOrgTree({
           canAssignAdmin
           actorRole="ADMIN"
           managers={managers}
+          departments={departments}
         />
       </div>
 
       <div className="grid gap-4">
         {parents.map((parent) => {
           const children = childrenOf(parent.id);
+          const departmentName =
+            parent.role === "SUPERVISOR"
+              ? departmentNameOf(parent.departmentId, departments)
+              : null;
           return (
             <article
               key={parent.id}
@@ -107,22 +128,35 @@ export function TeamOrgTree({
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-foreground">{parent.name}</p>
-                  <div className="mt-0.5">
+                  <div className="mt-0.5 flex items-center gap-2">
                     <RoleBadge role={parent.role} />
+                    {departmentName ? (
+                      <Badge variant="outline" className="text-muted-foreground">
+                        {departmentName}
+                      </Badge>
+                    ) : null}
                   </div>
                 </div>
-                <Badge variant="outline" className="ml-auto">
-                  {children.length} 名成员
-                </Badge>
+                <div className="ml-auto flex items-center gap-2">
+                  <Badge variant="outline">{children.length} 名成员</Badge>
+                  {parent.role === "SUPERVISOR" && actions.assignDepartment ? (
+                    <SupervisorDepartmentDialog
+                      user={parent}
+                      departments={departments}
+                      action={actions.assignDepartment}
+                    />
+                  ) : null}
+                </div>
               </header>
               {children.length > 0 ? (
-                <ul className="divide-y divide-slate-100">
+                <ul className="divide-y divide-border">
                   {children.map((child) => (
                     <MemberRow
                       key={child.id}
                       user={child}
                       actorId={actorId}
                       managers={managers}
+                      departments={departments}
                       actions={actions}
                     />
                   ))}
@@ -150,6 +184,7 @@ export function TeamOrgTree({
                   user={child}
                   actorId={actorId}
                   managers={managers}
+                  departments={departments}
                   actions={actions}
                 />
               ))}
