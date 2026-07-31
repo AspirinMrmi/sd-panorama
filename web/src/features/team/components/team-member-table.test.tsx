@@ -68,6 +68,15 @@ describe("TeamMemberTable", () => {
     expect(screen.queryByText(/passwordHash|old-hash|beforeValue|afterValue/)).toBeNull();
   });
 
+  it("renders a drag handle for every member row", () => {
+    render(<TeamMemberTable actorId="admin-1" actorRole="ADMIN" users={users} actions={actions()} />);
+
+    expect(
+      screen.getByRole("button", { name: "拖动排序 当前管理员" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "拖动排序 王明" })).toBeInTheDocument();
+  });
+
   it("creates a member through an accessible dialog and refreshes", async () => {
     const user = userEvent.setup();
     const teamActions = actions();

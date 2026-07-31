@@ -6,6 +6,7 @@ import {
   createUser,
   deleteUser,
   listTeamUsers,
+  reorderTeamUsers,
   resetPassword,
   setUserActive,
   updateUserManager,
@@ -22,6 +23,7 @@ type StoredUser = {
   active: boolean;
   managerId: string | null;
   sessionVersion: number;
+  sortOrder: number;
   teamId: string;
   deletedAt: Date | null;
   createdAt: Date;
@@ -144,6 +146,7 @@ function addUser(overrides: Partial<StoredUser> = {}) {
     active: true,
     managerId: null,
     sessionVersion: 0,
+    sortOrder: 0,
     teamId: "team-1",
     deletedAt: null,
     createdAt: now,
@@ -266,11 +269,60 @@ describe("team user service", () => {
 
     expect(transaction.user.findMany).toHaveBeenCalledWith({
       where: { teamId: "team-1", deletedAt: null },
-      orderBy: [{ active: "desc" }, { name: "asc" }],
+      orderBy: [{ sortOrder: "asc" }, { active: "desc" }, { name: "asc" }],
       select: expect.not.objectContaining({ passwordHash: true }),
     });
     expect(users.map((user) => user.id)).toEqual(["admin-1", "member-1"]);
     expect(users[0]).not.toHaveProperty("passwordHash");
+  });
+
+  describe("reorder team users", () => {
+    it("persists the new order as ascending sortOrder for the visible set", async () => {
+      addUser({ id: "u-a", name: "甲" });
+      addUser({ id: "u-b", name: "乙" });
+      addUser({ id: "u-c", name: "丙" });
+
+      // beforeEach 已注入 admin-1，可见集合为 [admin-1, u-a, u-b, u-c]。
+      await reorderTeamUsers(admin, ["u-c", "u-a", "u-b", "admin-1"]);
+
+      const stored = state.users.filter((user) =>
+        ["admin-1", "u-a", "u-b", "u-c"].includes(user.id),
+      );
+      expect(stored.find((user) => user.id === "u-c")?.sortOrder).toBe(0);
+      expect(stored.find((user) => user.id === "u-a")?.sortOrder).toBe(1);
+      expect(stored.find((user) => user.id === "u-b")?.sortOrder).toBe(2);
+      expect(stored.find((user) => user.id === "admin-1")?.sortOrder).toBe(3);
+    });
+
+    it("rejects a non-permutation of the visible set", async () => {
+      addUser({ id: "u-a", name: "甲" });
+      addUser({ id: "u-b", name: "乙" });
+
+      await expect(reorderTeamUsers(admin, ["u-a"])).rejects.toEqual(
+        new UserServiceError("INVALID_ORDER"),
+      );
+      await expect(reorderTeamUsers(admin, ["u-a", "u-b", "u-ghost"])).rejects.toEqual(
+        new UserServiceError("INVALID_ORDER"),
+      );
+      await expect(reorderTeamUsers(admin, ["u-a", "u-a"])).rejects.toEqual(
+        new UserServiceError("INVALID_ORDER"),
+      );
+    });
+
+    it("scopes a supervisor reorder to their direct reports", async () => {
+      addUser({ id: "r-1", managerId: "supervisor-1", name: "下属一" });
+      addUser({ id: "r-2", managerId: "supervisor-1", name: "下属二" });
+      // 跨团队成员不在主管可见集合内，不应被排序。
+      addUser({ id: "r-x", managerId: "supervisor-1", teamId: "team-2" });
+
+      await expect(
+        reorderTeamUsers(supervisor, ["r-1", "r-2", "r-x"]),
+      ).rejects.toEqual(new UserServiceError("INVALID_ORDER"));
+
+      await reorderTeamUsers(supervisor, ["r-2", "r-1"]);
+      expect(state.users.find((user) => user.id === "r-2")?.sortOrder).toBe(0);
+      expect(state.users.find((user) => user.id === "r-1")?.sortOrder).toBe(1);
+    });
   });
 
   it("does not update roles across teams", async () => {

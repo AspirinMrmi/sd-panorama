@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import {
   createUser,
   deleteUser,
+  reorderTeamUsers,
   resetPassword,
   setUserActive,
   updateUserManager,
@@ -15,12 +16,14 @@ import {
 import {
   createUserSchema,
   deleteUserSchema,
+  reorderTeamUsersSchema,
   resetPasswordSchema,
   setUserActiveSchema,
   updateUserManagerSchema,
   updateUserRoleSchema,
   type CreateUserInput,
   type DeleteUserInput,
+  type ReorderUsersInput,
   type ResetPasswordInput,
   type SetUserActiveInput,
   type UpdateUserManagerInput,
@@ -38,6 +41,12 @@ export type UserActionErrorCode =
 export type UserActionResult =
   | { ok: true; user: TeamUser; refreshFailed?: true }
   | { ok: false; code: UserActionErrorCode; message: string };
+
+export type ReorderUsersAction = (
+  input: ReorderUsersInput,
+) => Promise<
+  { ok: true } | { ok: false; code: UserActionErrorCode; message: string }
+>;
 
 export type CreateUserAction = (input: CreateUserInput) => Promise<UserActionResult>;
 export type UpdateUserRoleAction = (
@@ -66,6 +75,7 @@ const errorMessages: Record<UserActionErrorCode, string> = {
   CANNOT_MANAGE_ADMIN: "无权操作管理员账号",
   INVALID_MANAGER: "成员只能归属启用中的主管或管理员",
   USER_VERSION_CONFLICT: "成员信息已被更新，请刷新后重试",
+  INVALID_ORDER: "成员顺序不合法",
   UNAUTHENTICATED: "登录状态已失效，请重新登录",
   FORBIDDEN: "无权维护团队成员",
   VALIDATION_ERROR: "请检查成员信息后重试",
@@ -196,6 +206,25 @@ export const updateUserManagerAction: UpdateUserManagerAction = async (input) =>
     return success(
       await updateUserManager(actor, parsed.data.userId, parsed.data.managerId),
     );
+  } catch (error) {
+    return failure(error);
+  }
+};
+
+export const reorderTeamUsersAction: ReorderUsersAction = async (input) => {
+  try {
+    const actor = await requireUser();
+    const parsed = reorderTeamUsersSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        code: "VALIDATION_ERROR",
+        message: errorMessages.VALIDATION_ERROR,
+      };
+    }
+    await reorderTeamUsers(actor, parsed.data.userIds);
+    revalidatePath("/team");
+    return { ok: true };
   } catch (error) {
     return failure(error);
   }
