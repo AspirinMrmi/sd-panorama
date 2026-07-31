@@ -30,9 +30,10 @@ import {
 } from "@/components/ui/select";
 import { createUserSchema } from "@/features/team/user-schemas";
 import type { CreateUserAction } from "@/features/team/user-actions";
+import type { DepartmentOption } from "@/features/team/server/department-service";
 import type { Actor } from "@/lib/authorization";
 
-const MANAGER_NONE = "__none__";
+const NONE = "__none__";
 
 export type ManagerOption = { id: string; name: string };
 
@@ -41,11 +42,13 @@ export function TeamMemberDialog({
   canAssignAdmin = false,
   actorRole,
   managers = [],
+  departments = [],
 }: {
   action: CreateUserAction;
   canAssignAdmin?: boolean;
   actorRole?: Actor["role"];
   managers?: ManagerOption[];
+  departments?: DepartmentOption[];
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -53,12 +56,14 @@ export function TeamMemberDialog({
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string>();
   const [role, setRole] = useState("MEMBER");
-  const [managerId, setManagerId] = useState(MANAGER_NONE);
+  const [managerId, setManagerId] = useState(NONE);
+  const [departmentId, setDepartmentId] = useState(NONE);
 
   function resetFormState() {
     setMessage(undefined);
     setRole("MEMBER");
-    setManagerId(MANAGER_NONE);
+    setManagerId(NONE);
+    setDepartmentId(NONE);
     formRef.current?.reset();
   }
 
@@ -67,7 +72,8 @@ export function TeamMemberDialog({
     if (!nextOpen) resetFormState();
   }
 
-  // 仅超管在创建「成员」时可选派直属主管；主管创建成员自动归属到自己。
+  // 主管需选部门；成员（超管创建时）需选有部门的主管。
+  const showDepartmentSelect = role === "SUPERVISOR" && departments.length > 0;
   const showManagerSelect =
     actorRole === "ADMIN" && role === "MEMBER" && managers.length > 0;
 
@@ -75,28 +81,36 @@ export function TeamMemberDialog({
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     const submittedManager =
-      formData.get("managerId") && formData.get("managerId") !== MANAGER_NONE
+      formData.get("managerId") && formData.get("managerId") !== NONE
         ? (formData.get("managerId") as string)
+        : undefined;
+    const submittedDepartment =
+      formData.get("departmentId") && formData.get("departmentId") !== NONE
+        ? (formData.get("departmentId") as string)
         : undefined;
     const parsed = createUserSchema.safeParse({
       name: formData.get("name"),
       login: formData.get("login"),
       password: formData.get("password"),
       role: formData.get("role"),
-      managerId: submittedManager,
+      managerId: role === "MEMBER" ? submittedManager : undefined,
+      departmentId: role === "SUPERVISOR" ? submittedDepartment : undefined,
     });
     if (!parsed.success) {
       const passwordIssue = parsed.error.issues.find(
         (issue) => issue.path[0] === "password",
       );
-      const managerIssue = parsed.error.issues.find(
-        (issue) => issue.path[0] === "managerId",
-      );
-      setMessage(
-        managerIssue?.message ??
-          passwordIssue?.message ??
-          "请填写有效的姓名、登录账号、密码和角色",
-      );
+      setMessage(passwordIssue?.message ?? "请填写有效的姓名、登录账号、密码和角色");
+      return;
+    }
+
+    // 客户端预校验：主管必填部门；超管创建成员必填主管。
+    if (role === "SUPERVISOR" && !submittedDepartment) {
+      setMessage("主管必须选择部门");
+      return;
+    }
+    if (showManagerSelect && !submittedManager) {
+      setMessage("成员必须选择直属主管");
       return;
     }
 
@@ -165,8 +179,8 @@ export function TeamMemberDialog({
               value={role}
               onValueChange={(value) => {
                 setRole(value);
-                // 切到非成员角色时清掉已选主管，避免误提交。
-                if (value !== "MEMBER") setManagerId(MANAGER_NONE);
+                setManagerId(NONE);
+                setDepartmentId(NONE);
               }}
             >
               <SelectTrigger type="button" id="team-member-role" className="h-8 w-full">
@@ -182,15 +196,32 @@ export function TeamMemberDialog({
             </Select>
             <input type="hidden" name="role" value={role} />
           </div>
+          {showDepartmentSelect ? (
+            <div className="grid gap-1.5">
+              <Label htmlFor="team-member-department">所属部门</Label>
+              <Select value={departmentId} onValueChange={setDepartmentId}>
+                <SelectTrigger type="button" id="team-member-department" className="h-8 w-full">
+                  <SelectValue placeholder="请选择部门" />
+                </SelectTrigger>
+                <SelectContent>
+                  {departments.map((department) => (
+                    <SelectItem key={department.id} value={department.id}>
+                      {department.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <input type="hidden" name="departmentId" value={departmentId} />
+            </div>
+          ) : null}
           {showManagerSelect ? (
             <div className="grid gap-1.5">
               <Label htmlFor="team-member-manager">直属主管</Label>
               <Select value={managerId} onValueChange={setManagerId}>
                 <SelectTrigger type="button" id="team-member-manager" className="h-8 w-full">
-                  <SelectValue placeholder="未指派（稍后在组织架构中调整）" />
+                  <SelectValue placeholder="请选择直属主管" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={MANAGER_NONE}>未指派</SelectItem>
                   {managers.map((manager) => (
                     <SelectItem key={manager.id} value={manager.id}>
                       {manager.name}

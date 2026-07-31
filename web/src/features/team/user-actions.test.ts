@@ -39,6 +39,7 @@ const user = {
   role: "MEMBER" as const,
   active: true,
   managerId: null,
+  departmentId: null,
   createdAt: new Date("2026-07-22T08:00:00.000Z"),
   updatedAt: new Date("2026-07-22T08:00:00.000Z"),
 };
