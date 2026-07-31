@@ -62,9 +62,15 @@ export const updateUserManagerSchema = z.object({
   managerId: userIdSchema.nullable(),
 });
 
+export const reorderTeamUsersSchema = z.object({
+  // 顺序为用户 id 数组（首项排最前）。不使用 cuid 校验：seed 固定 id 含连字符。
+  userIds: z.array(z.string().min(1)).min(1),
+});
+
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type UpdateUserRoleInput = z.infer<typeof updateUserRoleSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type SetUserActiveInput = z.infer<typeof setUserActiveSchema>;
 export type DeleteUserInput = z.infer<typeof deleteUserSchema>;
 export type UpdateUserManagerInput = z.infer<typeof updateUserManagerSchema>;
+export type ReorderUsersInput = z.infer<typeof reorderTeamUsersSchema>;

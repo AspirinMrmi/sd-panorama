@@ -6,6 +6,7 @@ import {
   roleSchema,
   userIdSchema,
   type CreateUserInput,
+  type ReorderUsersInput,
 } from "@/features/team/user-schemas";
 import type { Actor } from "@/lib/authorization";
 import { assertAdmin, assertTeamManager } from "@/lib/authorization";
@@ -41,7 +42,8 @@ export type UserServiceErrorCode =
   | "LAST_ACTIVE_ADMIN"
   | "CANNOT_MANAGE_ADMIN"
   | "INVALID_MANAGER"
-  | "USER_VERSION_CONFLICT";
+  | "USER_VERSION_CONFLICT"
+  | "INVALID_ORDER";
 
 export class UserServiceError extends Error {
   constructor(readonly code: UserServiceErrorCode) {
@@ -93,7 +95,8 @@ export async function listTeamUsers(actor: Actor): Promise<TeamUser[]> {
 
   return db.user.findMany({
     where,
-    orderBy: [{ active: "desc" }, { name: "asc" }],
+    // sortOrder 为用户手动拖拽排序；相等时回退到「启用优先 + 姓名」保持既有展示。
+    orderBy: [{ sortOrder: "asc" }, { active: "desc" }, { name: "asc" }],
     select: safeUserSelect,
   });
 }
@@ -385,6 +388,52 @@ export async function deleteUser(
       });
       if (!user) throw new UserServiceError("USER_NOT_FOUND");
       return user;
+    },
+    { isolationLevel: "Serializable" },
+  );
+}
+
+/**
+ * 拖拽排序：按传入的 id 顺序重排当前操作者可见成员。
+ * 仅团队管理者（主管/管理员）可调；传入的 id 必须是其可见集合的一个排列
+ * （不多、不少、不重复、不越权），否则视为非法顺序。
+ */
+export async function reorderTeamUsers(
+  actor: Actor,
+  userIds: ReorderUsersInput["userIds"],
+): Promise<void> {
+  assertTeamManager(actor);
+  const { db } = await import("@/lib/db");
+
+  const where =
+    actor.role === "SUPERVISOR"
+      ? {
+          teamId: actor.teamId,
+          deletedAt: null,
+          OR: [{ managerId: actor.id }, { id: actor.id }],
+        }
+      : { teamId: actor.teamId, deletedAt: null };
+
+  const visible = await db.user.findMany({ where, select: { id: true } });
+  const visibleIds = new Set(visible.map((user) => user.id));
+  const requested = new Set(userIds);
+
+  const isPermutation =
+    userIds.length === visibleIds.size &&
+    requested.size === userIds.length &&
+    userIds.every((id) => visibleIds.has(id));
+  if (!isPermutation) {
+    throw new UserServiceError("INVALID_ORDER");
+  }
+
+  await db.$transaction(
+    async (transaction) => {
+      for (let index = 0; index < userIds.length; index++) {
+        await transaction.user.update({
+          where: { id: userIds[index] },
+          data: { sortOrder: index },
+        });
+      }
     },
     { isolationLevel: "Serializable" },
   );

@@ -46,12 +46,14 @@ import {
 import {
   createUserAction,
   deleteUserAction,
+  reorderTeamUsersAction,
   resetPasswordAction,
   setUserActiveAction,
   updateUserManagerAction,
   updateUserRoleAction,
   type CreateUserAction,
   type DeleteUserAction,
+  type ReorderUsersAction,
   type ResetPasswordAction,
   type SetUserActiveAction,
   type UpdateUserManagerAction,
@@ -68,6 +70,7 @@ export type TeamUserActions = {
   setUserActive: SetUserActiveAction;
   deleteUser: DeleteUserAction;
   updateUserManager: UpdateUserManagerAction;
+  reorderUsers?: ReorderUsersAction;
 };
 
 export const defaultActions: TeamUserActions = {
@@ -77,6 +80,7 @@ export const defaultActions: TeamUserActions = {
   setUserActive: setUserActiveAction,
   deleteUser: deleteUserAction,
   updateUserManager: updateUserManagerAction,
+  reorderUsers: reorderTeamUsersAction,
 };
 
 type MemberDialogProps = {
