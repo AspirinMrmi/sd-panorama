@@ -110,6 +110,7 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
         <div className="min-h-0 flex-1 overflow-hidden">
           <ProjectTimeline
             actorId={actor.id}
+            actorRole={actor.role}
             projects={projects}
             members={members}
           />

@@ -18,6 +18,12 @@ vi.mock("@/features/projects/manage-actions", () => ({
   deleteProjectNodeAction: vi.fn(),
   reorderProjectNodesAction: vi.fn(),
 }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+}));
+vi.mock("@/features/projects/delete-actions", () => ({
+  deleteProjectAction: vi.fn(),
+}));
 
 const project = {
   id: "project-1",
