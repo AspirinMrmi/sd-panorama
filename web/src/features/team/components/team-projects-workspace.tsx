@@ -17,6 +17,7 @@ import { TeamProjectGroups } from "./team-project-groups";
 
 type TeamProjectsWorkspaceProps = {
   actorId: string;
+  actorRole?: "MEMBER" | "SUPERVISOR" | "ADMIN";
   groups: TeamProjectGroup[];
   members: Array<{ id: string; name: string }>;
   filters: TeamProjectFilterValues;
@@ -60,6 +61,7 @@ function summarizeGroup(
 
 export function TeamProjectsWorkspace({
   actorId,
+  actorRole,
   groups,
   members,
   filters,
@@ -135,6 +137,7 @@ export function TeamProjectsWorkspace({
         <div className="min-h-0 flex-1 overflow-auto py-3">
           <TeamProjectGroups
             actorId={actorId}
+            actorRole={actorRole}
             groups={visibleGroups}
             members={members}
             onProjectMutationCommitted={commitProject}

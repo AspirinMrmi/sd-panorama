@@ -1,7 +1,8 @@
 "use client";
 
-import { LoaderCircle, RefreshCw } from "lucide-react";
+import { LoaderCircle, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import {
   isUnauthenticatedActionResult,
@@ -13,7 +14,18 @@ import {
 } from "@/features/audit/actions";
 import { AuditList } from "@/features/audit/components/audit-list";
 import type { ProjectAuditView } from "@/features/audit/server/audit-queries";
+import { deleteProjectAction } from "@/features/projects/delete-actions";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Sheet,
   SheetContent,
@@ -38,6 +50,7 @@ type Props = {
   project: ProjectTimelineView;
   members: Array<{ id: string; name: string }>;
   canEdit?: boolean;
+  canDelete?: boolean;
   loadAuditAction?: LoadProjectAuditAction;
   onProjectChanged: (project: ProjectTimelineView) => void;
 };
@@ -53,9 +66,11 @@ export function ProjectDrawer({
   project,
   members,
   canEdit = true,
+  canDelete = false,
   loadAuditAction = loadProjectAuditAction,
   onProjectChanged,
 }: Props) {
+  const router = useRouter();
   const [auditState, setAuditState] = useState<AuditState>({
     status: "idle",
     events: [],
@@ -63,6 +78,9 @@ export function ProjectDrawer({
   });
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("metadata");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deletePending, setDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const auditRequestPending = useRef(false);
   const autoLoadAttemptedVersion = useRef<number | null>(null);
 
@@ -156,6 +174,28 @@ export function ProjectDrawer({
     setTab(value as Tab);
   }
 
+  async function confirmDelete() {
+    setDeletePending(true);
+    setDeleteError(null);
+    try {
+      const result = await deleteProjectAction({
+        projectId: project.id,
+        expectedVersion: project.version,
+      });
+      if (!result.ok) {
+        setDeleteError(result.message);
+        setDeletePending(false);
+        return;
+      }
+      setDeleteDialogOpen(false);
+      setOpen(false);
+      router.refresh();
+    } catch {
+      setDeleteError("操作失败，请重试");
+      setDeletePending(false);
+    }
+  }
+
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
@@ -218,6 +258,27 @@ export function ProjectDrawer({
                   });
                 }}
               />
+              {canDelete ? (
+                <div className="mt-6 rounded-lg border border-red-200 bg-red-50 p-4">
+                  <p className="text-xs font-semibold text-red-700">危险操作</p>
+                  <p className="mt-1 text-[11px] text-red-600">
+                    删除项目「{project.name}」及其全部节点、审计记录，此操作不可恢复。
+                  </p>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => {
+                      setDeleteError(null);
+                      setDeleteDialogOpen(true);
+                    }}
+                  >
+                    <Trash2 aria-hidden="true" />
+                    删除项目
+                  </Button>
+                </div>
+              ) : null}
             </TabsPrimitive.Content>
             <TabsPrimitive.Content
               id={`project-drawer-panel-${project.id}-nodes`}
@@ -277,6 +338,42 @@ export function ProjectDrawer({
           </div>
         </TabsPrimitive.Root>
       </SheetContent>
+      <AlertDialog
+        open={deleteDialogOpen}
+        onOpenChange={(open) => {
+          if (!open && !deletePending) {
+            setDeleteDialogOpen(false);
+            setDeleteError(null);
+          }
+        }}
+      >
+        <AlertDialogContent className="rounded-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>彻底删除项目？</AlertDialogTitle>
+            <AlertDialogDescription>
+              项目「{project.name}」及其全部节点、审计记录将被永久删除，此操作不可恢复。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {deleteError ? (
+            <p role="alert" className="text-sm text-red-700">
+              {deleteError}
+            </p>
+          ) : null}
+          <AlertDialogFooter className="rounded-b-lg">
+            <AlertDialogCancel disabled={deletePending}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deletePending}
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmDelete();
+              }}
+            >
+              {deletePending ? "正在删除" : "确认删除"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Sheet>
   );
 }

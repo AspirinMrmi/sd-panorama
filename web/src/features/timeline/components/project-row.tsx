@@ -21,12 +21,14 @@ export function ProjectCell({
   project,
   members,
   canEdit = true,
+  canDelete = false,
   onProjectChanged,
   onRequestCompletion,
 }: {
   project: ProjectTimelineView;
   members: Array<{ id: string; name: string }>;
   canEdit?: boolean;
+  canDelete?: boolean;
   onProjectChanged: (project: ProjectTimelineView) => void;
   onRequestCompletion: (project: ProjectTimelineView) => void;
 }) {
@@ -45,6 +47,7 @@ export function ProjectCell({
         project={project}
         members={members}
         canEdit={canEdit}
+        canDelete={canDelete}
         onProjectChanged={onProjectChanged}
       />
       <p className="mt-1 truncate text-[11px] leading-4 text-muted-foreground">

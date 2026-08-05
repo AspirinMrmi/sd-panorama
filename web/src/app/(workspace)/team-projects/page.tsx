@@ -33,6 +33,7 @@ export default async function TeamProjectsPage({
   return (
     <TeamProjectsWorkspace
       actorId={actor.id}
+      actorRole={actor.role}
       groups={groups}
       members={members}
       filters={filters}

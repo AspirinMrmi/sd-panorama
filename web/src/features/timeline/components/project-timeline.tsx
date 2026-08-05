@@ -15,6 +15,7 @@ import { ProjectCell, ProjectRow } from "./project-row";
 
 type ProjectTimelineProps = {
   actorId: string;
+  actorRole?: "MEMBER" | "SUPERVISOR" | "ADMIN";
   projects: ProjectTimelineView[];
   members?: Array<{ id: string; name: string }>;
   onProjectCompletionPrompt?: (
@@ -59,6 +60,7 @@ function mergeUpdateResult(
 
 export function ProjectTimeline({
   actorId,
+  actorRole,
   projects,
   members = [],
   onProjectCompletionPrompt,
@@ -187,6 +189,9 @@ export function ProjectTimeline({
               project={project}
               members={members}
               canEdit={project.owner.id === actorId}
+              canDelete={
+                actorRole === "SUPERVISOR" || project.owner.id === actorId
+              }
               onProjectChanged={commitManagedProject}
               onRequestCompletion={(currentProject) => {
                 setCompletionError(null);

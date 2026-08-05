@@ -8,6 +8,7 @@ import { ProjectTimeline } from "@/features/timeline/components/project-timeline
 
 type TeamProjectGroupsProps = {
   actorId: string;
+  actorRole?: "MEMBER" | "SUPERVISOR" | "ADMIN";
   groups: TeamProjectGroup[];
   members: Array<{ id: string; name: string }>;
   onProjectMutationCommitted?: (project: ProjectTimelineView) => void;
@@ -16,6 +17,7 @@ type TeamProjectGroupsProps = {
 
 export function TeamProjectGroups({
   actorId,
+  actorRole,
   groups,
   members,
   onProjectMutationCommitted,
@@ -76,6 +78,7 @@ export function TeamProjectGroups({
                   <div className="overflow-hidden">
                     <ProjectTimeline
                       actorId={actorId}
+                      actorRole={actorRole}
                       projects={group.projects}
                       members={members}
                       onProjectMutationCommitted={onProjectMutationCommitted}

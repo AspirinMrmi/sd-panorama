@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
-  deleteCompletedProject,
+  deleteProject,
   type DeleteProjectInput,
   type DeleteProjectResult,
 } from "@/features/projects/server/delete-project";
@@ -23,6 +23,7 @@ const errorMessages: Record<ApplicationErrorCode, string> = {
   VERSION_CONFLICT: "数据已被他人更新，请刷新后重试",
   PROJECT_CODE_EXISTS: "项目编号已存在",
   PROJECT_HAS_OPEN_NODES: "项目仍有未完成节点，请刷新后检查",
+  PROJECT_HAS_PROGRESS: "项目已有进展，成员仅可删除尚未开始的项目；如需删除请联系主管",
   COMPLETED_PROJECT_LOCKED: "已完成项目不可修改",
   SAVE_FAILED: "操作失败，请重试",
 };
@@ -58,7 +59,7 @@ export async function deleteProjectAction(
 
   try {
     const actor = await requireUser();
-    const result = await deleteCompletedProject(actor, parsed.data);
+    const result = await deleteProject(actor, parsed.data);
 
     for (const path of ["/projects", "/team-projects", "/completed"]) {
       try {
