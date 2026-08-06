@@ -24,6 +24,7 @@ const errorMessages: Record<ApplicationErrorCode, string> = {
   VERSION_CONFLICT: "数据已被他人更新，请刷新后重试",
   PROJECT_CODE_EXISTS: "项目编号已存在",
   PROJECT_HAS_OPEN_NODES: "项目仍有未完成节点，请刷新后检查",
+  PROJECT_HAS_PROGRESS: "项目已有进展，如需删除请联系主管",
   COMPLETED_PROJECT_LOCKED: "已完成项目必须保留最后一个节点",
   SAVE_FAILED: "保存失败，请重试",
 };
