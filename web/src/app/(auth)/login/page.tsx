@@ -76,6 +76,7 @@ export default function LoginPage() {
           />
         </div>
         <h1 className="relative max-w-xl text-4xl font-semibold leading-tight">SD 项目工作台</h1>
+        <p className="relative text-sm text-zinc-400">© 2026 ❤ Made for Yana</p>
       </section>
 
       <section className="flex items-center justify-center border-l bg-surface-2 px-16">
