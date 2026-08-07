@@ -75,23 +75,26 @@ export default function LoginPage() {
             className="h-12 w-auto"
           />
         </div>
-        <h1 className="relative max-w-xl text-4xl font-semibold leading-tight">SD 项目工作台</h1>
+        <p className="relative text-sm text-zinc-400">© 2026 ❤ Made for Yana</p>
       </section>
 
-      <section className="flex items-center justify-center border-l bg-surface-2 px-16">
-        <Suspense
-          fallback={
-            <div
-              role="status"
-              className="flex w-full max-w-sm items-center justify-center gap-2 text-sm text-zinc-500"
-            >
-              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-              正在准备登录
-            </div>
-          }
-        >
-          <LoginForm />
-        </Suspense>
+      <section className="flex flex-col items-center justify-center border-l bg-surface-2 px-16">
+        <div className="w-full max-w-sm">
+          <h1 className="mb-8 text-center text-3xl font-semibold">SD 项目工作台</h1>
+          <Suspense
+            fallback={
+              <div
+                role="status"
+                className="flex w-full items-center justify-center gap-2 text-sm text-zinc-500"
+              >
+                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                正在准备登录
+              </div>
+            }
+          >
+            <LoginForm />
+          </Suspense>
+        </div>
       </section>
     </main>
   );
