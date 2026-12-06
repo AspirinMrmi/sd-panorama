@@ -42,6 +42,7 @@ type SelectedTodoRow = {
   dueDate: string | null;
   rolledFrom: string | null;
   completedAt: Date | null;
+  sortOrder: number | null;
   createdAt: Date;
 };
 
@@ -54,6 +55,7 @@ const todoSelect = {
   dueDate: true,
   rolledFrom: true,
   completedAt: true,
+  sortOrder: true,
   createdAt: true,
 } as const;
 
@@ -67,6 +69,7 @@ function toTodoView(row: SelectedTodoRow): TodoView {
     dueDate: row.dueDate,
     rolledFrom: row.rolledFrom,
     completedAt: row.completedAt ? row.completedAt.toISOString() : null,
+    sortOrder: row.sortOrder ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -157,6 +160,7 @@ export async function rolloverUserTodos(
         data: {
           dueDate: targetYmd,
           rolledFrom: row.dueDate,
+          sortOrder: null,
         },
       });
       updatedCount += res.count;
@@ -173,6 +177,7 @@ export async function rolloverUserTodos(
         },
         data: {
           dueDate: targetYmd,
+          sortOrder: null,
         },
       });
       updatedCount += res.count;
@@ -232,6 +237,7 @@ export async function createTodo(
       dueDate: input.dueDate ?? null,
       rolledFrom: null,
       completedAt: null,
+      sortOrder: null,
     },
     select: todoSelect,
   });
@@ -308,6 +314,7 @@ export async function updateTodo(
     dueDate: string | null;
     rolledFrom: string | null;
     completedAt: Date | null;
+    sortOrder?: number | null;
   } = {
     status: nextStatus,
     dueDate: nextDueDate,
@@ -315,6 +322,9 @@ export async function updateTodo(
     completedAt: nextCompletedAt,
   };
 
+  if (nextStatus !== existing.status || dueDateChanged || autoRolledTo !== null) {
+    updateData.sortOrder = null;
+  }
   if (input.title !== undefined) updateData.title = input.title;
   if (input.notes !== undefined) updateData.notes = input.notes;
   if (input.priority !== undefined) updateData.priority = input.priority;
@@ -350,4 +360,50 @@ export async function deleteTodo(actor: Actor, id: string): Promise<void> {
   if (deleted.count === 0) {
     throw new TodoQueryError("TODO_NOT_FOUND");
   }
+}
+
+/**
+ * 批量保存用户待办的手动拖拽顺序（仅限本人且同团队），按传入数组索引写入 sortOrder。
+ */
+export async function reorderTodos(
+  actor: Actor,
+  orderedIds: string[],
+): Promise<void> {
+  if (
+    orderedIds.length === 0 ||
+    new Set(orderedIds).size !== orderedIds.length
+  ) {
+    throw new TodoQueryError("TODO_NOT_FOUND");
+  }
+
+  const { db } = await import("@/lib/db");
+
+  const owned = await db.todoItem.findMany({
+    where: {
+      id: { in: orderedIds },
+      ownerId: actor.id,
+      teamId: actor.teamId,
+    },
+    select: { id: true },
+  });
+
+  if (owned.length !== orderedIds.length) {
+    throw new TodoQueryError("TODO_NOT_FOUND");
+  }
+
+  await db.$transaction(async (tx) => {
+    for (let index = 0; index < orderedIds.length; index++) {
+      const res = await tx.todoItem.updateMany({
+        where: {
+          id: orderedIds[index],
+          ownerId: actor.id,
+          teamId: actor.teamId,
+        },
+        data: { sortOrder: index },
+      });
+      if (res.count !== 1) {
+        throw new TodoQueryError("TODO_NOT_FOUND");
+      }
+    }
+  });
 }

@@ -56,7 +56,16 @@ export const rescheduleTodoSchema = z.object({
   dueDate: todoDueDateSchema,
 });
 
+export const reorderTodosSchema = z.object({
+  orderedIds: z
+    .array(todoIdSchema)
+    .min(1, "排序列表不能为空")
+    .max(500, "单次最多排序 500 条待办")
+    .refine((ids) => new Set(ids).size === ids.length, "排序列表包含重复 ID"),
+});
+
 export type CreateTodoInput = z.infer<typeof createTodoSchema>;
 export type UpdateTodoInput = z.infer<typeof updateTodoSchema>;
 export type ToggleTodoStatusInput = z.infer<typeof toggleTodoStatusSchema>;
 export type RescheduleTodoInput = z.infer<typeof rescheduleTodoSchema>;
+export type ReorderTodosInput = z.infer<typeof reorderTodosSchema>;

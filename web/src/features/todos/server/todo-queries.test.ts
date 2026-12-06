@@ -3,6 +3,7 @@ import {
   createTodo,
   deleteTodo,
   listUserTodos,
+  reorderTodos,
   rolloverUserTodos,
   TodoQueryError,
   updateTodo,
@@ -19,6 +20,7 @@ type StoredTodo = {
   dueDate: string | null;
   rolledFrom: string | null;
   completedAt: Date | null;
+  sortOrder: number | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -229,6 +231,7 @@ function seedTodo(overrides: Partial<StoredTodo> = {}): StoredTodo {
     dueDate: "2026-12-06",
     rolledFrom: null,
     completedAt: null,
+    sortOrder: null,
     createdAt: new Date("2026-12-05T08:00:00.000Z"),
     updatedAt: new Date("2026-12-05T08:00:00.000Z"),
     ...overrides,
@@ -459,6 +462,85 @@ describe("todo-queries", () => {
       await expect(deleteTodo(actorA, "t-a")).rejects.toMatchObject({
         code: "TODO_NOT_FOUND",
       });
+    });
+  });
+
+  describe("reorderTodos & sortOrder lifecycle", () => {
+    it("persists sequential sortOrder for own todos and rejects foreign, cross-team, duplicate, or missing IDs", async () => {
+      database.state.todos.push(
+        seedTodo({ id: "t-1", ownerId: "user-a", sortOrder: null }),
+        seedTodo({ id: "t-2", ownerId: "user-a", sortOrder: null }),
+        seedTodo({ id: "t-other-user", ownerId: "user-b", sortOrder: null }),
+        seedTodo({ id: "t-other-team", teamId: "team-2", sortOrder: null }),
+      );
+
+      await reorderTodos(actorA, ["t-2", "t-1"]);
+      expect(database.state.todos.find((t) => t.id === "t-2")?.sortOrder).toBe(0);
+      expect(database.state.todos.find((t) => t.id === "t-1")?.sortOrder).toBe(1);
+
+      await expect(reorderTodos(actorA, [])).rejects.toMatchObject({
+        code: "TODO_NOT_FOUND",
+      });
+      await expect(reorderTodos(actorA, ["t-1", "t-1"])).rejects.toMatchObject({
+        code: "TODO_NOT_FOUND",
+      });
+      await expect(
+        reorderTodos(actorA, ["t-1", "t-other-user"]),
+      ).rejects.toMatchObject({ code: "TODO_NOT_FOUND" });
+      await expect(
+        reorderTodos(actorA, ["t-1", "t-other-team"]),
+      ).rejects.toMatchObject({ code: "TODO_NOT_FOUND" });
+      await expect(
+        reorderTodos(actorA, ["t-1", "missing"]),
+      ).rejects.toMatchObject({ code: "TODO_NOT_FOUND" });
+    });
+
+    it("preserves sortOrder on title/priority edit and resets sortOrder on status toggle, dueDate move, and rollover", async () => {
+      const now = new Date("2026-12-06T02:00:00.000Z");
+      database.state.todos.push(
+        seedTodo({
+          id: "t-edit",
+          dueDate: "2026-12-06",
+          priority: "LOW",
+          sortOrder: 3,
+        }),
+        seedTodo({
+          id: "t-roll",
+          dueDate: "2026-12-04",
+          sortOrder: 1,
+        }),
+      );
+
+      const edited = await updateTodo(
+        actorA,
+        { id: "t-edit", title: "仅改标题", priority: "HIGH" },
+        now,
+      );
+      expect(edited.todo.sortOrder).toBe(3);
+
+      const completed = await updateTodo(
+        actorA,
+        { id: "t-edit", status: "COMPLETED" },
+        now,
+      );
+      expect(completed.todo.sortOrder).toBeNull();
+
+      await reorderTodos(actorA, ["t-edit"]);
+      expect(
+        database.state.todos.find((t) => t.id === "t-edit")?.sortOrder,
+      ).toBe(0);
+
+      const moved = await updateTodo(
+        actorA,
+        { id: "t-edit", dueDate: "2026-12-08" },
+        now,
+      );
+      expect(moved.todo.sortOrder).toBeNull();
+
+      await rolloverUserTodos(actorA, "2026-12-06");
+      expect(
+        database.state.todos.find((t) => t.id === "t-roll")?.sortOrder,
+      ).toBeNull();
     });
   });
 });

@@ -4,6 +4,7 @@ import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import {
   addDaysYmd,
+  filterMonthGridWeekdays,
   formatWeekdayCn,
   getMondayOfWeek,
   getMonthGridDates,
@@ -32,6 +33,7 @@ type TodoCalendarViewProps = {
   todayYmd: string;
   cursorDate: string;
   calendarMode: "month" | "week";
+  hideWeekends: boolean;
   showUnscheduledPanel: boolean;
   todos: TodoView[];
   inlineCreate: WorkspaceInlineCreateState;
@@ -40,6 +42,7 @@ type TodoCalendarViewProps = {
   onShiftPeriod: (dir: -1 | 1) => void;
   onGoToToday: () => void;
   onSetCalendarMode: (mode: "month" | "week") => void;
+  onToggleHideWeekends: () => void;
   onToggleUnscheduledPanel: () => void;
   onOpenInlineCreate: (
     scope: CalendarInlineScope,
@@ -587,6 +590,7 @@ export function TodoCalendarView({
   todayYmd,
   cursorDate,
   calendarMode,
+  hideWeekends,
   showUnscheduledPanel,
   todos,
   inlineCreate,
@@ -595,6 +599,7 @@ export function TodoCalendarView({
   onShiftPeriod,
   onGoToToday,
   onSetCalendarMode,
+  onToggleHideWeekends,
   onToggleUnscheduledPanel,
   onOpenInlineCreate,
   onCommitInlineCreate,
@@ -605,16 +610,16 @@ export function TodoCalendarView({
 }: TodoCalendarViewProps) {
   const [cursorYear, cursorMonth] = parseYmdParts(cursorDate);
   const monYmd = getMondayOfWeek(cursorDate);
-  const sunYmd = addDaysYmd(monYmd, 6);
+  const weekEndYmd = addDaysYmd(monYmd, hideWeekends ? 4 : 6);
   const [monY, monM, monD] = parseYmdParts(monYmd);
-  const [sunY, sunM, sunD] = parseYmdParts(sunYmd);
+  const [endY, endM, endD] = parseYmdParts(weekEndYmd);
 
   const periodTitle =
     calendarMode === "month"
       ? `${cursorYear}年 ${cursorMonth}月`
       : `${monY}年 ${monM}月${monD}日 – ${
-          sunY !== monY ? `${sunY}年 ` : ""
-        }${sunM}月${sunD}日`;
+          endY !== monY ? `${endY}年 ` : ""
+        }${endM}月${endD}日`;
 
   const byDate = new Map<string, TodoView[]>();
   const unscheduled: TodoView[] = [];
@@ -629,15 +634,36 @@ export function TodoCalendarView({
   }
   const sortedUnscheduled = sortTasksCompletedFirst(unscheduled);
 
-  const monthCells =
+  const allMonthCells =
     calendarMode === "month"
       ? getMonthGridDates(cursorYear, cursorMonth - 1)
       : [];
+  const monthCells = hideWeekends
+    ? filterMonthGridWeekdays(allMonthCells)
+    : allMonthCells;
+  const visibleHeaders = hideWeekends
+    ? WEEKDAY_HEADERS.slice(0, 5)
+    : WEEKDAY_HEADERS;
 
   const weekDates =
     calendarMode === "week"
-      ? Array.from({ length: 7 }, (_, idx) => addDaysYmd(monYmd, idx))
+      ? Array.from({ length: hideWeekends ? 5 : 7 }, (_, idx) =>
+          addDaysYmd(monYmd, idx),
+        )
       : [];
+
+  const hiddenWeekendTaskCount =
+    calendarMode === "month"
+      ? allMonthCells.reduce(
+          (sum, cell) =>
+            sum +
+            (cell.isWeekend && cell.inMonth
+              ? (byDate.get(cell.ymd)?.length ?? 0)
+              : 0),
+          0,
+        )
+      : (byDate.get(addDaysYmd(monYmd, 5))?.length ?? 0) +
+        (byDate.get(addDaysYmd(monYmd, 6))?.length ?? 0);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -685,6 +711,33 @@ export function TodoCalendarView({
             onClick={onToggleUnscheduledPanel}
           />
 
+          <button
+            type="button"
+            aria-pressed={hideWeekends}
+            onClick={onToggleHideWeekends}
+            title={
+              hideWeekends && hiddenWeekendTaskCount > 0
+                ? `当前周期周末有 ${hiddenWeekendTaskCount} 项待办，点击显示周六和周日`
+                : hideWeekends
+                  ? "点击显示周六和周日"
+                  : "隐藏周六和周日"
+            }
+            className={cn(
+              "inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+              hideWeekends
+                ? "border-brand bg-brand-muted text-brand"
+                : "border-border bg-surface-2 text-foreground hover:bg-muted",
+            )}
+          >
+            {hideWeekends && hiddenWeekendTaskCount > 0 ? (
+              <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full bg-brand"
+              />
+            ) : null}
+            隐藏周末
+          </button>
+
           <div
             className="inline-flex rounded-md border border-border bg-muted p-0.5"
             role="group"
@@ -723,21 +776,40 @@ export function TodoCalendarView({
       <div className="flex flex-col items-start gap-4 p-4 sm:p-5 lg:flex-row">
         {calendarMode === "month" ? (
           <div className="min-w-0 flex-1 overflow-x-auto">
-            <div className="min-w-[780px] overflow-hidden rounded-lg border border-border bg-surface-2">
-              <div className="grid grid-cols-7">
-                {WEEKDAY_HEADERS.map((w, idx) => (
+            <div
+              className={cn(
+                "overflow-hidden rounded-lg border border-border bg-surface-2",
+                hideWeekends ? "min-w-[600px]" : "min-w-[780px]",
+              )}
+            >
+              <div
+                className={cn(
+                  "grid",
+                  hideWeekends ? "grid-cols-5" : "grid-cols-7",
+                )}
+              >
+                {visibleHeaders.map((w, idx) => (
                   <div
                     key={w}
                     className={cn(
                       "border-r border-b border-border px-2.5 py-2 text-xs font-medium text-muted-foreground last:border-r-0",
-                      idx >= 5 ? "bg-surface-1" : "bg-surface-2",
+                      !hideWeekends && idx >= 5
+                        ? "bg-surface-1"
+                        : "bg-surface-2",
                     )}
                   >
                     {w}
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-7 [&>*:nth-child(7n)]:border-r-0">
+              <div
+                className={cn(
+                  "grid",
+                  hideWeekends
+                    ? "grid-cols-5 [&>*:nth-child(5n)]:border-r-0"
+                    : "grid-cols-7 [&>*:nth-child(7n)]:border-r-0",
+                )}
+              >
                 {monthCells.map((cell) => {
                   const dayTasks = sortTasksCompletedFirst(
                     byDate.get(cell.ymd) ?? [],
@@ -770,7 +842,14 @@ export function TodoCalendarView({
           </div>
         ) : (
           <div className="min-w-0 flex-1 overflow-x-auto">
-            <div className="grid min-w-[840px] grid-cols-7 overflow-hidden rounded-lg border border-border bg-surface-2">
+            <div
+              className={cn(
+                "grid overflow-hidden rounded-lg border border-border bg-surface-2",
+                hideWeekends
+                  ? "min-w-[640px] grid-cols-5"
+                  : "min-w-[840px] grid-cols-7",
+              )}
+            >
               {weekDates.map((ymd, idx) => {
                 const dayTasks = sortTasksCompletedFirst(
                   byDate.get(ymd) ?? [],
