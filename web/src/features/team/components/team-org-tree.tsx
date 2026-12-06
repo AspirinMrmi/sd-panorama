@@ -123,13 +123,21 @@ export function TeamOrgTree({
               className="overflow-hidden rounded-md border border-border bg-surface-2"
             >
               <header className="flex items-center gap-3 border-b border-border bg-muted/60 px-4 py-3">
-                <span className="flex size-8 items-center justify-center rounded-full bg-brand-muted text-sm font-semibold text-brand">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-muted text-sm font-semibold text-brand">
                   {parent.name.slice(0, 1)}
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground">{parent.name}</p>
+                  <div className="flex items-baseline gap-2">
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {parent.name}
+                    </p>
+                    <p className="truncate font-mono text-xs text-muted-foreground">
+                      {parent.login}
+                    </p>
+                  </div>
                   <div className="mt-0.5 flex items-center gap-2">
                     <RoleBadge role={parent.role} />
+                    {!parent.active ? <MemberStatusBadge active={parent.active} /> : null}
                     {departmentName ? (
                       <Badge variant="outline" className="text-muted-foreground">
                         {departmentName}
@@ -137,7 +145,7 @@ export function TeamOrgTree({
                     ) : null}
                   </div>
                 </div>
-                <div className="ml-auto flex items-center gap-2">
+                <div className="ml-auto flex shrink-0 items-center gap-2">
                   <Badge variant="outline">{children.length} 名成员</Badge>
                   {parent.role === "SUPERVISOR" && actions.assignDepartment ? (
                     <SupervisorDepartmentDialog
@@ -146,6 +154,14 @@ export function TeamOrgTree({
                       action={actions.assignDepartment}
                     />
                   ) : null}
+                  <MemberRowActions
+                    user={parent}
+                    actorId={actorId}
+                    actorRole="ADMIN"
+                    actions={actions}
+                    departments={departments}
+                    managers={managers.filter((manager) => manager.id !== parent.id)}
+                  />
                 </div>
               </header>
               {children.length > 0 ? (
