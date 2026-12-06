@@ -3,12 +3,14 @@ import { requireUser, type Actor } from "@/lib/authorization";
 import {
   createTodo,
   deleteTodo,
+  reorderTodos,
   TodoQueryError,
   updateTodo,
 } from "./todo-queries";
 import {
   createTodoAction,
   deleteTodoAction,
+  reorderTodosAction,
   rescheduleTodoAction,
   toggleTodoStatusAction,
   updateTodoAction,
@@ -24,6 +26,7 @@ vi.mock("./todo-queries", async (importOriginal) => {
     createTodo: vi.fn(),
     updateTodo: vi.fn(),
     deleteTodo: vi.fn(),
+    reorderTodos: vi.fn(),
   };
 });
 
@@ -38,6 +41,7 @@ const sampleTodo: TodoView = {
   dueDate: "2026-12-06",
   rolledFrom: null,
   completedAt: null,
+  sortOrder: null,
   createdAt: "2026-12-06T01:00:00.000Z",
 };
 
@@ -51,6 +55,7 @@ describe("todo-actions", () => {
       autoRolledTo: null,
     });
     vi.mocked(deleteTodo).mockResolvedValue(undefined);
+    vi.mocked(reorderTodos).mockResolvedValue(undefined);
   });
 
   it("returns UNAUTHENTICATED for all actions when not logged in", async () => {
@@ -82,10 +87,17 @@ describe("todo-actions", () => {
       ok: false,
       code: "UNAUTHENTICATED",
     });
+    await expect(
+      reorderTodosAction({ orderedIds: ["todo-1"] }),
+    ).resolves.toMatchObject({
+      ok: false,
+      code: "UNAUTHENTICATED",
+    });
 
     expect(createTodo).not.toHaveBeenCalled();
     expect(updateTodo).not.toHaveBeenCalled();
     expect(deleteTodo).not.toHaveBeenCalled();
+    expect(reorderTodos).not.toHaveBeenCalled();
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
@@ -211,5 +223,42 @@ describe("todo-actions", () => {
     });
 
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("validates, executes, and maps errors for reorderTodosAction", async () => {
+    await expect(
+      reorderTodosAction({ orderedIds: [] }),
+    ).resolves.toMatchObject({
+      ok: false,
+      code: "VALIDATION",
+    });
+    await expect(
+      reorderTodosAction({ orderedIds: ["t1", "t1"] }),
+    ).resolves.toEqual({
+      ok: false,
+      code: "VALIDATION",
+      message: "排序列表包含重复 ID",
+    });
+    expect(reorderTodos).not.toHaveBeenCalled();
+
+    await expect(
+      reorderTodosAction({ orderedIds: ["t2", "t1"] }),
+    ).resolves.toEqual({
+      ok: true,
+      data: undefined,
+    });
+    expect(reorderTodos).toHaveBeenCalledWith(actor, ["t2", "t1"]);
+    expect(revalidatePath).toHaveBeenCalledWith("/todos");
+
+    vi.mocked(reorderTodos).mockRejectedValueOnce(
+      new TodoQueryError("TODO_NOT_FOUND"),
+    );
+    await expect(
+      reorderTodosAction({ orderedIds: ["t1"] }),
+    ).resolves.toEqual({
+      ok: false,
+      code: "TODO_NOT_FOUND",
+      message: "待办事项不存在或已被删除",
+    });
   });
 });

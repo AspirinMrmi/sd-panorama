@@ -5,6 +5,7 @@ import { requireUser, type Actor } from "@/lib/authorization";
 import type { TodoView } from "../todo-domain";
 import {
   createTodoSchema,
+  reorderTodosSchema,
   rescheduleTodoSchema,
   todoIdSchema,
   toggleTodoStatusSchema,
@@ -13,6 +14,7 @@ import {
 import {
   createTodo,
   deleteTodo,
+  reorderTodos,
   TodoQueryError,
   type TodoQueryErrorCode,
   updateTodo,
@@ -190,4 +192,24 @@ export async function deleteTodoAction(
   }
 
   return executeMutation(() => deleteTodo(authResult.actor, parsedId.data));
+}
+
+export async function reorderTodosAction(
+  input: unknown,
+): Promise<TodoActionResult<void>> {
+  const authResult = await resolveActor();
+  if (!authResult.ok) return authResult.result;
+
+  const parsed = reorderTodosSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      message: parsed.error.issues[0]?.message ?? "输入不合法",
+    };
+  }
+
+  return executeMutation(() =>
+    reorderTodos(authResult.actor, parsed.data.orderedIds),
+  );
 }

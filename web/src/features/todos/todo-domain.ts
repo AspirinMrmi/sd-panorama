@@ -14,6 +14,7 @@ export type TodoView = {
   dueDate: string | null;
   rolledFrom: string | null;
   completedAt: string | null;
+  sortOrder: number | null;
   createdAt: string;
 };
 
@@ -200,23 +201,57 @@ export function getMonthGridDates(
 }
 
 /**
- * 已完成任务置顶并按 completedAt 降序；进行中任务在下方按高>中>低>无降序，同级按 createdAt 升序。
+ * 仅保留月视图中的周一至周五；若整周在当月无任何工作日则裁掉该行。
+ */
+export function filterMonthGridWeekdays(
+  cells: MonthGridCell[],
+): MonthGridCell[] {
+  const result: MonthGridCell[] = [];
+  for (let i = 0; i < cells.length; i += 7) {
+    const weekdays = cells.slice(i, i + 7).filter((cell) => !cell.isWeekend);
+    if (weekdays.some((cell) => cell.inMonth)) {
+      result.push(...weekdays);
+    }
+  }
+  return result;
+}
+
+/**
+ * 已完成任务置顶；组内支持手动 sortOrder 排序，未手动排序的新完成项置顶、新进行中项排在已排序项之后，再按默认规则排序。
  */
 export function sortTasksCompletedFirst<
-  T extends Pick<TodoView, "status" | "completedAt" | "priority" | "createdAt">,
+  T extends Pick<
+    TodoView,
+    "status" | "completedAt" | "priority" | "createdAt"
+  > & { sortOrder?: number | null },
 >(items: T[]): T[] {
   return [...items].sort((a, b) => {
     const aDone = a.status === "COMPLETED" ? 1 : 0;
     const bDone = b.status === "COMPLETED" ? 1 : 0;
     if (aDone !== bDone) return bDone - aDone;
 
+    const aOrder = a.sortOrder ?? null;
+    const bOrder = b.sortOrder ?? null;
+
     if (aDone === 1 && bDone === 1) {
+      if (aOrder === null && bOrder !== null) return -1;
+      if (aOrder !== null && bOrder === null) return 1;
+      if (aOrder !== null && bOrder !== null && aOrder !== bOrder) {
+        return aOrder - bOrder;
+      }
+
       const completedOrder = compareStringAsc(
         b.completedAt ?? "",
         a.completedAt ?? "",
       );
       if (completedOrder !== 0) return completedOrder;
       return compareStringAsc(a.createdAt, b.createdAt);
+    }
+
+    if (aOrder !== null && bOrder === null) return -1;
+    if (aOrder === null && bOrder !== null) return 1;
+    if (aOrder !== null && bOrder !== null && aOrder !== bOrder) {
+      return aOrder - bOrder;
     }
 
     const aWeight = a.priority ? PRIORITY_WEIGHT[a.priority] : 0;

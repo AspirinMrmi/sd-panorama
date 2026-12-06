@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   DndContext,
   DragOverlay,
@@ -41,6 +48,7 @@ import { TodoCelebrationOverlay } from "@/features/todos/components/todo-celebra
 import {
   createTodoAction,
   deleteTodoAction,
+  reorderTodosAction,
   rescheduleTodoAction,
   toggleTodoStatusAction,
   updateTodoAction,
@@ -49,6 +57,7 @@ import {
   addDaysYmd,
   formatMonthDayCn,
   getTodayYmd,
+  getWeekdayOfYmd,
   isTodayAllCompleted,
   nextWorkdayOnOrAfter,
   type TodoPriority,
@@ -67,6 +76,44 @@ import { TodoListView } from "./todo-list-view";
 
 type PriorityFilter = "ALL" | "HIGH" | "MEDIUM" | "LOW" | "NONE";
 type StatusFilter = "ALL" | TodoStatus;
+
+const HIDE_WEEKENDS_STORAGE_KEY = "sd-panorama.todos.hide-weekends";
+let hideWeekendsMemoryFallback = false;
+const hideWeekendsListeners = new Set<() => void>();
+
+function readHideWeekendsPreference(): boolean {
+  try {
+    return window.localStorage.getItem(HIDE_WEEKENDS_STORAGE_KEY) === "1";
+  } catch {
+    return hideWeekendsMemoryFallback;
+  }
+}
+
+function writeHideWeekendsPreference(next: boolean): void {
+  hideWeekendsMemoryFallback = next;
+  try {
+    window.localStorage.setItem(HIDE_WEEKENDS_STORAGE_KEY, next ? "1" : "0");
+  } catch {
+    // 存储受限时保留内存偏好并继续通知订阅组件
+  }
+  for (const listener of hideWeekendsListeners) {
+    listener();
+  }
+}
+
+function subscribeHideWeekends(listener: () => void): () => void {
+  hideWeekendsListeners.add(listener);
+  function onStorage(event: StorageEvent) {
+    if (event.key === HIDE_WEEKENDS_STORAGE_KEY || event.key === null) {
+      listener();
+    }
+  }
+  window.addEventListener("storage", onStorage);
+  return () => {
+    hideWeekendsListeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
 
 function shiftMonthStart(ymd: string, deltaMonths: number): string {
   const [y, m] = ymd.split("-").map(Number);
@@ -130,6 +177,11 @@ export function TodosWorkspace({
 
   const [mainView, setMainView] = useState<"calendar" | "list">("calendar");
   const [calendarMode, setCalendarMode] = useState<"month" | "week">("month");
+  const hideWeekends = useSyncExternalStore(
+    subscribeHideWeekends,
+    readHideWeekendsPreference,
+    () => false,
+  );
   const [showUnscheduledPanel, setShowUnscheduledPanel] = useState(false);
   const [listGroupBy, setListGroupBy] = useState<"date" | "none">("date");
   const [showCompleted, setShowCompleted] = useState(true);
@@ -154,6 +206,7 @@ export function TodosWorkspace({
   const [flashedIds, setFlashedIds] = useState<Set<string>>(() => new Set());
   const flashTimerRef = useRef<number | null>(null);
   const optimisticSeqRef = useRef(0);
+  const reorderSeqRef = useRef(0);
   const listQuickInputRef = useRef<HTMLInputElement | null>(null);
 
   const [celebrateOpen, setCelebrateOpen] = useState(false);
@@ -253,6 +306,7 @@ export function TodosWorkspace({
   const hasFilter = Boolean(
     search.trim() || priorityFilter !== "ALL" || statusFilter !== "ALL",
   );
+  const canReorderList = !search.trim() && priorityFilter === "ALL";
 
   const editingTodo = useMemo(
     () =>
@@ -279,8 +333,37 @@ export function TodosWorkspace({
     setInlineCreate({ scope, targetDate });
   }
 
+  function handleToggleHideWeekends() {
+    const next = !hideWeekends;
+    writeHideWeekendsPreference(next);
+    if (
+      next &&
+      inlineCreate &&
+      (inlineCreate.scope === "month" || inlineCreate.scope === "week") &&
+      inlineCreate.targetDate
+    ) {
+      const dow = getWeekdayOfYmd(inlineCreate.targetDate);
+      if (dow === 0 || dow === 6) {
+        setInlineCreate(null);
+      }
+    }
+  }
+
   function handleQuickNewToday() {
     if (mainView === "calendar") {
+      const dow = getWeekdayOfYmd(todayYmd);
+      if (hideWeekends && (dow === 0 || dow === 6)) {
+        const target = nextWorkdayOnOrAfter(todayYmd);
+        setCursorDate(target);
+        setInlineCreate({
+          scope: calendarMode === "month" ? "month" : "week",
+          targetDate: target,
+        });
+        toast.info(
+          `当前已隐藏周末，已定位到下个工作日（${formatMonthDayCn(target)}）`,
+        );
+        return;
+      }
       setCursorDate(todayYmd);
       setInlineCreate({
         scope: calendarMode === "month" ? "month" : "week",
@@ -317,6 +400,7 @@ export function TodosWorkspace({
       dueDate,
       rolledFrom: null,
       completedAt: null,
+      sortOrder: null,
       createdAt: new Date().toISOString(),
     };
 
@@ -419,6 +503,7 @@ export function TodosWorkspace({
       rolledFrom: willAutoRoll
         ? (prevTodo.rolledFrom ?? prevTodo.dueDate)
         : prevTodo.rolledFrom,
+      sortOrder: null,
     };
 
     const nextTodos = todos.map((item) =>
@@ -551,6 +636,7 @@ export function TodosWorkspace({
       ...prevTodo,
       dueDate: targetDueDate,
       rolledFrom: null,
+      sortOrder: null,
     };
     setTodos((prev) =>
       prev.map((item) => (item.id === prevTodo.id ? optimisticTodo : item)),
@@ -627,6 +713,32 @@ export function TodosWorkspace({
         item.id === prevTodo.id ? result.data.todo : item,
       ),
     );
+  }
+
+  async function handleReorderTodos(orderedIds: string[]) {
+    if (orderedIds.length === 0) return;
+    const prevTodos = todos;
+    const seq = ++reorderSeqRef.current;
+    const orderMap = new Map(orderedIds.map((id, idx) => [id, idx]));
+
+    setTodos((prev) =>
+      prev.map((item) => {
+        const nextOrder = orderMap.get(item.id);
+        return nextOrder !== undefined ? { ...item, sortOrder: nextOrder } : item;
+      }),
+    );
+
+    const result = await reorderTodosAction({ orderedIds });
+    if (!result.ok) {
+      if (reorderSeqRef.current === seq) {
+        setTodos(prevTodos);
+      }
+      if (isUnauthenticatedActionResult(result)) {
+        redirectToLogin();
+        return;
+      }
+      toast.error(result.message);
+    }
   }
 
   async function handleSaveEdit(
@@ -881,6 +993,7 @@ export function TodosWorkspace({
               todayYmd={todayYmd}
               cursorDate={cursorDate}
               calendarMode={calendarMode}
+              hideWeekends={hideWeekends}
               showUnscheduledPanel={showUnscheduledPanel}
               todos={filteredTodos}
               inlineCreate={inlineCreate}
@@ -902,6 +1015,7 @@ export function TodosWorkspace({
                 setInlineCreate(null);
                 setCalendarMode(mode);
               }}
+              onToggleHideWeekends={handleToggleHideWeekends}
               onToggleUnscheduledPanel={() =>
                 setShowUnscheduledPanel((prev) => !prev)
               }
@@ -955,6 +1069,7 @@ export function TodosWorkspace({
             todos={filteredTodos}
             listGroupBy={listGroupBy}
             showCompleted={showCompleted}
+            canReorder={canReorderList}
             isTodayAllDone={todayAllDone}
             inlineCreate={inlineCreate}
             flashedIds={flashedIds}
@@ -964,6 +1079,9 @@ export function TodosWorkspace({
               setListGroupBy(group);
             }}
             onSetShowCompleted={setShowCompleted}
+            onReorderTodos={(orderedIds) => {
+              void handleReorderTodos(orderedIds);
+            }}
             onQuickCreate={(title, priority, dueDate) => {
               void handleCreateTodo(dueDate, title, priority);
             }}

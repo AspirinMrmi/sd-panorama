@@ -13,6 +13,7 @@ import { redirectToLogin } from "@/features/auth/client/redirect-to-login";
 import {
   createTodoAction,
   deleteTodoAction,
+  reorderTodosAction,
   rescheduleTodoAction,
   toggleTodoStatusAction,
   updateTodoAction,
@@ -56,6 +57,7 @@ vi.mock("@/features/todos/server/todo-actions", () => ({
   toggleTodoStatusAction: vi.fn(),
   rescheduleTodoAction: vi.fn(),
   deleteTodoAction: vi.fn(),
+  reorderTodosAction: vi.fn(),
 }));
 
 const TODAY_YMD = "2026-12-06";
@@ -70,6 +72,7 @@ function makeTodo(overrides: Partial<TodoView> = {}): TodoView {
     dueDate: TODAY_YMD,
     rolledFrom: null,
     completedAt: null,
+    sortOrder: null,
     createdAt: "2026-12-06T01:00:00.000Z",
     ...overrides,
   };
@@ -158,6 +161,7 @@ function sampleTodos(): TodoView[] {
 describe("TodosWorkspace", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
   });
 
   afterEach(() => {
@@ -790,5 +794,299 @@ describe("TodosWorkspace", () => {
         action: expect.objectContaining({ label: "撤销" }),
       }),
     );
+  });
+
+  it("renders sequential list numbers, supports drag-and-drop sorting with dynamic renumbering and rollback, and disables drag when search/priority filtered", async () => {
+    function dispatchPointer(
+      target: EventTarget,
+      type: "pointerdown" | "pointermove" | "pointerup",
+      init: { clientX: number; clientY: number; pointerId: number },
+    ) {
+      const ev = new MouseEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        buttons: type === "pointerup" ? 0 : 1,
+        clientX: init.clientX,
+        clientY: init.clientY,
+      });
+      Object.defineProperties(ev, {
+        isPrimary: { value: true },
+        pointerId: { value: init.pointerId },
+        pointerType: { value: "mouse" },
+      });
+      target.dispatchEvent(ev);
+    }
+
+    const user = userEvent.setup();
+    vi.mocked(reorderTodosAction).mockResolvedValueOnce({
+      ok: true,
+      data: undefined,
+    });
+
+    const initial = [
+      makeTodo({
+        id: "t-done",
+        title: "已完成项",
+        status: "COMPLETED",
+        completedAt: "2026-12-06T08:00:00.000Z",
+        createdAt: "2026-12-06T01:00:00.000Z",
+      }),
+      makeTodo({
+        id: "t-1",
+        title: "任务甲",
+        priority: "HIGH",
+        createdAt: "2026-12-06T02:00:00.000Z",
+      }),
+      makeTodo({
+        id: "t-2",
+        title: "任务乙",
+        priority: "MEDIUM",
+        createdAt: "2026-12-06T03:00:00.000Z",
+      }),
+      makeTodo({
+        id: "t-3",
+        title: "任务丙",
+        priority: "LOW",
+        createdAt: "2026-12-06T04:00:00.000Z",
+      }),
+    ];
+
+    const { container } = render(
+      <TodosWorkspace initialTodayYmd={TODAY_YMD} initialTodos={initial} />,
+    );
+
+    await user.click(screen.getByRole("tab", { name: "列表" }));
+    expect(screen.getByRole("columnheader", { name: "编号" })).toBeVisible();
+
+    const getOrderWithNumbers = () =>
+      Array.from(container.querySelectorAll("tr[data-todo-row]")).map(
+        (tr) => ({
+          id: tr.getAttribute("data-todo-row"),
+          num: tr.querySelector("[data-todo-index]")?.textContent,
+        }),
+      );
+
+    expect(getOrderWithNumbers()).toEqual([
+      { id: "t-done", num: "1" },
+      { id: "t-1", num: "2" },
+      { id: "t-2", num: "3" },
+      { id: "t-3", num: "4" },
+    ]);
+
+    // 取消勾选「显示已完成」后，编号自动从 1..3 重排且拖拽手柄仍启用
+    await user.click(screen.getByLabelText("显示已完成"));
+    expect(getOrderWithNumbers()).toEqual([
+      { id: "t-1", num: "1" },
+      { id: "t-2", num: "2" },
+      { id: "t-3", num: "3" },
+    ]);
+    expect(
+      screen.getByRole("button", { name: "拖动排序 任务甲" }),
+    ).toBeEnabled();
+
+    // 模拟将第 1 项「任务甲」拖到第 3 项「任务丙」下方
+    const row1 = container.querySelector('tr[data-todo-row="t-1"]') as HTMLElement;
+    const row2 = container.querySelector('tr[data-todo-row="t-2"]') as HTMLElement;
+    const row3 = container.querySelector('tr[data-todo-row="t-3"]') as HTMLElement;
+    const rectFor = (top: number) => ({
+      x: 100,
+      y: top,
+      width: 600,
+      height: 40,
+      top,
+      left: 100,
+      right: 700,
+      bottom: top + 40,
+      toJSON: () => ({}),
+    });
+    vi.spyOn(row1, "getBoundingClientRect").mockImplementation(() => rectFor(0));
+    vi.spyOn(row2, "getBoundingClientRect").mockImplementation(() => rectFor(40));
+    vi.spyOn(row3, "getBoundingClientRect").mockImplementation(() => rectFor(80));
+
+    const handle1 = screen.getByRole("button", { name: "拖动排序 任务甲" });
+    await act(async () => {
+      dispatchPointer(handle1, "pointerdown", {
+        clientX: 120,
+        clientY: 20,
+        pointerId: 11,
+      });
+      dispatchPointer(document, "pointermove", {
+        clientX: 120,
+        clientY: 26,
+        pointerId: 11,
+      });
+    });
+    await act(async () => {
+      dispatchPointer(document, "pointermove", {
+        clientX: 120,
+        clientY: 100,
+        pointerId: 11,
+      });
+    });
+    await act(async () => {
+      dispatchPointer(document, "pointerup", {
+        clientX: 120,
+        clientY: 100,
+        pointerId: 11,
+      });
+    });
+
+    await waitFor(() =>
+      expect(reorderTodosAction).toHaveBeenCalledWith({
+        orderedIds: ["t-2", "t-3", "t-1"],
+      }),
+    );
+    expect(getOrderWithNumbers()).toEqual([
+      { id: "t-2", num: "1" },
+      { id: "t-3", num: "2" },
+      { id: "t-1", num: "3" },
+    ]);
+
+    // 后端报错时乐观顺序回滚并提示错误
+    vi.mocked(reorderTodosAction).mockResolvedValueOnce({
+      ok: false,
+      code: "UNKNOWN",
+      message: "保存排序失败",
+    });
+
+    const handle2 = screen.getByRole("button", { name: "拖动排序 任务乙" });
+    const row2After = container.querySelector('tr[data-todo-row="t-2"]') as HTMLElement;
+    const row3After = container.querySelector('tr[data-todo-row="t-3"]') as HTMLElement;
+    const row1After = container.querySelector('tr[data-todo-row="t-1"]') as HTMLElement;
+    vi.spyOn(row2After, "getBoundingClientRect").mockImplementation(() => rectFor(0));
+    vi.spyOn(row3After, "getBoundingClientRect").mockImplementation(() => rectFor(40));
+    vi.spyOn(row1After, "getBoundingClientRect").mockImplementation(() => rectFor(80));
+
+    await act(async () => {
+      dispatchPointer(handle2, "pointerdown", {
+        clientX: 120,
+        clientY: 20,
+        pointerId: 12,
+      });
+      dispatchPointer(document, "pointermove", {
+        clientX: 120,
+        clientY: 26,
+        pointerId: 12,
+      });
+    });
+    await act(async () => {
+      dispatchPointer(document, "pointermove", {
+        clientX: 120,
+        clientY: 100,
+        pointerId: 12,
+      });
+    });
+    await act(async () => {
+      dispatchPointer(document, "pointerup", {
+        clientX: 120,
+        clientY: 100,
+        pointerId: 12,
+      });
+    });
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("保存排序失败"),
+    );
+    await waitFor(() =>
+      expect(getOrderWithNumbers()).toEqual([
+        { id: "t-2", num: "1" },
+        { id: "t-3", num: "2" },
+        { id: "t-1", num: "3" },
+      ]),
+    );
+
+    // 搜索筛选激活时禁用拖拽手柄
+    await user.type(screen.getByPlaceholderText("搜索待办…"), "任务");
+    expect(
+      screen.getByRole("button", { name: "拖动排序 任务乙" }),
+    ).toBeDisabled();
+  });
+
+  it("toggles hiding weekends in month and week calendar views, persists preference in localStorage, and jumps quick-new on weekend to next workday", async () => {
+    const user = userEvent.setup();
+    const firstMount = render(
+      <TodosWorkspace
+        initialTodayYmd={TODAY_YMD}
+        initialTodos={sampleTodos()}
+      />,
+    );
+
+    const hideButton = screen.getByRole("button", { name: "隐藏周末" });
+    expect(hideButton).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("周六")).toBeVisible();
+    expect(screen.getByText("周日")).toBeVisible();
+    expect(
+      firstMount.container.querySelector('[data-day-cell="2026-12-05"]'),
+    ).toBeInTheDocument();
+    expect(
+      firstMount.container.querySelector('[data-day-cell="2026-12-06"]'),
+    ).toBeInTheDocument();
+
+    // 开启「隐藏周末」：月视图仅剩周一至周五，周六周日格子隐藏且持久化到 localStorage
+    await user.click(hideButton);
+    expect(hideButton).toHaveAttribute("aria-pressed", "true");
+    expect(window.localStorage.getItem("sd-panorama.todos.hide-weekends")).toBe(
+      "1",
+    );
+    expect(screen.queryByText("周六")).not.toBeInTheDocument();
+    expect(screen.queryByText("周日")).not.toBeInTheDocument();
+    expect(
+      firstMount.container.querySelector('[data-day-cell="2026-12-05"]'),
+    ).not.toBeInTheDocument();
+    expect(
+      firstMount.container.querySelector('[data-day-cell="2026-12-06"]'),
+    ).not.toBeInTheDocument();
+    expect(
+      firstMount.container.querySelector('[data-day-cell="2026-12-07"]'),
+    ).toBeInTheDocument();
+    expect(
+      firstMount.container.querySelectorAll("[data-day-cell]"),
+    ).toHaveLength(25);
+
+    // 切换到周视图：仅展示周一至周五，且周期标题截断至 12月4日
+    await user.click(screen.getByRole("button", { name: "周" }));
+    expect(
+      screen.getByRole("heading", { name: "2026年 11月30日 – 12月4日" }),
+    ).toBeVisible();
+    expect(
+      firstMount.container.querySelectorAll("[data-week-col]"),
+    ).toHaveLength(5);
+    expect(
+      firstMount.container.querySelector('[data-week-col="2026-12-05"]'),
+    ).not.toBeInTheDocument();
+
+    // 今天是周日（2026-12-06）且隐藏周末时点击顶栏「新建」：自动定位到下周一（2026-12-07）并轻提示
+    await user.click(screen.getByRole("button", { name: "新建" }));
+    const mondayCol = firstMount.container.querySelector(
+      '[data-week-col="2026-12-07"]',
+    ) as HTMLElement;
+    expect(
+      within(mondayCol).getByLabelText("新建待办内容"),
+    ).toHaveFocus();
+    expect(toast.info).toHaveBeenCalledWith(
+      "当前已隐藏周末，已定位到下个工作日（12月7日）",
+    );
+
+    // 重新挂载时仍从 localStorage 读取隐藏周末偏好
+    firstMount.unmount();
+    const secondMount = render(
+      <TodosWorkspace
+        initialTodayYmd={TODAY_YMD}
+        initialTodos={sampleTodos()}
+      />,
+    );
+    const restoredButton = screen.getByRole("button", { name: "隐藏周末" });
+    expect(restoredButton).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("周六")).not.toBeInTheDocument();
+
+    // 取消隐藏后恢复 7 列展示
+    await user.click(restoredButton);
+    expect(restoredButton).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("周六")).toBeVisible();
+    expect(screen.getByText("周日")).toBeVisible();
+    expect(
+      secondMount.container.querySelectorAll("[data-day-cell]"),
+    ).toHaveLength(35);
   });
 });

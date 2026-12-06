@@ -1,6 +1,7 @@
 import {
   addDaysYmd,
   DEFAULT_TEAM_TIMEZONE,
+  filterMonthGridWeekdays,
   formatMonthDayCn,
   formatReadableDateCn,
   formatWeekdayCn,
@@ -16,6 +17,7 @@ import {
 } from "./todo-domain";
 import {
   createTodoSchema,
+  reorderTodosSchema,
   rescheduleTodoSchema,
   toggleTodoStatusSchema,
   updateTodoSchema,
@@ -31,6 +33,7 @@ function makeTodo(overrides: Partial<TodoView> = {}): TodoView {
     dueDate: "2026-12-06",
     rolledFrom: null,
     completedAt: null,
+    sortOrder: null,
     createdAt: "2026-12-06T01:00:00.000Z",
     ...overrides,
   };
@@ -155,6 +158,26 @@ describe("todo-domain", () => {
       expect(cells[0].ymd).toBe("2027-02-01");
       expect(cells.filter((c) => c.inMonth)).toHaveLength(28);
     });
+
+    it("filters weekends in filterMonthGridWeekdays and drops pure out-of-month boundary rows", () => {
+      const decWeekdays = filterMonthGridWeekdays(getMonthGridDates(2026, 11));
+      expect(decWeekdays).toHaveLength(25);
+      expect(decWeekdays.every((c) => !c.isWeekend)).toBe(true);
+      expect(decWeekdays[0].ymd).toBe("2026-11-30");
+      expect(decWeekdays[24].ymd).toBe("2027-01-01");
+
+      // 2026-08 starts on Saturday (row 0 weekdays are all July), so row 0 is dropped
+      const augWeekdays = filterMonthGridWeekdays(getMonthGridDates(2026, 7));
+      expect(augWeekdays).toHaveLength(25);
+      expect(augWeekdays[0].ymd).toBe("2026-08-03");
+      expect(augWeekdays.some((c) => c.ymd === "2026-07-31")).toBe(false);
+
+      // 2027-02 ends on Sunday 2027-02-28 (row 4 weekdays are all March), leaving 4 weekday rows
+      const febWeekdays = filterMonthGridWeekdays(getMonthGridDates(2027, 1));
+      expect(febWeekdays).toHaveLength(20);
+      expect(febWeekdays[0].ymd).toBe("2027-02-01");
+      expect(febWeekdays[19].ymd).toBe("2027-02-26");
+    });
   });
 
   describe("sortTasksCompletedFirst", () => {
@@ -209,6 +232,56 @@ describe("todo-domain", () => {
       ]);
       // Does not mutate input
       expect(items[0].id).toBe("low-late");
+    });
+
+    it("respects manual sortOrder within each status while keeping newly completed on top and unordered IN_PROGRESS trailing", () => {
+      const items = [
+        makeTodo({
+          id: "todo-high-unordered",
+          priority: "HIGH",
+          sortOrder: null,
+          createdAt: "2026-12-06T01:00:00.000Z",
+        }),
+        makeTodo({
+          id: "todo-ordered-2",
+          priority: "MEDIUM",
+          sortOrder: 1,
+          createdAt: "2026-12-06T02:00:00.000Z",
+        }),
+        makeTodo({
+          id: "todo-ordered-1",
+          priority: "LOW",
+          sortOrder: 0,
+          createdAt: "2026-12-06T03:00:00.000Z",
+        }),
+        makeTodo({
+          id: "done-ordered-1",
+          status: "COMPLETED",
+          sortOrder: 0,
+          completedAt: "2026-12-06T08:00:00.000Z",
+        }),
+        makeTodo({
+          id: "done-ordered-2",
+          status: "COMPLETED",
+          sortOrder: 1,
+          completedAt: "2026-12-06T09:00:00.000Z",
+        }),
+        makeTodo({
+          id: "done-fresh",
+          status: "COMPLETED",
+          sortOrder: null,
+          completedAt: "2026-12-06T07:00:00.000Z",
+        }),
+      ];
+
+      expect(sortTasksCompletedFirst(items).map((item) => item.id)).toEqual([
+        "done-fresh",
+        "done-ordered-1",
+        "done-ordered-2",
+        "todo-ordered-1",
+        "todo-ordered-2",
+        "todo-high-unordered",
+      ]);
     });
   });
 
@@ -285,6 +358,19 @@ describe("todo-domain", () => {
       expect(
         rescheduleTodoSchema.parse({ id: "t1", dueDate: null }),
       ).toEqual({ id: "t1", dueDate: null });
+
+      expect(
+        reorderTodosSchema.parse({ orderedIds: ["t2", "t1"] }),
+      ).toEqual({ orderedIds: ["t2", "t1"] });
+      expect(reorderTodosSchema.safeParse({ orderedIds: [] }).success).toBe(
+        false,
+      );
+      expect(
+        reorderTodosSchema.safeParse({ orderedIds: ["t1", "t1"] }).success,
+      ).toBe(false);
+      expect(reorderTodosSchema.safeParse({ orderedIds: ["  "] }).success).toBe(
+        false,
+      );
     });
   });
 });
