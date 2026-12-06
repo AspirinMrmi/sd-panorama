@@ -19,6 +19,7 @@ export default auth((request) => {
 export const config = {
   matcher: [
     "/projects/:path*",
+    "/todos/:path*",
     "/team-projects/:path*",
     "/completed/:path*",
     "/templates/:path*",

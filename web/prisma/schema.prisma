@@ -25,6 +25,17 @@ enum NodeStatus {
   COMPLETED
 }
 
+enum TodoStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum TodoPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
 model Team {
   id                 String             @id @default(cuid())
   name               String
@@ -35,6 +46,7 @@ model Team {
   departments        Department[]
   bookmarkCategories BookmarkCategory[]
   bookmarks          Bookmark[]
+  todos              TodoItem[]
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 }
@@ -71,6 +83,7 @@ model User {
   ownedProjects    Project[]     @relation("ProjectOwner")
   responsibleNodes ProjectNode[] @relation("NodeResponsibleUser")
   auditEvents      AuditEvent[]
+  todos            TodoItem[]    @relation("TodoOwner")
   deletedAt        DateTime?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
@@ -190,4 +203,24 @@ model Bookmark {
   updatedAt   DateTime         @updatedAt
 
   @@index([teamId, categoryId])
+}
+
+model TodoItem {
+  id          String        @id @default(cuid())
+  teamId      String
+  team        Team          @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  ownerId     String
+  owner       User          @relation("TodoOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  title       String
+  notes       String?
+  status      TodoStatus    @default(IN_PROGRESS)
+  priority    TodoPriority?
+  dueDate     String?
+  rolledFrom  String?
+  completedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([ownerId, teamId, dueDate])
+  @@index([ownerId, teamId, status])
 }

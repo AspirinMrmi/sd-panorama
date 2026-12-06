@@ -73,6 +73,51 @@ describe("workspace proxy", () => {
     ).toBe(true);
   });
 
+  it("protects the todos workspace route", async () => {
+    const response = await runProxy(protectedRequest("/todos?view=list"));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      "http://localhost/login?callbackUrl=%2Ftodos%3Fview%3Dlist",
+    );
+    expect(
+      unstable_doesMiddlewareMatch({ config, url: "http://localhost/todos" }),
+    ).toBe(true);
+    expect(
+      unstable_doesMiddlewareMatch({
+        config,
+        url: "http://localhost/todos/detail",
+      }),
+    ).toBe(true);
+  });
+
+  it("allows an authenticated todos request to proceed", async () => {
+    const token = await encode({
+      secret: authSecret,
+      salt: sessionCookieName,
+      token: {
+        id: "u1",
+        sub: "u1",
+        name: "王明",
+        role: "MEMBER",
+        teamId: "t1",
+      },
+    });
+
+    const response = await runProxy(
+      protectedRequest("/todos", `${sessionCookieName}=${token}`),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(
+      response.headers.get(
+        "x-middleware-request-x-workspace-callback-url",
+      ),
+    ).toBe("/todos");
+  });
+
   it("allows an authenticated projects request to proceed", async () => {
     const token = await encode({
       secret: authSecret,

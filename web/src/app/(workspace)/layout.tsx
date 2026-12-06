@@ -23,6 +23,7 @@ type NavigationItem = {
 
 const workspaceNav: NavigationItem[] = [
   { label: "我的项目", href: "/projects" },
+  { label: "待办清单", href: "/todos" },
   { label: "团队项目", href: "/team-projects", roles: ["SUPERVISOR"] },
   { label: "团队周报", href: "/reports", roles: ["SUPERVISOR"] },
   { label: "已完成项目", href: "/completed" },
