@@ -236,3 +236,209 @@
     @apply font-sans;
   }
 }
+
+/* === 待办清单（/todos）动效与全屏祝贺浮层 === */
+@keyframes sd-todo-flash {
+  0% {
+    background-color: var(--status-done-bg);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.sd-todo-flash {
+  animation: sd-todo-flash 650ms ease-out;
+}
+
+@keyframes sd-todo-celebrate-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.84);
+    filter: blur(6px);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.03);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes sd-todo-celebrate-out {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes sd-todo-gradient-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes sd-todo-quote-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes sd-todo-ring-ripple {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1.95);
+    opacity: 0;
+  }
+}
+
+@keyframes sd-todo-sparkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.68) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22) rotate(24deg);
+  }
+}
+
+.sd-todo-celebrate-backdrop {
+  background-color: color-mix(in oklch, var(--surface-1) 76%, transparent);
+  backdrop-filter: blur(6px);
+}
+
+.sd-todo-celebrate-backdrop.is-entering .sd-todo-celebrate-stage {
+  animation: sd-todo-celebrate-pop 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sd-todo-celebrate-backdrop.is-leaving {
+  animation: sd-todo-celebrate-out 380ms ease-out forwards;
+}
+
+.sd-todo-aurora-glow {
+  background:
+    radial-gradient(circle at 28% 42%, oklch(0.72 0.16 185 / 0.24), transparent 55%),
+    radial-gradient(circle at 72% 38%, oklch(0.72 0.19 330 / 0.2), transparent 55%),
+    radial-gradient(circle at 50% 68%, oklch(0.78 0.16 80 / 0.18), transparent 60%);
+  filter: blur(28px);
+}
+
+.dark .sd-todo-aurora-glow {
+  background:
+    radial-gradient(circle at 28% 42%, oklch(0.74 0.16 185 / 0.3), transparent 55%),
+    radial-gradient(circle at 72% 38%, oklch(0.74 0.19 330 / 0.26), transparent 55%),
+    radial-gradient(circle at 50% 68%, oklch(0.8 0.16 80 / 0.22), transparent 60%);
+}
+
+.sd-todo-celebrate-medal {
+  background: linear-gradient(135deg, #10b981 0%, #0d9488 45%, #38bdf8 100%);
+}
+
+.sd-todo-celebrate-ring {
+  border: 2px solid #2dd4bf;
+  animation: sd-todo-ring-ripple 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.sd-todo-celebrate-ring-delay {
+  border-color: #f472b6;
+  animation-delay: 0.75s;
+}
+
+.sd-todo-celebrate-pill {
+  background: linear-gradient(
+    90deg,
+    oklch(0.95 0.05 165),
+    oklch(0.95 0.05 210),
+    oklch(0.95 0.06 320)
+  );
+  border: 1px solid oklch(0.78 0.12 185 / 0.45);
+  color: #0f766e;
+}
+
+.dark .sd-todo-celebrate-pill {
+  background: linear-gradient(
+    90deg,
+    oklch(0.32 0.08 165 / 0.65),
+    oklch(0.32 0.08 210 / 0.65),
+    oklch(0.32 0.1 320 / 0.65)
+  );
+  border-color: oklch(0.72 0.14 185 / 0.45);
+  color: #5eead4;
+}
+
+.sd-todo-gradient-quote {
+  background-image: linear-gradient(
+    120deg,
+    #0d9488 0%,
+    #10b981 18%,
+    #f59e0b 36%,
+    #ec4899 54%,
+    #8b5cf6 72%,
+    #06b6d4 90%,
+    #0d9488 100%
+  );
+  background-size: 260% 260%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 16px oklch(0.58 0.18 290 / 0.22));
+  animation:
+    sd-todo-gradient-flow 4.2s ease infinite,
+    sd-todo-quote-float 2.6s ease-in-out infinite;
+}
+
+.dark .sd-todo-gradient-quote {
+  background-image: linear-gradient(
+    120deg,
+    #2dd4bf 0%,
+    #34d399 18%,
+    #fbbf24 36%,
+    #f472b6 54%,
+    #a78bfa 72%,
+    #38bdf8 90%,
+    #2dd4bf 100%
+  );
+  filter: drop-shadow(0 0 22px oklch(0.76 0.16 195 / 0.38));
+}
+
+.sd-todo-sparkle {
+  animation: sd-todo-sparkle 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sd-todo-flash,
+  .sd-todo-celebrate-backdrop.is-entering .sd-todo-celebrate-stage,
+  .sd-todo-celebrate-backdrop.is-leaving,
+  .sd-todo-gradient-quote,
+  .sd-todo-celebrate-ring,
+  .sd-todo-sparkle {
+    animation: none !important;
+  }
+
+  .sd-todo-celebrate-ring {
+    display: none;
+  }
+}

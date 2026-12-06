@@ -1,0 +1,794 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
+import { redirectToLogin } from "@/features/auth/client/redirect-to-login";
+import {
+  createTodoAction,
+  deleteTodoAction,
+  rescheduleTodoAction,
+  toggleTodoStatusAction,
+  updateTodoAction,
+} from "@/features/todos/server/todo-actions";
+import type { TodoView } from "@/features/todos/todo-domain";
+import { TodosWorkspace } from "./todos-workspace";
+
+const routerMock = vi.hoisted(() => ({ refresh: vi.fn() }));
+const confettiMock = vi.hoisted(() =>
+  Object.assign(vi.fn(), { reset: vi.fn() }),
+);
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => routerMock,
+}));
+
+vi.mock("canvas-confetti", () => ({
+  default: confettiMock,
+}));
+
+vi.mock("sonner", () => ({
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    warning: vi.fn(),
+  },
+}));
+
+vi.mock("@/features/auth/client/redirect-to-login", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("@/features/auth/client/redirect-to-login")
+    >();
+  return { ...actual, redirectToLogin: vi.fn() };
+});
+
+vi.mock("@/features/todos/server/todo-actions", () => ({
+  createTodoAction: vi.fn(),
+  updateTodoAction: vi.fn(),
+  toggleTodoStatusAction: vi.fn(),
+  rescheduleTodoAction: vi.fn(),
+  deleteTodoAction: vi.fn(),
+}));
+
+const TODAY_YMD = "2026-12-06";
+
+function makeTodo(overrides: Partial<TodoView> = {}): TodoView {
+  return {
+    id: "todo-default",
+    title: "默认待办",
+    notes: null,
+    status: "IN_PROGRESS",
+    priority: null,
+    dueDate: TODAY_YMD,
+    rolledFrom: null,
+    completedAt: null,
+    createdAt: "2026-12-06T01:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function sampleTodos(): TodoView[] {
+  return [
+    makeTodo({
+      id: "todo-history-done",
+      title: "提交 11 月费用报销单",
+      status: "COMPLETED",
+      dueDate: "2026-12-02",
+      completedAt: "2026-12-02T17:00:00.000Z",
+    }),
+    makeTodo({
+      id: "todo-today-todo",
+      title: "整理本周项目节点风险清单",
+      status: "IN_PROGRESS",
+      priority: "HIGH",
+      dueDate: TODAY_YMD,
+      createdAt: "2026-12-05T11:00:00.000Z",
+    }),
+    makeTodo({
+      id: "todo-today-done",
+      title: "同步下周实验排期给陈工",
+      status: "COMPLETED",
+      priority: null,
+      dueDate: TODAY_YMD,
+      completedAt: "2026-12-06T09:40:00.000Z",
+      createdAt: "2026-12-05T10:15:00.000Z",
+    }),
+    makeTodo({
+      id: "todo-rolled",
+      title: "确认华成制药报价补充条款",
+      status: "IN_PROGRESS",
+      priority: "MEDIUM",
+      dueDate: "2026-12-07",
+      rolledFrom: "2026-12-04",
+      createdAt: "2026-12-01T09:30:00.000Z",
+    }),
+    makeTodo({
+      id: "todo-tue-1",
+      title: "二期交付节点同步",
+      dueDate: "2026-12-08",
+      priority: "HIGH",
+      createdAt: "2026-12-04T09:00:00.000Z",
+    }),
+    makeTodo({
+      id: "todo-tue-2",
+      title: "评审动物模型实验方案",
+      dueDate: "2026-12-08",
+      priority: "MEDIUM",
+      createdAt: "2026-12-04T10:00:00.000Z",
+    }),
+    makeTodo({
+      id: "todo-tue-3",
+      title: "更新标准报价模板参数",
+      dueDate: "2026-12-08",
+      priority: "LOW",
+      createdAt: "2026-12-04T11:00:00.000Z",
+    }),
+    makeTodo({
+      id: "todo-tue-4",
+      title: "准备周例会同步 PPT",
+      dueDate: "2026-12-08",
+      priority: null,
+      createdAt: "2026-12-04T12:00:00.000Z",
+    }),
+    makeTodo({
+      id: "todo-tue-5",
+      title: "核对会议纪要清单",
+      dueDate: "2026-12-08",
+      priority: null,
+      createdAt: "2026-12-04T13:00:00.000Z",
+    }),
+    makeTodo({
+      id: "todo-unscheduled",
+      title: "梳理 2027 Q1 重点客户清单",
+      dueDate: null,
+      priority: "LOW",
+      createdAt: "2026-12-05T16:10:00.000Z",
+    }),
+  ];
+}
+
+describe("TodosWorkspace", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    cleanup();
+    document.body.removeAttribute("data-scroll-locked");
+    document.body.style.pointerEvents = "";
+  });
+
+  it("renders month view by default, displays neutral rolled tip, enforces max 4 items with day sheet, and never mentions forbidden overdue wording", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <TodosWorkspace
+        initialTodayYmd={TODAY_YMD}
+        initialTodos={sampleTodos()}
+      />,
+    );
+
+    expect(screen.getByRole("heading", { name: "待办清单" })).toBeVisible();
+    expect(screen.getByText("进行中 8 · 已完成 2")).toBeVisible();
+    expect(screen.getByRole("tab", { name: "日历" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "月" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("heading", { name: "2026年 12月" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "待排期 (1)" })).toBeVisible();
+
+    // 顺延任务仅展示中性 CornerDownRight 提示，不含禁用词
+    expect(
+      screen.getByTitle("原定 12月4日 未完成，已顺延至 12月7日"),
+    ).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\u903e\u671f/);
+
+    // 过去日期格不显示新建 + 按钮
+    expect(
+      screen.queryByRole("button", { name: "在 2026-12-05 行内新建" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "在 2026-12-06 行内新建" }),
+    ).toBeInTheDocument();
+
+    // 12-08 有 5 条，默认最多显示 4 条 + "+1 更多"，展开行内新建时压缩为 3 条 + "+2 更多"，点击打开当日抽屉
+    const dec8Cell = container.querySelector(
+      '[data-day-cell="2026-12-08"]',
+    ) as HTMLElement;
+    expect(dec8Cell).toHaveClass("min-h-[126px]");
+    expect(within(dec8Cell).getAllByText(/二期交付|评审动物|更新标准|准备周例会/)).toHaveLength(4);
+    expect(within(dec8Cell).queryByText("核对会议纪要清单")).not.toBeInTheDocument();
+
+    await user.click(
+      within(dec8Cell).getByRole("button", { name: "在 2026-12-08 行内新建" }),
+    );
+    expect(within(dec8Cell).getByRole("button", { name: "+2 更多" })).toBeVisible();
+    await user.keyboard("{Escape}");
+
+    await user.click(within(dec8Cell).getByRole("button", { name: "+1 更多" }));
+    const daySheet = screen.getByRole("dialog");
+    expect(within(daySheet).getByText("2026年12月8日 周二")).toBeVisible();
+    expect(within(daySheet).getByText("当日共 5 项")).toBeVisible();
+    expect(within(daySheet).getByText("核对会议纪要清单")).toBeVisible();
+    expect(container.textContent).not.toMatch(/\u903e\u671f/);
+  });
+
+  it("switches smoothly between month view, week view, and list view (grouped & flat)", async () => {
+    const user = userEvent.setup();
+    render(
+      <TodosWorkspace
+        initialTodayYmd={TODAY_YMD}
+        initialTodos={sampleTodos()}
+      />,
+    );
+
+    // 切换到周视图
+    await user.click(screen.getByRole("button", { name: "周" }));
+    expect(screen.getByRole("button", { name: "周" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(
+      screen.getByRole("heading", { name: "2026年 11月30日 – 12月6日" }),
+    ).toBeVisible();
+    // 周日（今天）列有 + 添加，过去列没有
+    const sunCol = document.querySelector('[data-week-col="2026-12-06"]') as HTMLElement;
+    const satCol = document.querySelector('[data-week-col="2026-12-05"]') as HTMLElement;
+    expect(within(sunCol).getByRole("button", { name: "+ 添加" })).toBeVisible();
+    expect(within(satCol).queryByRole("button", { name: "+ 添加" })).not.toBeInTheDocument();
+
+    // 切换到列表视图（默认按日期分组，始终保留「今天」分组）
+    await user.click(screen.getByRole("tab", { name: "列表" }));
+    expect(screen.getByRole("tab", { name: "列表" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByText("今天 · 12月6日 周日")).toBeVisible();
+    expect(screen.getByText("12月2日 周三（历史已完成）")).toBeVisible();
+    expect(screen.getByText("新建待排期任务")).toBeVisible();
+
+    // 切换到全部列表
+    await user.click(screen.getByRole("button", { name: "全部列表" }));
+    expect(screen.queryByText("今天 · 12月6日 周日")).not.toBeInTheDocument();
+    expect(screen.getByText("整理本周项目节点风险清单")).toBeVisible();
+  });
+
+  it("creates todos inline without modal dialogs in month, unscheduled panel, and via top New button (respecting IME & Esc)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(createTodoAction).mockResolvedValueOnce({
+      ok: true,
+      data: makeTodo({
+        id: "todo-new-1",
+        title: "完成实验方案评审",
+        priority: "HIGH",
+        dueDate: TODAY_YMD,
+      }),
+    });
+
+    render(
+      <TodosWorkspace
+        initialTodayYmd={TODAY_YMD}
+        initialTodos={sampleTodos()}
+      />,
+    );
+
+    // 点月视图日期格 + 原地展开行内新建，不弹出 Dialog
+    await user.click(
+      screen.getByRole("button", { name: "在 2026-12-06 行内新建" }),
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    const inlineInput = screen.getByLabelText("新建待办内容");
+    expect(inlineInput).toHaveFocus();
+
+    // 点击优先级按钮「高」不会触发失焦收起，且焦点仍留在输入框
+    await user.click(screen.getByRole("button", { name: "高" }));
+    expect(inlineInput).toHaveFocus();
+
+    // 模拟中文输入法组合态按 Enter 不提前提交
+    await user.type(inlineInput, "完成实验方案评审");
+    fireEvent.keyDown(inlineInput, { key: "Enter", isComposing: true });
+    expect(createTodoAction).not.toHaveBeenCalled();
+
+    // 正常 Enter 提交
+    await user.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(createTodoAction).toHaveBeenCalledWith({
+        title: "完成实验方案评审",
+        priority: "HIGH",
+        dueDate: TODAY_YMD,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByText("完成实验方案评审")).toBeVisible(),
+    );
+    expect(toast.success).toHaveBeenCalledWith(
+      "已在「12月6日」生成「完成实验方案评审」",
+    );
+
+    // 切到上月后再点顶栏「新建」：自动切回本月并在今天下展开行内新建，按下 Esc 取消
+    await user.click(screen.getByRole("button", { name: "上一周期" }));
+    expect(screen.getByRole("heading", { name: "2026年 11月" })).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "新建" }));
+    expect(screen.getByRole("heading", { name: "2026年 12月" })).toBeVisible();
+    const todayInlineInput = screen.getByLabelText("新建待办内容");
+    expect(todayInlineInput).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByLabelText("新建待办内容")).not.toBeInTheDocument();
+
+    // 展开待排期面板行内新建 + 点击外部非空自动保存
+    vi.mocked(createTodoAction).mockResolvedValueOnce({
+      ok: true,
+      data: makeTodo({
+        id: "todo-new-unsched",
+        title: "补充待排期事项",
+        dueDate: null,
+        priority: null,
+      }),
+    });
+
+    await user.click(screen.getByRole("button", { name: "待排期 (1)" }));
+    await user.click(screen.getByRole("button", { name: "在待排期下新建" }));
+    const unschedInput = screen.getByLabelText("新建待办内容");
+    await user.type(unschedInput, "补充待排期事项");
+    fireEvent.mouseDown(screen.getByRole("heading", { name: "待办清单" }));
+
+    await waitFor(() =>
+      expect(createTodoAction).toHaveBeenCalledWith({
+        title: "补充待排期事项",
+        priority: null,
+        dueDate: null,
+      }),
+    );
+  });
+
+  it("pins completed task to top with strikethrough and triggers TodoCelebrationOverlay on finishing today's last task", async () => {
+    const user = userEvent.setup();
+    const initial = [
+      makeTodo({
+        id: "t-today-1",
+        title: "第一项今日待办",
+        status: "COMPLETED",
+        dueDate: TODAY_YMD,
+        completedAt: "2026-12-06T08:00:00.000Z",
+      }),
+      makeTodo({
+        id: "t-today-2",
+        title: "最后一项今日待办",
+        status: "IN_PROGRESS",
+        priority: "HIGH",
+        dueDate: TODAY_YMD,
+        createdAt: "2026-12-06T09:00:00.000Z",
+      }),
+    ];
+
+    vi.mocked(toggleTodoStatusAction).mockResolvedValueOnce({
+      ok: true,
+      data: {
+        todo: makeTodo({
+          id: "t-today-2",
+          title: "最后一项今日待办",
+          status: "COMPLETED",
+          priority: "HIGH",
+          dueDate: TODAY_YMD,
+          completedAt: "2026-12-06T12:00:00.000Z",
+          createdAt: "2026-12-06T09:00:00.000Z",
+        }),
+        autoRolledTo: null,
+      },
+    });
+
+    render(
+      <TodosWorkspace initialTodayYmd={TODAY_YMD} initialTodos={initial} />,
+    );
+
+    expect(screen.queryByText("今日已全部完成")).not.toBeInTheDocument();
+
+    // 点击最后一项进行中任务的完成圆圈
+    await user.click(
+      screen.getByRole("button", { name: "完成：最后一项今日待办" }),
+    );
+
+    await waitFor(() =>
+      expect(toggleTodoStatusAction).toHaveBeenCalledWith({
+        id: "t-today-2",
+        status: "COMPLETED",
+      }),
+    );
+
+    // 完成后带删除线 + 今日已全部完成绿徽章 + 全屏礼花祝贺浮层弹出
+    const titleEl = screen.getByText("最后一项今日待办");
+    expect(titleEl).toHaveClass("line-through");
+    expect(screen.getByText("今日已全部完成")).toBeVisible();
+
+    const celebration = screen
+      .getByText("今日待办已全部完成")
+      .closest('[role="status"]') as HTMLElement;
+    expect(celebration).toBeVisible();
+    expect(within(celebration).getByText("2 / 2 项")).toBeVisible();
+    expect(confettiMock).toHaveBeenCalled();
+
+    // 已完成任务置顶（latest completedAt 在最前）
+    const todayCell = document.querySelector(
+      `[data-day-cell="${TODAY_YMD}"]`,
+    ) as HTMLElement;
+    const cardTitles = Array.from(
+      todayCell.querySelectorAll('[data-todo-card="true"] span.truncate'),
+    ).map((el) => el.textContent);
+    expect(cardTitles).toEqual(["最后一项今日待办", "第一项今日待办"]);
+
+    // 带有撤销按钮的 toast
+    expect(toast.success).toHaveBeenCalledWith(
+      "已完成「最后一项今日待办」，已自动置顶",
+      expect.objectContaining({
+        action: expect.objectContaining({ label: "撤销" }),
+      }),
+    );
+
+    // 取消勾选今日任务时关闭祝贺浮层
+    vi.mocked(toggleTodoStatusAction).mockResolvedValueOnce({
+      ok: true,
+      data: {
+        todo: makeTodo({
+          id: "t-today-2",
+          title: "最后一项今日待办",
+          status: "IN_PROGRESS",
+          priority: "HIGH",
+          dueDate: TODAY_YMD,
+          completedAt: null,
+          createdAt: "2026-12-06T09:00:00.000Z",
+        }),
+        autoRolledTo: null,
+      },
+    });
+    await user.click(
+      screen.getByRole("button", { name: "恢复为进行中：最后一项今日待办" }),
+    );
+    expect(screen.queryByText("今日待办已全部完成")).not.toBeInTheDocument();
+  });
+
+  it("supports optional priorities (none by default), list inline priority changes, filters, edit sheet, and delete confirmation", async () => {
+    const user = userEvent.setup();
+    render(
+      <TodosWorkspace
+        initialTodayYmd={TODAY_YMD}
+        initialTodos={[
+          makeTodo({
+            id: "t-no-prio",
+            title: "无优先级任务",
+            priority: null,
+            dueDate: TODAY_YMD,
+          }),
+          makeTodo({
+            id: "t-high-prio",
+            title: "高优先级任务",
+            priority: "HIGH",
+            dueDate: TODAY_YMD,
+            notes: "重要客户需求",
+          }),
+        ]}
+      />,
+    );
+
+    // 无优先级任务不显示左色条和标签
+    const noPrioCard = screen
+      .getByText("无优先级任务")
+      .closest('[data-todo-card="true"]') as HTMLElement;
+    expect(noPrioCard.className).not.toContain("border-l-[3px]");
+    expect(within(noPrioCard).queryByText(/^(高|中|低)$/)).not.toBeInTheDocument();
+
+    const highPrioCard = screen
+      .getByText("高优先级任务")
+      .closest('[data-todo-card="true"]') as HTMLElement;
+    expect(highPrioCard.className).toContain("border-l-[3px]");
+    expect(within(highPrioCard).getByText("高")).toBeVisible();
+
+    // 搜索过滤与重置
+    const searchInput = screen.getByPlaceholderText("搜索待办…");
+    await user.type(searchInput, "客户需求");
+    expect(screen.queryByText("无优先级任务")).not.toBeInTheDocument();
+    expect(screen.getByText("高优先级任务")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "重置" }));
+    expect(screen.getByText("无优先级任务")).toBeVisible();
+
+    // 点击任务打开右侧编辑抽屉，修改内容并保存
+    vi.mocked(updateTodoAction).mockResolvedValueOnce({
+      ok: true,
+      data: {
+        todo: makeTodo({
+          id: "t-no-prio",
+          title: "更新后的任务",
+          priority: "MEDIUM",
+          dueDate: null,
+          notes: "已转为待排期",
+        }),
+        autoRolledTo: null,
+      },
+    });
+
+    await user.click(screen.getByText("无优先级任务"));
+    const sheet = screen.getByRole("dialog");
+    expect(within(sheet).getByText("编辑待办")).toBeVisible();
+
+    const titleInput = within(sheet).getByLabelText(/待办内容/);
+    await user.clear(titleInput);
+    await user.type(titleInput, "更新后的任务");
+    await user.click(within(sheet).getByRole("button", { name: "设为待排期" }));
+    await user.click(within(sheet).getByRole("button", { name: "中" }));
+    await user.type(within(sheet).getByLabelText("备注"), "已转为待排期");
+    await user.click(within(sheet).getByRole("button", { name: "保存" }));
+
+    await waitFor(() =>
+      expect(updateTodoAction).toHaveBeenCalledWith({
+        id: "t-no-prio",
+        title: "更新后的任务",
+        dueDate: null,
+        priority: "MEDIUM",
+        notes: "已转为待排期",
+      }),
+    );
+    expect(toast.success).toHaveBeenCalledWith("已保存修改");
+
+    // 列表视图行内优先级切换 + 顶部快捷行内添加 + 删除确认（删除剩余最后一项未完成今日任务也不应触发礼花）
+    vi.mocked(updateTodoAction).mockResolvedValueOnce({
+      ok: true,
+      data: {
+        todo: makeTodo({
+          id: "t-high-prio",
+          title: "高优先级任务",
+          priority: "LOW",
+          dueDate: TODAY_YMD,
+          notes: "重要客户需求",
+        }),
+        autoRolledTo: null,
+      },
+    });
+    vi.mocked(deleteTodoAction).mockResolvedValueOnce({
+      ok: true,
+      data: undefined,
+    });
+    await user.click(screen.getByRole("tab", { name: "列表" }));
+    await user.click(
+      screen.getByRole("combobox", { name: "设置 高优先级任务 优先级" }),
+    );
+    await user.click(screen.getByRole("option", { name: "低" }));
+    await waitFor(() =>
+      expect(updateTodoAction).toHaveBeenCalledWith({
+        id: "t-high-prio",
+        priority: "LOW",
+      }),
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "删除 高优先级任务" }),
+    );
+    const alert = screen.getByRole("alertdialog");
+    expect(
+      within(alert).getByRole("heading", { name: "确认删除" }),
+    ).toBeVisible();
+    await user.click(within(alert).getByRole("button", { name: "确认删除" }));
+
+    await waitFor(() =>
+      expect(deleteTodoAction).toHaveBeenCalledWith("t-high-prio"),
+    );
+    expect(screen.queryByText("高优先级任务")).not.toBeInTheDocument();
+    expect(confettiMock).not.toHaveBeenCalled();
+  });
+
+  it("refreshes on cross-midnight focus/visibilitychange and redirects to login on UNAUTHENTICATED", async () => {
+    const user = userEvent.setup();
+    vi.mocked(toggleTodoStatusAction).mockResolvedValueOnce({
+      ok: false,
+      code: "UNAUTHENTICATED",
+      message: "请先登录",
+    });
+
+    render(
+      <TodosWorkspace
+        initialTodayYmd={TODAY_YMD}
+        initialTodos={[
+          makeTodo({
+            id: "t-auth",
+            title: "登录过期测试任务",
+            dueDate: TODAY_YMD,
+          }),
+        ]}
+      />,
+    );
+
+    // 动作返回 UNAUTHENTICATED 时回滚状态并跳转登录页
+    await user.click(
+      screen.getByRole("button", { name: "完成：登录过期测试任务" }),
+    );
+    await waitFor(() => expect(redirectToLogin).toHaveBeenCalledOnce());
+    expect(screen.getByText("登录过期测试任务")).not.toHaveClass("line-through");
+
+    // 模拟跨 0 点后的 window focus 触发 router.refresh()
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-07T00:01:00+08:00"));
+    fireEvent.focus(window);
+    expect(routerMock.refresh).toHaveBeenCalledOnce();
+  });
+
+  it("prevents dropping an IN_PROGRESS task onto a past date and allows valid drag-and-drop reschedule", async () => {
+    function dispatchPointer(
+      target: EventTarget,
+      type: "pointerdown" | "pointermove" | "pointerup",
+      init: { clientX: number; clientY: number; pointerId: number },
+    ) {
+      const ev = new MouseEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        buttons: type === "pointerup" ? 0 : 1,
+        clientX: init.clientX,
+        clientY: init.clientY,
+      });
+      Object.defineProperties(ev, {
+        isPrimary: { value: true },
+        pointerId: { value: init.pointerId },
+        pointerType: { value: "mouse" },
+      });
+      target.dispatchEvent(ev);
+    }
+
+    vi.mocked(rescheduleTodoAction).mockResolvedValueOnce({
+      ok: true,
+      data: {
+        todo: makeTodo({
+          id: "t-drag",
+          title: "可拖拽任务",
+          dueDate: "2026-12-07",
+          rolledFrom: null,
+        }),
+        autoRolledTo: null,
+      },
+    });
+
+    const { container } = render(
+      <TodosWorkspace
+        initialTodayYmd={TODAY_YMD}
+        initialTodos={[
+          makeTodo({
+            id: "t-drag",
+            title: "可拖拽任务",
+            dueDate: TODAY_YMD,
+          }),
+        ]}
+      />,
+    );
+
+    const card = screen
+      .getByText("可拖拽任务")
+      .closest('[data-todo-card="true"]') as HTMLElement;
+    const pastCell = container.querySelector(
+      '[data-day-cell="2026-12-05"]',
+    ) as HTMLElement;
+    const tomorrowCell = container.querySelector(
+      '[data-day-cell="2026-12-07"]',
+    ) as HTMLElement;
+
+    vi.spyOn(card, "getBoundingClientRect").mockReturnValue({
+      x: 300,
+      y: 200,
+      width: 100,
+      height: 24,
+      top: 200,
+      left: 300,
+      right: 400,
+      bottom: 224,
+      toJSON: () => ({}),
+    });
+    vi.spyOn(pastCell, "getBoundingClientRect").mockReturnValue({
+      x: 100,
+      y: 200,
+      width: 120,
+      height: 126,
+      top: 200,
+      left: 100,
+      right: 220,
+      bottom: 326,
+      toJSON: () => ({}),
+    });
+    vi.spyOn(tomorrowCell, "getBoundingClientRect").mockReturnValue({
+      x: 500,
+      y: 200,
+      width: 120,
+      height: 126,
+      top: 200,
+      left: 500,
+      right: 620,
+      bottom: 326,
+      toJSON: () => ({}),
+    });
+
+    // 拖拽未完成任务到过去日期（2026-12-05）应提示禁止并拦截 action
+    await act(async () => {
+      dispatchPointer(card, "pointerdown", {
+        clientX: 320,
+        clientY: 210,
+        pointerId: 1,
+      });
+      dispatchPointer(document, "pointermove", {
+        clientX: 330,
+        clientY: 210,
+        pointerId: 1,
+      });
+    });
+    await act(async () => {
+      dispatchPointer(document, "pointermove", {
+        clientX: 150,
+        clientY: 240,
+        pointerId: 1,
+      });
+    });
+    await act(async () => {
+      dispatchPointer(document, "pointerup", {
+        clientX: 150,
+        clientY: 240,
+        pointerId: 1,
+      });
+    });
+
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledWith("未完成任务不能排到今天之前"),
+    );
+    expect(rescheduleTodoAction).not.toHaveBeenCalled();
+
+    // 拖拽到明天（2026-12-07）应调用 rescheduleTodoAction
+    await act(async () => {
+      dispatchPointer(card, "pointerdown", {
+        clientX: 320,
+        clientY: 210,
+        pointerId: 2,
+      });
+      dispatchPointer(document, "pointermove", {
+        clientX: 330,
+        clientY: 210,
+        pointerId: 2,
+      });
+    });
+    await act(async () => {
+      dispatchPointer(document, "pointermove", {
+        clientX: 550,
+        clientY: 240,
+        pointerId: 2,
+      });
+    });
+    await act(async () => {
+      dispatchPointer(document, "pointerup", {
+        clientX: 550,
+        clientY: 240,
+        pointerId: 2,
+      });
+    });
+
+    await waitFor(() =>
+      expect(rescheduleTodoAction).toHaveBeenCalledWith({
+        id: "t-drag",
+        dueDate: "2026-12-07",
+      }),
+    );
+    expect(toast.success).toHaveBeenCalledWith(
+      "已将「可拖拽任务」移至 12月7日",
+      expect.objectContaining({
+        action: expect.objectContaining({ label: "撤销" }),
+      }),
+    );
+  });
+});

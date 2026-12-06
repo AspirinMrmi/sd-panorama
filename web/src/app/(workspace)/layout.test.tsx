@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { requireUser } from "@/lib/authorization";
 import WorkspaceLayout from "./layout";
 
@@ -116,4 +116,26 @@ describe("WorkspaceLayout team navigation", () => {
     );
     expect(screen.queryByRole("link", { name: "团队项目" })).toBeNull();
   });
+
+  it.each(["MEMBER", "SUPERVISOR", "ADMIN"] as const)(
+    "shows the todos entry right after projects for %s",
+    async (role) => {
+      vi.mocked(requireUser).mockResolvedValue(actor(role));
+
+      render(await WorkspaceLayout({ children: <div>内容</div> }));
+
+      const primaryNav = screen.getByRole("navigation", {
+        name: "SD 项目工作台",
+      });
+      const todosLink = within(primaryNav).getByRole("link", {
+        name: "待办清单",
+      });
+      expect(todosLink).toHaveAttribute("href", "/todos");
+
+      const navLinks = within(primaryNav)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href"));
+      expect(navLinks.indexOf("/todos")).toBe(navLinks.indexOf("/projects") + 1);
+    },
+  );
 });

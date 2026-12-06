@@ -1,0 +1,464 @@
+import type { Actor } from "@/lib/authorization";
+import {
+  createTodo,
+  deleteTodo,
+  listUserTodos,
+  rolloverUserTodos,
+  TodoQueryError,
+  updateTodo,
+} from "./todo-queries";
+
+type StoredTodo = {
+  id: string;
+  teamId: string;
+  ownerId: string;
+  title: string;
+  notes: string | null;
+  status: "IN_PROGRESS" | "COMPLETED";
+  priority: "HIGH" | "MEDIUM" | "LOW" | null;
+  dueDate: string | null;
+  rolledFrom: string | null;
+  completedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+type WhereFilter = {
+  id?: string | { in: string[] };
+  ownerId?: string;
+  teamId?: string;
+  status?: "IN_PROGRESS" | "COMPLETED";
+  rolledFrom?: string | null;
+  dueDate?: string | null | { not?: null; lt?: string };
+};
+
+function matchesWhere(row: StoredTodo, where: WhereFilter): boolean {
+  if (where.id !== undefined) {
+    if (typeof where.id === "string") {
+      if (row.id !== where.id) return false;
+    } else if (!where.id.in.includes(row.id)) {
+      return false;
+    }
+  }
+  if (where.ownerId !== undefined && row.ownerId !== where.ownerId) {
+    return false;
+  }
+  if (where.teamId !== undefined && row.teamId !== where.teamId) {
+    return false;
+  }
+  if (where.status !== undefined && row.status !== where.status) {
+    return false;
+  }
+  if (where.rolledFrom !== undefined && row.rolledFrom !== where.rolledFrom) {
+    return false;
+  }
+  if (where.dueDate !== undefined) {
+    if (where.dueDate === null || typeof where.dueDate === "string") {
+      if (row.dueDate !== where.dueDate) return false;
+    } else {
+      if (where.dueDate.not === null && row.dueDate === null) return false;
+      if (
+        where.dueDate.lt !== undefined &&
+        (row.dueDate === null || !(row.dueDate < where.dueDate.lt))
+      ) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+const database = vi.hoisted(() => {
+  const state = {
+    teams: new Map<string, { id: string; timezone: string }>(),
+    todos: [] as StoredTodo[],
+    nextId: 1,
+  };
+
+  function selectFields(row: StoredTodo, select?: Record<string, boolean>) {
+    if (!select) return structuredClone(row);
+    const result: Record<string, unknown> = {};
+    for (const [key, enabled] of Object.entries(select)) {
+      if (enabled) {
+        result[key] = row[key as keyof StoredTodo];
+      }
+    }
+    return structuredClone(result);
+  }
+
+  const todoItemOps = {
+    findMany: vi.fn(
+      async ({
+        where,
+        orderBy,
+        select,
+      }: {
+        where: WhereFilter;
+        orderBy?: Array<{ createdAt?: "asc" | "desc" }>;
+        select?: Record<string, boolean>;
+      }) => {
+        const matched = state.todos.filter((row) => matchesWhere(row, where));
+        if (orderBy?.some((o) => o.createdAt === "asc")) {
+          matched.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+        }
+        return matched.map((row) => selectFields(row, select));
+      },
+    ),
+    findFirst: vi.fn(
+      async ({
+        where,
+        select,
+      }: {
+        where: WhereFilter;
+        select?: Record<string, boolean>;
+      }) => {
+        const found = state.todos.find((row) => matchesWhere(row, where));
+        return found ? selectFields(found, select) : null;
+      },
+    ),
+    create: vi.fn(
+      async ({
+        data,
+        select,
+      }: {
+        data: Omit<StoredTodo, "id" | "createdAt" | "updatedAt">;
+        select?: Record<string, boolean>;
+      }) => {
+        const now = new Date("2026-12-06T02:00:00.000Z");
+        const created: StoredTodo = {
+          id: `todo-${state.nextId++}`,
+          ...data,
+          createdAt: now,
+          updatedAt: now,
+        };
+        state.todos.push(created);
+        return selectFields(created, select);
+      },
+    ),
+    update: vi.fn(
+      async ({
+        where,
+        data,
+        select,
+      }: {
+        where: WhereFilter;
+        data: Partial<StoredTodo>;
+        select?: Record<string, boolean>;
+      }) => {
+        const index = state.todos.findIndex((row) => matchesWhere(row, where));
+        if (index === -1) {
+          throw Object.assign(new Error("Record not found"), { code: "P2025" });
+        }
+        const updated: StoredTodo = {
+          ...state.todos[index],
+          ...data,
+          updatedAt: new Date(),
+        };
+        state.todos[index] = updated;
+        return selectFields(updated, select);
+      },
+    ),
+    updateMany: vi.fn(
+      async ({
+        where,
+        data,
+      }: {
+        where: WhereFilter;
+        data: Partial<StoredTodo>;
+      }) => {
+        let count = 0;
+        state.todos = state.todos.map((row) => {
+          if (!matchesWhere(row, where)) return row;
+          count += 1;
+          return { ...row, ...data, updatedAt: new Date() };
+        });
+        return { count };
+      },
+    ),
+    deleteMany: vi.fn(async ({ where }: { where: WhereFilter }) => {
+      const before = state.todos.length;
+      state.todos = state.todos.filter((row) => !matchesWhere(row, where));
+      return { count: before - state.todos.length };
+    }),
+  };
+
+  const fakeDb = {
+    team: {
+      findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
+        return state.teams.get(where.id) ?? null;
+      }),
+    },
+    todoItem: todoItemOps,
+    $transaction: vi.fn(
+      async <T>(
+        callback: (client: { todoItem: typeof todoItemOps }) => Promise<T>,
+      ) => {
+        const snapshot = structuredClone(state.todos);
+        try {
+          return await callback({ todoItem: todoItemOps });
+        } catch (error) {
+          state.todos = snapshot;
+          throw error;
+        }
+      },
+    ),
+  };
+
+  return { state, fakeDb };
+});
+
+vi.mock("@/lib/db", () => ({ db: database.fakeDb }));
+
+const actorA: Actor = { id: "user-a", role: "MEMBER", teamId: "team-1" };
+const actorB: Actor = { id: "user-b", role: "SUPERVISOR", teamId: "team-1" };
+const actorOtherTeam: Actor = {
+  id: "user-a",
+  role: "ADMIN",
+  teamId: "team-2",
+};
+
+function seedTodo(overrides: Partial<StoredTodo> = {}): StoredTodo {
+  return {
+    id: `todo-${database.state.nextId++}`,
+    teamId: "team-1",
+    ownerId: "user-a",
+    title: "示例待办",
+    notes: null,
+    status: "IN_PROGRESS",
+    priority: null,
+    dueDate: "2026-12-06",
+    rolledFrom: null,
+    completedAt: null,
+    createdAt: new Date("2026-12-05T08:00:00.000Z"),
+    updatedAt: new Date("2026-12-05T08:00:00.000Z"),
+    ...overrides,
+  };
+}
+
+describe("todo-queries", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    database.state.teams = new Map([
+      ["team-1", { id: "team-1", timezone: "Asia/Shanghai" }],
+      ["team-2", { id: "team-2", timezone: "America/New_York" }],
+    ]);
+    database.state.todos = [];
+    database.state.nextId = 1;
+  });
+
+  describe("rolloverUserTodos & listUserTodos", () => {
+    it("rolls past IN_PROGRESS todos to next workday skipping weekends and stays idempotent", async () => {
+      database.state.todos.push(
+        seedTodo({ id: "t-fri", dueDate: "2026-12-04", rolledFrom: null }),
+        seedTodo({
+          id: "t-done",
+          dueDate: "2026-12-04",
+          status: "COMPLETED",
+          completedAt: new Date("2026-12-04T10:00:00.000Z"),
+        }),
+        seedTodo({ id: "t-unscheduled", dueDate: null }),
+        seedTodo({ id: "t-other-user", ownerId: "user-b", dueDate: "2026-12-03" }),
+      );
+
+      // Saturday 2026-12-05 -> target Monday 2026-12-07
+      const moved = await rolloverUserTodos(actorA, "2026-12-05");
+      expect(moved).toBe(1);
+      expect(database.state.todos.find((t) => t.id === "t-fri")).toMatchObject({
+        dueDate: "2026-12-07",
+        rolledFrom: "2026-12-04",
+      });
+      expect(database.state.todos.find((t) => t.id === "t-done")?.dueDate).toBe(
+        "2026-12-04",
+      );
+      expect(
+        database.state.todos.find((t) => t.id === "t-other-user")?.dueDate,
+      ).toBe("2026-12-03");
+
+      // Idempotent on same day or Sunday 2026-12-06
+      expect(await rolloverUserTodos(actorA, "2026-12-05")).toBe(0);
+      expect(await rolloverUserTodos(actorA, "2026-12-06")).toBe(0);
+      expect(database.fakeDb.$transaction).toHaveBeenCalledTimes(1);
+
+      // Later rollover on Tuesday 2026-12-08 preserves original rolledFrom
+      const movedLater = await rolloverUserTodos(actorA, "2026-12-08");
+      expect(movedLater).toBe(1);
+      expect(database.state.todos.find((t) => t.id === "t-fri")).toMatchObject({
+        dueDate: "2026-12-08",
+        rolledFrom: "2026-12-04",
+      });
+    });
+
+    it("resolves team timezone, performs rollover, and isolates list results", async () => {
+      database.state.todos.push(
+        seedTodo({ id: "t-a", dueDate: "2026-12-05" }),
+        seedTodo({ id: "t-b", ownerId: "user-b", dueDate: "2026-12-06" }),
+        seedTodo({ id: "t-team2", teamId: "team-2", dueDate: "2026-12-05" }),
+      );
+
+      // 2026-12-05T16:30:00Z is 2026-12-06 00:30 in Asia/Shanghai (Sunday -> Monday 2026-12-07)
+      const resA = await listUserTodos(
+        actorA,
+        new Date("2026-12-05T16:30:00.000Z"),
+      );
+      expect(resA.todayYmd).toBe("2026-12-06");
+      expect(resA.todos).toHaveLength(1);
+      expect(resA.todos[0]).toMatchObject({
+        id: "t-a",
+        dueDate: "2026-12-07",
+        rolledFrom: "2026-12-05",
+      });
+
+      // Same instant is 2026-12-05 11:30 in America/New_York
+      const resOtherTeam = await listUserTodos(
+        actorOtherTeam,
+        new Date("2026-12-05T16:30:00.000Z"),
+      );
+      expect(resOtherTeam.todayYmd).toBe("2026-12-05");
+      expect(resOtherTeam.todos).toHaveLength(1);
+      expect(resOtherTeam.todos[0].dueDate).toBe("2026-12-05");
+    });
+  });
+
+  describe("createTodo", () => {
+    it("creates IN_PROGRESS todo for today/future/unscheduled and rejects past dates", async () => {
+      const now = new Date("2026-12-06T02:00:00.000Z"); // 2026-12-06 Shanghai
+
+      const created = await createTodo(
+        actorA,
+        { title: "整理文档", notes: "备注", priority: "HIGH", dueDate: "2026-12-06" },
+        now,
+      );
+      expect(created).toMatchObject({
+        title: "整理文档",
+        notes: "备注",
+        status: "IN_PROGRESS",
+        priority: "HIGH",
+        dueDate: "2026-12-06",
+        rolledFrom: null,
+        completedAt: null,
+      });
+
+      const unscheduled = await createTodo(
+        actorA,
+        { title: "待排期任务", dueDate: null },
+        now,
+      );
+      expect(unscheduled.dueDate).toBeNull();
+
+      await expect(
+        createTodo(actorA, { title: "过去日期", dueDate: "2026-12-05" }, now),
+      ).rejects.toMatchObject({
+        name: "TodoQueryError",
+        code: "PAST_DATE_NOT_ALLOWED",
+      });
+    });
+  });
+
+  describe("updateTodo", () => {
+    it("enforces owner and team isolation", async () => {
+      database.state.todos.push(seedTodo({ id: "t-a", ownerId: "user-a" }));
+
+      await expect(
+        updateTodo(actorB, { id: "t-a", title: "越权修改" }),
+      ).rejects.toBeInstanceOf(TodoQueryError);
+      await expect(
+        updateTodo(actorOtherTeam, { id: "t-a", title: "跨团队修改" }),
+      ).rejects.toMatchObject({ code: "TODO_NOT_FOUND" });
+    });
+
+    it("sets completedAt on completion and auto-rolls historical completed todo when reopened", async () => {
+      const t1 = new Date("2026-12-06T02:00:00.000Z"); // Sunday 2026-12-06
+      database.state.todos.push(
+        seedTodo({
+          id: "t-hist",
+          status: "COMPLETED",
+          dueDate: "2026-12-03",
+          rolledFrom: null,
+          completedAt: new Date("2026-12-03T09:00:00.000Z"),
+        }),
+        seedTodo({
+          id: "t-curr",
+          status: "IN_PROGRESS",
+          dueDate: "2026-12-06",
+        }),
+      );
+
+      // Complete IN_PROGRESS todo
+      const completed = await updateTodo(
+        actorA,
+        { id: "t-curr", status: "COMPLETED" },
+        t1,
+      );
+      expect(completed.autoRolledTo).toBeNull();
+      expect(completed.todo.completedAt).toBe(t1.toISOString());
+
+      // Reopen historical COMPLETED todo on Sunday -> auto-rolls to Monday 2026-12-07
+      const reopened = await updateTodo(
+        actorA,
+        { id: "t-hist", status: "IN_PROGRESS" },
+        t1,
+      );
+      expect(reopened.autoRolledTo).toBe("2026-12-07");
+      expect(reopened.todo).toMatchObject({
+        status: "IN_PROGRESS",
+        dueDate: "2026-12-07",
+        rolledFrom: "2026-12-03",
+        completedAt: null,
+      });
+    });
+
+    it("clears rolledFrom only when dueDate is explicitly changed without auto-rollover", async () => {
+      const now = new Date("2026-12-07T02:00:00.000Z");
+      database.state.todos.push(
+        seedTodo({
+          id: "t-rolled",
+          dueDate: "2026-12-07",
+          rolledFrom: "2026-12-04",
+        }),
+      );
+
+      // Editing title without changing dueDate preserves rolledFrom
+      const titleEdit = await updateTodo(
+        actorA,
+        { id: "t-rolled", title: "修改标题", dueDate: "2026-12-07" },
+        now,
+      );
+      expect(titleEdit.todo.rolledFrom).toBe("2026-12-04");
+
+      // Explicitly rescheduling to a past date rejects
+      await expect(
+        updateTodo(actorA, { id: "t-rolled", dueDate: "2026-12-05" }, now),
+      ).rejects.toMatchObject({ code: "PAST_DATE_NOT_ALLOWED" });
+
+      // Explicitly rescheduling to a future date clears rolledFrom
+      const rescheduled = await updateTodo(
+        actorA,
+        { id: "t-rolled", dueDate: "2026-12-09" },
+        now,
+      );
+      expect(rescheduled.autoRolledTo).toBeNull();
+      expect(rescheduled.todo.dueDate).toBe("2026-12-09");
+      expect(rescheduled.todo.rolledFrom).toBeNull();
+    });
+  });
+
+  describe("deleteTodo", () => {
+    it("deletes own todo and throws TODO_NOT_FOUND for others or missing", async () => {
+      database.state.todos.push(seedTodo({ id: "t-a", ownerId: "user-a" }));
+
+      await expect(deleteTodo(actorB, "t-a")).rejects.toMatchObject({
+        code: "TODO_NOT_FOUND",
+      });
+      await expect(deleteTodo(actorOtherTeam, "t-a")).rejects.toMatchObject({
+        code: "TODO_NOT_FOUND",
+      });
+
+      await deleteTodo(actorA, "t-a");
+      expect(database.state.todos).toHaveLength(0);
+
+      await expect(deleteTodo(actorA, "t-a")).rejects.toMatchObject({
+        code: "TODO_NOT_FOUND",
+      });
+    });
+  });
+});
