@@ -4,10 +4,10 @@ WORKDIR /app
 ENV CI=true
 ENV NEXT_TELEMETRY_DISABLED=1
 
-COPY package.json package-lock.json prisma.config.ts tsconfig.json ./
-COPY prisma ./prisma
+COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
+RUN DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build npm run db:generate
 
 CMD ["npm", "run", "test:e2e"]

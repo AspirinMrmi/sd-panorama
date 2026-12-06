@@ -20,6 +20,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
   web:
+    image: ${WEB_IMAGE:-sd-panorama-web}
     build:
       context: ./web
     restart: unless-stopped

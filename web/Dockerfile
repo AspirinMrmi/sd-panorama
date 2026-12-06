@@ -9,15 +9,12 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 FROM base AS deps
 
-COPY package.json package-lock.json prisma.config.ts tsconfig.json ./
-COPY prisma ./prisma
-RUN npm ci
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
 
-FROM base AS prod-deps
+FROM deps AS prod-deps
 
-COPY package.json package-lock.json prisma.config.ts tsconfig.json ./
-COPY prisma ./prisma
-RUN npm ci --omit=dev
+RUN npm prune --omit=dev
 
 FROM base AS builder
 
@@ -26,7 +23,7 @@ ENV AUTH_SECRET=container-build-only-secret-not-used-at-runtime
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm run db:generate && npm run build
+RUN --mount=type=cache,target=/app/.next/cache npm run db:generate && npm run build
 
 FROM base AS runner
 

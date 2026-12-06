@@ -1,17 +1,82 @@
-name: Deploy to Lighthouse (self-hosted)
+name: Deploy to Lighthouse (cloud build + TCR)
 
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
-# 防止两次 push 叠加部署
+permissions:
+  contents: read
+
+# 串行执行 build -> deploy，防止并发推送覆盖 :latest 标签
 concurrency:
   group: deploy
   cancel-in-progress: false
 
+env:
+  TCR_REGISTRY: ccr.ccs.tencentyun.com
+  TCR_IMAGE: ccr.ccs.tencentyun.com/sd-panorama/sd-panorama-web
+
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      image_digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - name: Validate TCR secrets
+        env:
+          TCR_USERNAME: ${{ secrets.TCR_USERNAME }}
+          TCR_PASSWORD: ${{ secrets.TCR_PASSWORD }}
+        run: |
+          if [ -z "$TCR_USERNAME" ] || [ -z "$TCR_PASSWORD" ]; then
+            echo "缺少 GitHub Secrets：TCR_USERNAME 或 TCR_PASSWORD，请先在仓库 Settings -> Secrets and variables -> Actions 中配置。" >&2
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Tencent Cloud TCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.TCR_REGISTRY }}
+          username: ${{ secrets.TCR_USERNAME }}
+          password: ${{ secrets.TCR_PASSWORD }}
+
+      - name: Build and push web image to TCR
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: ./web
+          file: ./web/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.TCR_IMAGE }}:latest
+          provenance: false
+          sbom: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Print build summary
+        env:
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          echo "Built and pushed ${TCR_IMAGE}:latest (${IMAGE_DIGEST}) for commit ${GITHUB_SHA}"
+          {
+            echo "### Cloud Build Result"
+            echo "- Image: \`${TCR_IMAGE}:latest\`"
+            echo "- Digest: \`${IMAGE_DIGEST}\`"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   deploy:
+    needs: build
     runs-on: self-hosted
+    timeout-minutes: 10
     # 路径固定为你服务器上的项目目录（ubuntu 用户的 clone 位置）
     defaults:
       run:
@@ -28,9 +93,34 @@ jobs:
           git checkout -B main origin/main
           git reset --hard origin/main
 
-      - name: Rebuild and restart (web)
+      - name: Login to TCR
+        env:
+          TCR_USERNAME: ${{ secrets.TCR_USERNAME }}
+          TCR_PASSWORD: ${{ secrets.TCR_PASSWORD }}
         run: |
-          docker compose up -d --build
+          if [ -z "$TCR_USERNAME" ] || [ -z "$TCR_PASSWORD" ]; then
+            echo "缺少 GitHub Secrets：TCR_USERNAME 或 TCR_PASSWORD，请先在仓库 Settings -> Secrets and variables -> Actions 中配置。" >&2
+            exit 1
+          fi
+          printf '%s' "$TCR_PASSWORD" | docker login "$TCR_REGISTRY" --username "$TCR_USERNAME" --password-stdin
+
+      - name: Pull image and restart (web)
+        run: |
+          pulled=0
+          for attempt in 1 2 3; do
+            if docker pull "${TCR_IMAGE}:latest"; then
+              pulled=1
+              break
+            fi
+            echo "Pull attempt ${attempt} failed, retrying in 5s..."
+            sleep 5
+          done
+          if [ "$pulled" -ne 1 ]; then
+            echo "Failed to pull ${TCR_IMAGE}:latest after 3 attempts" >&2
+            exit 1
+          fi
+          docker tag "${TCR_IMAGE}:latest" sd-panorama-web:latest
+          WEB_IMAGE="${TCR_IMAGE}:latest" docker compose up -d --no-build
           docker image prune -f
 
       - name: Health check
@@ -44,3 +134,7 @@ jobs:
           done
           echo " => health check failed"
           exit 1
+
+      - name: Logout from TCR
+        if: always()
+        run: docker logout "$TCR_REGISTRY" || true
