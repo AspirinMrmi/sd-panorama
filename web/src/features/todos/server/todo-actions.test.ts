@@ -35,6 +35,7 @@ const actor: Actor = { id: "user-1", role: "MEMBER", teamId: "team-1" };
 const sampleTodo: TodoView = {
   id: "todo-1",
   title: "测试待办",
+  titleRuns: null,
   notes: null,
   status: "IN_PROGRESS",
   priority: "MEDIUM",
@@ -259,6 +260,73 @@ describe("todo-actions", () => {
       ok: false,
       code: "TODO_NOT_FOUND",
       message: "待办事项不存在或已被删除",
+    });
+  });
+
+  it("validates and normalizes titleRuns in updateTodoAction", async () => {
+    await expect(
+      updateTodoAction({
+        id: "todo-1",
+        titleRuns: [
+          { text: "  重要", bold: true, color: "red" },
+          { text: "任务  ", bg: "yellow" },
+        ],
+      }),
+    ).resolves.toEqual({
+      ok: true,
+      data: { todo: sampleTodo, autoRolledTo: null },
+    });
+    expect(updateTodo).toHaveBeenCalledWith(actor, {
+      id: "todo-1",
+      title: "重要任务",
+      titleRuns: [
+        { text: "重要", bold: true, color: "red" },
+        { text: "任务", bg: "yellow" },
+      ],
+    });
+
+    await expect(
+      updateTodoAction({
+        id: "todo-1",
+        titleRuns: [{ text: "  无样式文本  ", bold: false }],
+      }),
+    ).resolves.toEqual({
+      ok: true,
+      data: { todo: sampleTodo, autoRolledTo: null },
+    });
+    expect(updateTodo).toHaveBeenLastCalledWith(actor, {
+      id: "todo-1",
+      title: "无样式文本",
+      titleRuns: null,
+    });
+
+    await expect(
+      updateTodoAction({
+        id: "todo-1",
+        titleRuns: [{ text: "x", color: "neon-pink" }],
+      }),
+    ).resolves.toMatchObject({ ok: false, code: "VALIDATION" });
+
+    await expect(
+      updateTodoAction({
+        id: "todo-1",
+        titleRuns: [{ text: "   \n  ", bold: true }],
+      }),
+    ).resolves.toMatchObject({
+      ok: false,
+      code: "VALIDATION",
+      message: "待办内容不能为空",
+    });
+
+    await expect(
+      updateTodoAction({
+        id: "todo-1",
+        titleRuns: [{ text: "字".repeat(81), bold: true }],
+      }),
+    ).resolves.toMatchObject({
+      ok: false,
+      code: "VALIDATION",
+      message: "待办内容不超过 80 个字",
     });
   });
 });

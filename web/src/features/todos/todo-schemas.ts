@@ -1,5 +1,12 @@
 import { z } from "zod";
 import { isValidYmd } from "./todo-domain";
+import {
+  normalizeTodoTitleRuns,
+  TODO_TITLE_BGS,
+  TODO_TITLE_COLORS,
+  TODO_TITLE_MAX_LENGTH,
+  type TodoTitleRun,
+} from "./todo-title-rich";
 
 export const todoIdSchema = z.string().trim().min(1, "待办 ID 不能为空");
 
@@ -7,7 +14,23 @@ export const todoTitleSchema = z
   .string()
   .trim()
   .min(1, "待办内容不能为空")
-  .max(80, "待办内容不超过 80 个字");
+  .max(TODO_TITLE_MAX_LENGTH, `待办内容不超过 ${TODO_TITLE_MAX_LENGTH} 个字`);
+
+export const todoTitleRunSchema = z.object({
+  text: z.string(),
+  bold: z.boolean().optional(),
+  italic: z.boolean().optional(),
+  underline: z.boolean().optional(),
+  strike: z.boolean().optional(),
+  color: z.enum(TODO_TITLE_COLORS).optional(),
+  bg: z.enum(TODO_TITLE_BGS).optional(),
+});
+
+export const todoTitleRunsSchema = z
+  .array(todoTitleRunSchema)
+  .max(200, "标题格式片段过多")
+  .nullable()
+  .optional();
 
 export const todoNotesSchema = z
   .string()
@@ -37,14 +60,47 @@ export const createTodoSchema = z.object({
   dueDate: todoDueDateSchema,
 });
 
-export const updateTodoSchema = z.object({
-  id: todoIdSchema,
-  title: todoTitleSchema.optional(),
-  notes: todoNotesSchema,
-  priority: todoPrioritySchema,
-  dueDate: todoDueDateSchema,
-  status: todoStatusSchema.optional(),
-});
+export const updateTodoSchema = z
+  .object({
+    id: todoIdSchema,
+    title: todoTitleSchema.optional(),
+    titleRuns: todoTitleRunsSchema,
+    notes: todoNotesSchema,
+    priority: todoPrioritySchema,
+    dueDate: todoDueDateSchema,
+    status: todoStatusSchema.optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (!Array.isArray(data.titleRuns)) return;
+    const normalized = normalizeTodoTitleRuns(data.titleRuns);
+    if (normalized.title.length < 1) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["titleRuns"],
+        message: "待办内容不能为空",
+      });
+    } else if (normalized.title.length > TODO_TITLE_MAX_LENGTH) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["titleRuns"],
+        message: `待办内容不超过 ${TODO_TITLE_MAX_LENGTH} 个字`,
+      });
+    }
+  })
+  .transform((data) => {
+    if (Array.isArray(data.titleRuns)) {
+      const normalized = normalizeTodoTitleRuns(data.titleRuns);
+      return {
+        ...data,
+        title: normalized.title,
+        titleRuns: normalized.titleRuns,
+      };
+    }
+    return {
+      ...data,
+      titleRuns: data.titleRuns as TodoTitleRun[] | null | undefined,
+    };
+  });
 
 export const toggleTodoStatusSchema = z.object({
   id: todoIdSchema,

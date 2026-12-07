@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,10 +17,22 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   formatMonthDayCn,
   type TodoPriority,
+  type TodoTitleRun,
   type TodoView,
 } from "@/features/todos/todo-domain";
+import { TODO_TITLE_MAX_LENGTH } from "@/features/todos/todo-title-rich";
 import { cn } from "@/lib/utils";
 import { TodoCircleButton } from "./todo-circle-button";
+
+const TodoTitleEditor = dynamic(
+  () => import("./todo-title-editor").then((mod) => mod.TodoTitleEditor),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[74px] rounded-md border border-input bg-surface-2" />
+    ),
+  },
+);
 
 const PRIORITY_SEGMENT_OPTIONS: Array<{
   value: TodoPriority | "";
@@ -33,6 +46,7 @@ const PRIORITY_SEGMENT_OPTIONS: Array<{
 
 type TodoEditPatch = {
   title: string;
+  titleRuns: TodoTitleRun[] | null;
   dueDate: string | null;
   priority: TodoPriority | null;
   notes: string | null;
@@ -65,7 +79,14 @@ function TodoEditSheetBody({
   onSave: (todo: TodoView, patch: TodoEditPatch) => Promise<void>;
   onRequestDelete: (todo: TodoView) => void;
 }) {
-  const [title, setTitle] = useState(todo.title);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [titleDraft, setTitleDraft] = useState<{
+    title: string;
+    titleRuns: TodoTitleRun[] | null;
+  }>({
+    title: todo.title,
+    titleRuns: todo.titleRuns,
+  });
   const [editedDueDate, setEditedDueDate] = useState<string | undefined>(
     undefined,
   );
@@ -80,9 +101,13 @@ function TodoEditSheetBody({
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const trimmedTitle = title.trim();
+    const trimmedTitle = titleDraft.title.trim();
     if (!trimmedTitle) {
       toast.error("待办内容不能为空");
+      return;
+    }
+    if (trimmedTitle.length > TODO_TITLE_MAX_LENGTH) {
+      toast.error(`待办内容不超过 ${TODO_TITLE_MAX_LENGTH} 个字`);
       return;
     }
     const nextDue = dueDate || null;
@@ -92,6 +117,7 @@ function TodoEditSheetBody({
     }
     await onSave(todo, {
       title: trimmedTitle,
+      titleRuns: titleDraft.titleRuns,
       dueDate: nextDue,
       priority: priority || null,
       notes: notes.trim() || null,
@@ -122,25 +148,27 @@ function TodoEditSheetBody({
       </SheetHeader>
 
       <form
+        ref={formRef}
         id="todo-edit-form"
         onSubmit={(e) => void handleSubmit(e)}
         className="flex-1 space-y-4 overflow-y-auto p-5"
       >
         <div className="space-y-1.5">
-          <label
-            htmlFor="todo-edit-title"
-            className="block text-xs font-medium text-muted-foreground"
+          <span
+            id="todo-edit-title-label"
+            onClick={() => document.getElementById("todo-edit-title")?.focus()}
+            className="block cursor-default text-xs font-medium text-muted-foreground"
           >
             待办内容 <span className="text-status-blocked">*</span>
-          </label>
-          <Input
+          </span>
+          <TodoTitleEditor
             id="todo-edit-title"
-            type="text"
-            required
-            maxLength={80}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="h-8 rounded-md bg-surface-2 px-3 text-sm"
+            labelId="todo-edit-title-label"
+            initialTitle={todo.title}
+            initialTitleRuns={todo.titleRuns}
+            disabled={saving}
+            onChange={setTitleDraft}
+            onSubmitRequest={() => formRef.current?.requestSubmit()}
           />
         </div>
 
@@ -264,7 +292,7 @@ function TodoEditSheetBody({
 }
 
 /**
- * 右侧待办编辑抽屉：支持标题、日期（含设为待排期）、4 档优先级段选、备注、顶部完成切换及删除触发。
+ * 右侧待办编辑抽屉：支持标题富文本编辑、日期（含设为待排期）、4 档优先级段选、备注、顶部完成切换及删除触发。
  */
 export function TodoEditSheet({
   todo,

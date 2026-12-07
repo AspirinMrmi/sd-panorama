@@ -212,6 +212,7 @@ model TodoItem {
   ownerId     String
   owner       User          @relation("TodoOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   title       String
+  titleRuns   Json?
   notes       String?
   status      TodoStatus    @default(IN_PROGRESS)
   priority    TodoPriority?

@@ -21,6 +21,7 @@ import {
   TodoRolledIndicator,
 } from "./todo-circle-button";
 import { TodoInlineCreate } from "./todo-inline-create";
+import { TodoTitle } from "./todo-title";
 
 export type CalendarInlineScope = "month" | "week" | "unscheduled";
 
@@ -122,7 +123,11 @@ function DraggableCalendarTask({
             done ? "line-through text-muted-foreground" : "text-foreground",
           )}
         >
-          {todo.title}
+          <TodoTitle
+            title={todo.title}
+            titleRuns={todo.titleRuns}
+            done={done}
+          />
         </span>
         <TodoRolledIndicator
           rolledFrom={todo.rolledFrom}
@@ -167,7 +172,11 @@ function DraggableCalendarTask({
             done ? "line-through text-muted-foreground" : "text-foreground",
           )}
         >
-          {todo.title}
+          <TodoTitle
+            title={todo.title}
+            titleRuns={todo.titleRuns}
+            done={done}
+          />
         </p>
       </div>
       {todo.priority || (todo.rolledFrom && todo.status === "IN_PROGRESS") ? (

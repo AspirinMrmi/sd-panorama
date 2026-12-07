@@ -159,6 +159,20 @@
   --z-sheet: 300;
   --z-modal: 400;
   --z-toast: 500;
+
+  /* 待办标题富文本语义色 · 亮色 */
+  --todo-fg-red: oklch(0.54 0.21 25);
+  --todo-fg-orange: oklch(0.58 0.17 55);
+  --todo-fg-green: oklch(0.49 0.16 150);
+  --todo-fg-blue: oklch(0.51 0.18 255);
+  --todo-fg-purple: oklch(0.5 0.19 300);
+  --todo-fg-gray: oklch(0.5 0 0);
+  --todo-bg-yellow: oklch(0.94 0.11 95);
+  --todo-bg-red: oklch(0.93 0.06 25);
+  --todo-bg-green: oklch(0.93 0.07 150);
+  --todo-bg-blue: oklch(0.93 0.06 250);
+  --todo-bg-purple: oklch(0.93 0.06 300);
+  --todo-bg-gray: oklch(0.92 0 0);
 }
 
 .dark {
@@ -223,6 +237,20 @@
   --shadow-xs: 0 1px 2px 0 oklch(0 0 0 / 0.3);
   --shadow-sm: 0 2px 4px -1px oklch(0 0 0 / 0.4), 0 1px 2px -1px oklch(0 0 0 / 0.3);
   --shadow-md: 0 6px 12px -4px oklch(0 0 0 / 0.5), 0 2px 4px -2px oklch(0 0 0 / 0.35);
+
+  /* 待办标题富文本语义色 · 暗色 */
+  --todo-fg-red: oklch(0.72 0.18 25);
+  --todo-fg-orange: oklch(0.76 0.15 58);
+  --todo-fg-green: oklch(0.73 0.15 150);
+  --todo-fg-blue: oklch(0.72 0.15 252);
+  --todo-fg-purple: oklch(0.75 0.16 300);
+  --todo-fg-gray: oklch(0.72 0 0);
+  --todo-bg-yellow: oklch(0.78 0.13 95 / 0.26);
+  --todo-bg-red: oklch(0.68 0.18 25 / 0.26);
+  --todo-bg-green: oklch(0.68 0.15 150 / 0.26);
+  --todo-bg-blue: oklch(0.66 0.16 252 / 0.26);
+  --todo-bg-purple: oklch(0.68 0.16 300 / 0.26);
+  --todo-bg-gray: oklch(0.65 0 0 / 0.28);
 }
 
 @layer base {
@@ -441,4 +469,61 @@
   .sd-todo-celebrate-ring {
     display: none;
   }
+}
+
+/* === 待办标题富文本展示与编辑器共享样式 === */
+/* 底色规则置于文字色之前：既覆盖 <mark> 默认黑字，又不遮蔽同节点上的 data-todo-color */
+[data-todo-bg] {
+  color: inherit;
+  padding: 0 0.125rem;
+  border-radius: 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+[data-todo-bg="yellow"] {
+  background-color: var(--todo-bg-yellow);
+}
+[data-todo-bg="red"] {
+  background-color: var(--todo-bg-red);
+}
+[data-todo-bg="green"] {
+  background-color: var(--todo-bg-green);
+}
+[data-todo-bg="blue"] {
+  background-color: var(--todo-bg-blue);
+}
+[data-todo-bg="purple"] {
+  background-color: var(--todo-bg-purple);
+}
+[data-todo-bg="gray"] {
+  background-color: var(--todo-bg-gray);
+}
+
+[data-todo-color="red"] {
+  color: var(--todo-fg-red);
+}
+[data-todo-color="orange"] {
+  color: var(--todo-fg-orange);
+}
+[data-todo-color="green"] {
+  color: var(--todo-fg-green);
+}
+[data-todo-color="blue"] {
+  color: var(--todo-fg-blue);
+}
+[data-todo-color="purple"] {
+  color: var(--todo-fg-purple);
+}
+[data-todo-color="gray"] {
+  color: var(--todo-fg-gray);
+}
+
+.sd-todo-title-editor .ProseMirror p {
+  margin: 0;
+}
+.sd-todo-title-editor .ProseMirror strong {
+  font-weight: 700;
+}
+.sd-todo-title-editor .ProseMirror u {
+  text-underline-offset: 2px;
 }

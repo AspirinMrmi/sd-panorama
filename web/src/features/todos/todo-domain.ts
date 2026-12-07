@@ -1,5 +1,8 @@
 import { TZDate } from "@date-fns/tz";
 import { format } from "date-fns";
+import type { TodoTitleRun } from "./todo-title-rich";
+
+export type { TodoTitleRun };
 
 export type TodoStatus = "IN_PROGRESS" | "COMPLETED";
 
@@ -8,6 +11,7 @@ export type TodoPriority = "HIGH" | "MEDIUM" | "LOW";
 export type TodoView = {
   id: string;
   title: string;
+  titleRuns: TodoTitleRun[] | null;
   notes: string | null;
   status: TodoStatus;
   priority: TodoPriority | null;

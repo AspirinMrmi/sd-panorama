@@ -43,6 +43,7 @@ import {
   TodoRolledIndicator,
 } from "./todo-circle-button";
 import { TodoInlineCreate } from "./todo-inline-create";
+import { TodoTitle } from "./todo-title";
 import type { WorkspaceInlineCreateState } from "./todo-calendar-view";
 
 type TodoListViewProps = {
@@ -211,7 +212,11 @@ function SortableTodoRow({
                 : "font-medium text-foreground",
             )}
           >
-            {todo.title}
+            <TodoTitle
+              title={todo.title}
+              titleRuns={todo.titleRuns}
+              done={done}
+            />
           </button>
           <TodoRolledIndicator
             rolledFrom={todo.rolledFrom}

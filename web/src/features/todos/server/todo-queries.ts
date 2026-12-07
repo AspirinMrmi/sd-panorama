@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import type { Actor } from "@/lib/authorization";
 import {
   DEFAULT_TEAM_TIMEZONE,
@@ -5,8 +6,13 @@ import {
   nextWorkdayOnOrAfter,
   type TodoPriority,
   type TodoStatus,
+  type TodoTitleRun,
   type TodoView,
 } from "../todo-domain";
+import {
+  normalizeTodoTitleRuns,
+  parseStoredTitleRuns,
+} from "../todo-title-rich";
 
 export type TodoQueryErrorCode = "TODO_NOT_FOUND" | "PAST_DATE_NOT_ALLOWED";
 
@@ -27,6 +33,7 @@ export type CreateTodoQueryInput = {
 export type UpdateTodoQueryInput = {
   id: string;
   title?: string;
+  titleRuns?: TodoTitleRun[] | null;
   notes?: string | null;
   priority?: TodoPriority | null;
   dueDate?: string | null;
@@ -36,6 +43,7 @@ export type UpdateTodoQueryInput = {
 type SelectedTodoRow = {
   id: string;
   title: string;
+  titleRuns: unknown;
   notes: string | null;
   status: TodoStatus;
   priority: TodoPriority | null;
@@ -49,6 +57,7 @@ type SelectedTodoRow = {
 const todoSelect = {
   id: true,
   title: true,
+  titleRuns: true,
   notes: true,
   status: true,
   priority: true,
@@ -63,6 +72,7 @@ function toTodoView(row: SelectedTodoRow): TodoView {
   return {
     id: row.id,
     title: row.title,
+    titleRuns: parseStoredTitleRuns(row.titleRuns),
     notes: row.notes,
     status: row.status,
     priority: row.priority,
@@ -254,6 +264,7 @@ export async function updateTodo(
   now: Date = new Date(),
 ): Promise<{ todo: TodoView; autoRolledTo: string | null }> {
   const { db } = await import("@/lib/db");
+  const { Prisma } = await import("@/generated/prisma/client");
 
   const existing = await db.todoItem.findFirst({
     where: { id: input.id, ownerId: actor.id, teamId: actor.teamId },
@@ -308,6 +319,7 @@ export async function updateTodo(
 
   const updateData: {
     title?: string;
+    titleRuns?: Prisma.InputJsonValue | typeof Prisma.DbNull;
     notes?: string | null;
     status: TodoStatus;
     priority?: TodoPriority | null;
@@ -325,7 +337,23 @@ export async function updateTodo(
   if (nextStatus !== existing.status || dueDateChanged || autoRolledTo !== null) {
     updateData.sortOrder = null;
   }
-  if (input.title !== undefined) updateData.title = input.title;
+  if (input.titleRuns !== undefined) {
+    if (input.titleRuns === null) {
+      updateData.titleRuns = Prisma.DbNull;
+      if (input.title !== undefined) updateData.title = input.title;
+    } else {
+      const normalized = normalizeTodoTitleRuns(input.titleRuns);
+      updateData.title = normalized.title;
+      updateData.titleRuns = normalized.titleRuns
+        ? (normalized.titleRuns as unknown as Prisma.InputJsonValue)
+        : Prisma.DbNull;
+    }
+  } else if (input.title !== undefined) {
+    updateData.title = input.title;
+    if (input.title !== existing.title) {
+      updateData.titleRuns = Prisma.DbNull;
+    }
+  }
   if (input.notes !== undefined) updateData.notes = input.notes;
   if (input.priority !== undefined) updateData.priority = input.priority;
 
