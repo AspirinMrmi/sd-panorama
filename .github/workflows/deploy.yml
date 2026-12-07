@@ -25,7 +25,6 @@ jobs:
       - name: Ensure disk space
         run: |
           df -h /
-          docker system df || true
           docker image prune -af || true
           docker builder prune -f --filter 'until=168h' || true
           avail_kb=$(df -Pk / | awk 'NR==2 {print $4}')
@@ -46,15 +45,6 @@ jobs:
               fetch origin main
           git checkout -B main origin/main
           git reset --hard origin/main
-
-      - name: Free disk space before build
-        run: |
-          df -h
-          docker container prune -f || true
-          docker image prune -af || true
-          docker builder prune -af || true
-          find /home/ubuntu/actions-runner/_diag -type f -name '*.log' -mtime +1 -delete 2>/dev/null || true
-          df -h
 
       - name: Build and restart (web)
         env:
