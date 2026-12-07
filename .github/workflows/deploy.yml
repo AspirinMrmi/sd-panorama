@@ -20,7 +20,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     outputs:
       image_digest: ${{ steps.build.outputs.digest }}
     steps:
@@ -59,7 +59,7 @@ jobs:
           provenance: false
           sbom: false
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: type=gha,mode=min
 
       - name: Print build summary
         env:
