@@ -20,9 +20,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    outputs:
-      image_digest: ${{ steps.build.outputs.digest }}
+    timeout-minutes: 25
     steps:
       - name: Validate TCR secrets
         env:
@@ -47,24 +45,28 @@ jobs:
           username: ${{ secrets.TCR_USERNAME }}
           password: ${{ secrets.TCR_PASSWORD }}
 
-      - name: Build and push web image to TCR
+      - name: Build web image
         id: build
         uses: docker/build-push-action@v6
         with:
           context: ./web
           file: ./web/Dockerfile
           platforms: linux/amd64
-          push: true
+          load: true
+          push: false
           tags: ${{ env.TCR_IMAGE }}:latest
           provenance: false
           sbom: false
           cache-from: type=gha
           cache-to: type=gha,mode=min
 
-      - name: Print build summary
-        env:
-          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+      - name: Push web image to TCR
         run: |
+          docker push "${TCR_IMAGE}:latest"
+
+      - name: Print build summary
+        run: |
+          IMAGE_DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "${TCR_IMAGE}:latest" || true)
           echo "Built and pushed ${TCR_IMAGE}:latest (${IMAGE_DIGEST}) for commit ${GITHUB_SHA}"
           {
             echo "### Cloud Build Result"
