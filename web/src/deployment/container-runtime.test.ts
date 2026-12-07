@@ -18,7 +18,8 @@ describe("container runtime contract", () => {
       /apt-get install[^\n]*--no-install-recommends[^\n]*openssl[^\n]*ca-certificates/,
     );
     expect(dockerfile).toContain("rm -rf /var/lib/apt/lists/*");
-    expect(dockerfile.match(/FROM base AS/g)).toHaveLength(4);
+    expect(dockerfile.match(/FROM base AS/g)).toHaveLength(2);
+    expect(dockerfile.match(/FROM deps AS/g)).toHaveLength(2);
   });
 
   it("ships only declared production tools and every file needed by seed", () => {
@@ -37,8 +38,8 @@ describe("container runtime contract", () => {
     expect(packageJson.scripts["bootstrap:admin"]).toBe(
       "tsx prisma/bootstrap-admin.ts",
     );
-    expect(dockerfile).toContain("FROM base AS prod-deps");
-    expect(dockerfile).toContain("npm ci --omit=dev");
+    expect(dockerfile).toContain("FROM deps AS prod-deps");
+    expect(dockerfile).toContain("npm prune --omit=dev");
     expect(dockerfile).toContain("/app/src/generated/prisma ./src/generated/prisma");
     expect(dockerfile).toContain("/app/tsconfig.json ./");
     expect(dockerfile).toContain("--chown=nextjs:nodejs");
