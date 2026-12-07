@@ -22,6 +22,20 @@ jobs:
       run:
         working-directory: /home/ubuntu/sd-panorama
     steps:
+      - name: Ensure disk space
+        run: |
+          df -h /
+          docker system df || true
+          docker image prune -af || true
+          docker builder prune -f --filter 'until=168h' || true
+          avail_kb=$(df -Pk / | awk 'NR==2 {print $4}')
+          if [ "${avail_kb:-0}" -lt 6291456 ]; then
+            echo "Low disk space (${avail_kb} KB free), pruning all unused Docker build cache..."
+            docker builder prune -af || true
+          fi
+          find /home/ubuntu/actions-runner/_diag -type f -name '*.log' -mtime +7 -delete 2>/dev/null || true
+          df -h /
+
       - name: Sync repo to origin/main
         env:
           GH_TOKEN: ${{ github.token }}
