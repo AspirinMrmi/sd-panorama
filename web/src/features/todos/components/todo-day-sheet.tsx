@@ -22,6 +22,7 @@ import {
   TodoPriorityBadge,
   TodoRolledIndicator,
 } from "./todo-circle-button";
+import { TodoTitle } from "./todo-title";
 
 type TodoDaySheetProps = {
   dateYmd: string | null;
@@ -120,7 +121,11 @@ function TodoDaySheetBody({
                             : "font-medium text-foreground",
                         )}
                       >
-                        {t.title}
+                        <TodoTitle
+                          title={t.title}
+                          titleRuns={t.titleRuns}
+                          done={done}
+                        />
                       </p>
                       <TodoRolledIndicator
                         rolledFrom={t.rolledFrom}

@@ -62,6 +62,7 @@ import {
   nextWorkdayOnOrAfter,
   type TodoPriority,
   type TodoStatus,
+  type TodoTitleRun,
   type TodoView,
 } from "@/features/todos/todo-domain";
 import { cn } from "@/lib/utils";
@@ -73,6 +74,7 @@ import { PRIORITY_UI, TodoPriorityBadge } from "./todo-circle-button";
 import { TodoDaySheet } from "./todo-day-sheet";
 import { TodoEditSheet } from "./todo-edit-sheet";
 import { TodoListView } from "./todo-list-view";
+import { TodoTitle } from "./todo-title";
 
 type PriorityFilter = "ALL" | "HIGH" | "MEDIUM" | "LOW" | "NONE";
 type StatusFilter = "ALL" | TodoStatus;
@@ -394,6 +396,7 @@ export function TodosWorkspace({
     const optimisticTodo: TodoView = {
       id: tempId,
       title,
+      titleRuns: null,
       notes: null,
       status: "IN_PROGRESS",
       priority,
@@ -745,6 +748,7 @@ export function TodosWorkspace({
     todo: TodoView,
     patch: {
       title: string;
+      titleRuns: TodoTitleRun[] | null;
       dueDate: string | null;
       priority: TodoPriority | null;
       notes: string | null;
@@ -756,6 +760,7 @@ export function TodosWorkspace({
       const result = await updateTodoAction({
         id: todo.id,
         title: patch.title,
+        titleRuns: patch.titleRuns,
         dueDate: patch.dueDate,
         priority: patch.priority,
         notes: patch.notes,
@@ -1056,7 +1061,11 @@ export function TodosWorkspace({
                         : "text-foreground",
                     )}
                   >
-                    {activeDragTodo.title}
+                    <TodoTitle
+                      title={activeDragTodo.title}
+                      titleRuns={activeDragTodo.titleRuns}
+                      done={activeDragTodo.status === "COMPLETED"}
+                    />
                   </span>
                   <TodoPriorityBadge priority={activeDragTodo.priority} />
                 </div>

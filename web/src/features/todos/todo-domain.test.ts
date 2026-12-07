@@ -27,6 +27,7 @@ function makeTodo(overrides: Partial<TodoView> = {}): TodoView {
   return {
     id: "todo-1",
     title: "默认待办",
+    titleRuns: null,
     notes: null,
     status: "IN_PROGRESS",
     priority: null,

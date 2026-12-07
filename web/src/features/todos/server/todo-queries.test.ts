@@ -1,4 +1,5 @@
 import type { Actor } from "@/lib/authorization";
+import type { TodoTitleRun } from "../todo-domain";
 import {
   createTodo,
   deleteTodo,
@@ -14,6 +15,7 @@ type StoredTodo = {
   teamId: string;
   ownerId: string;
   title: string;
+  titleRuns: TodoTitleRun[] | null;
   notes: string | null;
   status: "IN_PROGRESS" | "COMPLETED";
   priority: "HIGH" | "MEDIUM" | "LOW" | null;
@@ -123,12 +125,15 @@ const database = vi.hoisted(() => {
         data,
         select,
       }: {
-        data: Omit<StoredTodo, "id" | "createdAt" | "updatedAt">;
+        data: Omit<StoredTodo, "id" | "titleRuns" | "createdAt" | "updatedAt"> & {
+          titleRuns?: TodoTitleRun[] | null;
+        };
         select?: Record<string, boolean>;
       }) => {
         const now = new Date("2026-12-06T02:00:00.000Z");
         const created: StoredTodo = {
           id: `todo-${state.nextId++}`,
+          titleRuns: null,
           ...data,
           createdAt: now,
           updatedAt: now,
@@ -144,16 +149,24 @@ const database = vi.hoisted(() => {
         select,
       }: {
         where: WhereFilter;
-        data: Partial<StoredTodo>;
+        data: Partial<Omit<StoredTodo, "titleRuns">> & { titleRuns?: unknown };
         select?: Record<string, boolean>;
       }) => {
         const index = state.todos.findIndex((row) => matchesWhere(row, where));
         if (index === -1) {
           throw Object.assign(new Error("Record not found"), { code: "P2025" });
         }
+        const { titleRuns: rawTitleRuns, ...restData } = data;
+        const nextTitleRuns =
+          "titleRuns" in data
+            ? Array.isArray(rawTitleRuns)
+              ? (rawTitleRuns as TodoTitleRun[])
+              : null
+            : state.todos[index].titleRuns;
         const updated: StoredTodo = {
           ...state.todos[index],
-          ...data,
+          ...restData,
+          titleRuns: nextTitleRuns,
           updatedAt: new Date(),
         };
         state.todos[index] = updated;
@@ -225,6 +238,7 @@ function seedTodo(overrides: Partial<StoredTodo> = {}): StoredTodo {
     teamId: "team-1",
     ownerId: "user-a",
     title: "示例待办",
+    titleRuns: null,
     notes: null,
     status: "IN_PROGRESS",
     priority: null,
@@ -541,6 +555,67 @@ describe("todo-queries", () => {
       expect(
         database.state.todos.find((t) => t.id === "t-roll")?.sortOrder,
       ).toBeNull();
+    });
+
+    it("persists, preserves, and clears titleRuns cleanly across updates", async () => {
+      const now = new Date("2026-12-06T02:00:00.000Z");
+      database.state.todos.push(
+        seedTodo({ id: "t-rich", title: "原标题", dueDate: "2026-12-06" }),
+      );
+
+      // 写入富文本 titleRuns 时派生 title 并落库
+      const withRuns = await updateTodo(
+        actorA,
+        {
+          id: "t-rich",
+          titleRuns: [
+            { text: "加粗", bold: true },
+            { text: "高亮", color: "red", bg: "yellow" },
+          ],
+        },
+        now,
+      );
+      expect(withRuns.todo.title).toBe("加粗高亮");
+      expect(withRuns.todo.titleRuns).toEqual([
+        { text: "加粗", bold: true },
+        { text: "高亮", color: "red", bg: "yellow" },
+      ]);
+
+      // 仅修改优先级或状态时不丢失已有富文本格式
+      const prioUpdated = await updateTodo(
+        actorA,
+        { id: "t-rich", priority: "HIGH", status: "COMPLETED" },
+        now,
+      );
+      expect(prioUpdated.todo.titleRuns).toEqual([
+        { text: "加粗", bold: true },
+        { text: "高亮", color: "red", bg: "yellow" },
+      ]);
+
+      // 传入 titleRuns: null 清除格式
+      const cleared = await updateTodo(
+        actorA,
+        { id: "t-rich", title: "加粗高亮", titleRuns: null },
+        now,
+      );
+      expect(cleared.todo.titleRuns).toBeNull();
+
+      // 仅以新纯文本 title 更新且未传 titleRuns 时自动清掉旧格式
+      await updateTodo(
+        actorA,
+        {
+          id: "t-rich",
+          titleRuns: [{ text: "临时加粗", bold: true }],
+        },
+        now,
+      );
+      const plainReplaced = await updateTodo(
+        actorA,
+        { id: "t-rich", title: "全新纯文本" },
+        now,
+      );
+      expect(plainReplaced.todo.title).toBe("全新纯文本");
+      expect(plainReplaced.todo.titleRuns).toBeNull();
     });
   });
 });

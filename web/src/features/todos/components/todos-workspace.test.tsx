@@ -60,12 +60,54 @@ vi.mock("@/features/todos/server/todo-actions", () => ({
   reorderTodosAction: vi.fn(),
 }));
 
+vi.mock("./todo-title-editor", async () => {
+  const React = await import("react");
+  return {
+    TodoTitleEditor: ({
+      id,
+      labelId,
+      initialTitle,
+      disabled,
+      onChange,
+      onSubmitRequest,
+    }: {
+      id: string;
+      labelId: string;
+      initialTitle: string;
+      disabled?: boolean;
+      onChange: (value: { title: string; titleRuns: null }) => void;
+      onSubmitRequest?: () => void;
+    }) => {
+      const [value, setValue] = React.useState(initialTitle);
+      return (
+        <input
+          id={id}
+          aria-labelledby={labelId}
+          disabled={disabled}
+          value={value}
+          onChange={(event) => {
+            setValue(event.target.value);
+            onChange({ title: event.target.value, titleRuns: null });
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              onSubmitRequest?.();
+            }
+          }}
+        />
+      );
+    },
+  };
+});
+
 const TODAY_YMD = "2026-12-06";
 
 function makeTodo(overrides: Partial<TodoView> = {}): TodoView {
   return {
     id: "todo-default",
     title: "默认待办",
+    titleRuns: null,
     notes: null,
     status: "IN_PROGRESS",
     priority: null,
@@ -529,7 +571,7 @@ describe("TodosWorkspace", () => {
     const sheet = screen.getByRole("dialog");
     expect(within(sheet).getByText("编辑待办")).toBeVisible();
 
-    const titleInput = within(sheet).getByLabelText(/待办内容/);
+    const titleInput = await within(sheet).findByLabelText(/待办内容/);
     await user.clear(titleInput);
     await user.type(titleInput, "更新后的任务");
     await user.click(within(sheet).getByRole("button", { name: "设为待排期" }));
@@ -541,6 +583,7 @@ describe("TodosWorkspace", () => {
       expect(updateTodoAction).toHaveBeenCalledWith({
         id: "t-no-prio",
         title: "更新后的任务",
+        titleRuns: null,
         dueDate: null,
         priority: "MEDIUM",
         notes: "已转为待排期",
@@ -1088,5 +1131,49 @@ describe("TodosWorkspace", () => {
     expect(
       secondMount.container.querySelectorAll("[data-day-cell]"),
     ).toHaveLength(35);
+  });
+
+  it("renders rich title runs in active state and strips colors when completed", async () => {
+    const user = userEvent.setup();
+    render(
+      <TodosWorkspace
+        initialTodayYmd={TODAY_YMD}
+        initialTodos={[
+          makeTodo({
+            id: "todo-rich-active",
+            title: "加粗红字黄底",
+            titleRuns: [
+              { text: "加粗", bold: true },
+              { text: "红字", color: "red" },
+              { text: "黄底", bg: "yellow" },
+            ],
+            status: "IN_PROGRESS",
+            dueDate: TODAY_YMD,
+          }),
+          makeTodo({
+            id: "todo-rich-done",
+            title: "已完成富文本",
+            titleRuns: [
+              { text: "已完成", bold: true, color: "blue", bg: "green" },
+              { text: "富文本" },
+            ],
+            status: "COMPLETED",
+            dueDate: TODAY_YMD,
+            completedAt: "2026-12-06T03:00:00.000Z",
+          }),
+        ]}
+      />,
+    );
+
+    const boldSpan = screen.getByText("加粗");
+    expect(boldSpan).toHaveClass("font-bold");
+    expect(screen.getByText("红字")).toHaveAttribute("data-todo-color", "red");
+    expect(screen.getByText("黄底")).toHaveAttribute("data-todo-bg", "yellow");
+
+    await user.click(screen.getByRole("tab", { name: "列表" }));
+    const doneBoldSpan = screen.getByText("已完成");
+    expect(doneBoldSpan).toHaveClass("font-bold");
+    expect(doneBoldSpan).not.toHaveAttribute("data-todo-color");
+    expect(doneBoldSpan).not.toHaveAttribute("data-todo-bg");
   });
 });
