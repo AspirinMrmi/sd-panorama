@@ -1,4 +1,4 @@
-name: Deploy to Lighthouse (cloud build + TCR)
+name: Deploy to Lighthouse (cloud build + GHCR)
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 # 串行执行 build -> deploy，防止并发推送覆盖 :latest 标签
 concurrency:
@@ -14,63 +15,51 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TCR_REGISTRY: ccr.ccs.tencentyun.com
-  TCR_IMAGE: ccr.ccs.tencentyun.com/sd-panorama/sd-panorama-web
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ghcr.io/aspirinmrmi/sd-panorama-web
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    outputs:
+      image_digest: ${{ steps.build.outputs.digest }}
     steps:
-      - name: Validate TCR secrets
-        env:
-          TCR_USERNAME: ${{ secrets.TCR_USERNAME }}
-          TCR_PASSWORD: ${{ secrets.TCR_PASSWORD }}
-        run: |
-          if [ -z "$TCR_USERNAME" ] || [ -z "$TCR_PASSWORD" ]; then
-            echo "缺少 GitHub Secrets：TCR_USERNAME 或 TCR_PASSWORD，请先在仓库 Settings -> Secrets and variables -> Actions 中配置。" >&2
-            exit 1
-          fi
-
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Login to Tencent Cloud TCR
+      - name: Login to GHCR
         uses: docker/login-action@v3
         with:
-          registry: ${{ env.TCR_REGISTRY }}
-          username: ${{ secrets.TCR_USERNAME }}
-          password: ${{ secrets.TCR_PASSWORD }}
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build web image
+      - name: Build and push web image to GHCR
         id: build
         uses: docker/build-push-action@v6
         with:
           context: ./web
           file: ./web/Dockerfile
           platforms: linux/amd64
-          load: true
-          push: false
-          tags: ${{ env.TCR_IMAGE }}:latest
+          push: true
+          tags: ${{ env.IMAGE_NAME }}:latest
           provenance: false
           sbom: false
           cache-from: type=gha
           cache-to: type=gha,mode=min
 
-      - name: Push web image to TCR
-        run: |
-          docker push "${TCR_IMAGE}:latest"
-
       - name: Print build summary
+        env:
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
         run: |
-          IMAGE_DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "${TCR_IMAGE}:latest" || true)
-          echo "Built and pushed ${TCR_IMAGE}:latest (${IMAGE_DIGEST}) for commit ${GITHUB_SHA}"
+          echo "Built and pushed ${IMAGE_NAME}:latest (${IMAGE_DIGEST}) for commit ${GITHUB_SHA}"
           {
             echo "### Cloud Build Result"
-            echo "- Image: \`${TCR_IMAGE}:latest\`"
+            echo "- Image: \`${IMAGE_NAME}:latest\`"
             echo "- Digest: \`${IMAGE_DIGEST}\`"
             echo "- Commit: \`${GITHUB_SHA}\`"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -78,7 +67,7 @@ jobs:
   deploy:
     needs: build
     runs-on: self-hosted
-    timeout-minutes: 10
+    timeout-minutes: 15
     # 路径固定为你服务器上的项目目录（ubuntu 用户的 clone 位置）
     defaults:
       run:
@@ -95,22 +84,17 @@ jobs:
           git checkout -B main origin/main
           git reset --hard origin/main
 
-      - name: Login to TCR
+      - name: Login to GHCR
         env:
-          TCR_USERNAME: ${{ secrets.TCR_USERNAME }}
-          TCR_PASSWORD: ${{ secrets.TCR_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -z "$TCR_USERNAME" ] || [ -z "$TCR_PASSWORD" ]; then
-            echo "缺少 GitHub Secrets：TCR_USERNAME 或 TCR_PASSWORD，请先在仓库 Settings -> Secrets and variables -> Actions 中配置。" >&2
-            exit 1
-          fi
-          printf '%s' "$TCR_PASSWORD" | docker login "$TCR_REGISTRY" --username "$TCR_USERNAME" --password-stdin
+          printf '%s' "$GH_TOKEN" | docker login "$REGISTRY" --username "${{ github.actor }}" --password-stdin
 
       - name: Pull image and restart (web)
         run: |
           pulled=0
           for attempt in 1 2 3; do
-            if docker pull "${TCR_IMAGE}:latest"; then
+            if docker pull "${IMAGE_NAME}:latest"; then
               pulled=1
               break
             fi
@@ -118,11 +102,11 @@ jobs:
             sleep 5
           done
           if [ "$pulled" -ne 1 ]; then
-            echo "Failed to pull ${TCR_IMAGE}:latest after 3 attempts" >&2
+            echo "Failed to pull ${IMAGE_NAME}:latest after 3 attempts" >&2
             exit 1
           fi
-          docker tag "${TCR_IMAGE}:latest" sd-panorama-web:latest
-          WEB_IMAGE="${TCR_IMAGE}:latest" docker compose up -d --no-build
+          docker tag "${IMAGE_NAME}:latest" sd-panorama-web:latest
+          WEB_IMAGE="${IMAGE_NAME}:latest" docker compose up -d --no-build
           docker image prune -f
 
       - name: Health check
@@ -137,6 +121,6 @@ jobs:
           echo " => health check failed"
           exit 1
 
-      - name: Logout from TCR
+      - name: Logout from GHCR
         if: always()
-        run: docker logout "$TCR_REGISTRY" || true
+        run: docker logout "$REGISTRY" || true
