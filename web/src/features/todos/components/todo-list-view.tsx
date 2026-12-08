@@ -1,6 +1,12 @@
 "use client";
 
-import { useState, type CSSProperties, type RefObject } from "react";
+import {
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import Link from "next/link";
 import {
   DndContext,
   KeyboardSensor,
@@ -18,7 +24,15 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { FileText, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  CalendarRange,
+  ChevronRight,
+  FileText,
+  GripVertical,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,11 +43,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { computeDayOffset } from "@/features/project-timeline/timeline-domain";
 import {
   formatMonthDayCn,
   formatWeekdayCn,
   sortTasksCompletedFirst,
   type TodoPriority,
+  type TodoProjectOption,
   type TodoView,
 } from "@/features/todos/todo-domain";
 import { cn } from "@/lib/utils";
@@ -46,23 +62,35 @@ import { TodoInlineCreate } from "./todo-inline-create";
 import { TodoTitle } from "./todo-title";
 import type { WorkspaceInlineCreateState } from "./todo-calendar-view";
 
+export type TodoListGroupBy = "date" | "project" | "none";
+
+function buildTodoTimelineHref(todo: TodoView): string {
+  const query = todo.dueDate
+    ? `?date=${todo.dueDate}&todoId=${todo.id}`
+    : `?todoId=${todo.id}`;
+  return `/projects/${todo.projectId}/timeline${query}`;
+}
+
 type TodoListViewProps = {
   todayYmd: string;
   todos: TodoView[];
-  listGroupBy: "date" | "none";
+  listGroupBy: TodoListGroupBy;
   showCompleted: boolean;
   canReorder: boolean;
   isTodayAllDone: boolean;
+  projectOptions?: TodoProjectOption[];
+  defaultProjectId?: string | null;
   inlineCreate: WorkspaceInlineCreateState;
   flashedIds: ReadonlySet<string>;
   quickInputRef: RefObject<HTMLInputElement | null>;
-  onSetListGroupBy: (group: "date" | "none") => void;
+  onSetListGroupBy: (group: TodoListGroupBy) => void;
   onSetShowCompleted: (checked: boolean) => void;
   onReorderTodos: (orderedIds: string[]) => void;
   onQuickCreate: (
     title: string,
     priority: TodoPriority | null,
     dueDate: string | null,
+    projectId?: string | null,
   ) => void;
   onOpenInlineCreate: (scope: "list-group", targetDate: string | null) => void;
   onCommitInlineCreate: (
@@ -86,6 +114,7 @@ type ListSectionProps = {
   allowInlineAdd: boolean;
   canReorder: boolean;
   extraBadgeText?: string | null;
+  headerAction?: ReactNode;
   todayYmd: string;
   inlineCreate: WorkspaceInlineCreateState;
   flashedIds: ReadonlySet<string>;
@@ -145,8 +174,11 @@ function SortableTodoRow({
 
   const done = todo.status === "COMPLETED";
   const isToday = todo.dueDate === todayYmd;
+  const dayOffset = todo.projectId
+    ? computeDayOffset(todo.projectDay0Date, todo.dueDate)
+    : null;
   const dragTitle = !canReorder
-    ? "筛选状态下暂不支持拖拽排序，请先重置筛选"
+    ? "筛选或按项目分组状态下暂不支持拖拽排序"
     : sameStatusCount < 2
       ? "同状态至少 2 项时可拖拽排序"
       : "拖动排序";
@@ -201,7 +233,7 @@ function SortableTodoRow({
         />
       </td>
       <td className="min-w-[220px] px-3 py-2.5 align-middle">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => onEditTodo(todo)}
@@ -218,11 +250,40 @@ function SortableTodoRow({
               done={done}
             />
           </button>
-          <TodoRolledIndicator
-            rolledFrom={todo.rolledFrom}
-            dueDate={todo.dueDate}
-            status={todo.status}
-          />
+          {todo.projectId && todo.projectCode ? (
+            <>
+              <Link
+                href={buildTodoTimelineHref(todo)}
+                title={
+                  todo.projectName
+                    ? `进入 ${todo.projectCode} · ${todo.projectName} Timeline`
+                    : `进入 ${todo.projectCode} Timeline`
+                }
+                className="inline-flex shrink-0 items-center rounded bg-brand-muted px-1.5 py-0.5 font-mono text-[11px] leading-none font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              >
+                {todo.projectCode}
+              </Link>
+              {dayOffset ? (
+                <span className="inline-flex shrink-0 items-center rounded border border-border bg-surface-1 px-1.5 py-0.5 font-mono text-[11px] leading-none font-medium text-muted-foreground">
+                  {dayOffset.text}
+                </span>
+              ) : null}
+              {todo.dueDate ? (
+                <span
+                  title="已绑定项目排期，过 0 点不会自动顺延"
+                  className="inline-flex shrink-0 items-center rounded bg-muted px-1.5 py-0.5 text-[10px] leading-none text-muted-foreground"
+                >
+                  不顺延
+                </span>
+              ) : null}
+            </>
+          ) : (
+            <TodoRolledIndicator
+              rolledFrom={todo.rolledFrom}
+              dueDate={todo.dueDate}
+              status={todo.status}
+            />
+          )}
           {todo.notes ? (
             <span
               title={todo.notes}
@@ -313,6 +374,7 @@ function ListSection({
   allowInlineAdd,
   canReorder,
   extraBadgeText = null,
+  headerAction = null,
   todayYmd,
   inlineCreate,
   flashedIds,
@@ -407,9 +469,9 @@ function ListSection({
               </span>
             ) : null}
           </div>
-          <span className="font-mono text-xs text-muted-foreground">
-            {sortedItems.length}
-          </span>
+          {headerAction ? (
+            <div className="flex items-center gap-2">{headerAction}</div>
+          ) : null}
         </div>
       ) : null}
 
@@ -507,6 +569,8 @@ export function TodoListView({
   showCompleted,
   canReorder,
   isTodayAllDone,
+  projectOptions = [],
+  defaultProjectId = null,
   inlineCreate,
   flashedIds,
   quickInputRef,
@@ -525,23 +589,82 @@ export function TodoListView({
   const [quickTitle, setQuickTitle] = useState("");
   const [quickPriority, setQuickPriority] = useState<string>("NONE");
   const [editedQuickDate, setEditedQuickDate] = useState<string | null>(null);
+  const [editedQuickProject, setEditedQuickProject] = useState<{
+    base: string;
+    value: string;
+  } | null>(null);
 
   const quickDate = editedQuickDate !== null ? editedQuickDate : todayYmd;
+  const defaultQuickProject =
+    defaultProjectId && projectOptions.some((p) => p.id === defaultProjectId)
+      ? defaultProjectId
+      : "NONE";
+  const quickProject =
+    editedQuickProject && editedQuickProject.base === defaultQuickProject
+      ? editedQuickProject.value
+      : defaultQuickProject;
+  const quickProjectId =
+    projectOptions.length > 0
+      ? quickProject === "NONE"
+        ? null
+        : quickProject
+      : defaultProjectId;
 
   function handleQuickSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = quickTitle.trim();
     if (!trimmed) return;
     const targetDate = quickDate || null;
-    if (targetDate && targetDate < todayYmd) {
+    if (targetDate && targetDate < todayYmd && quickProjectId === null) {
       toast.info("未完成任务不能排到今天之前");
       return;
     }
     const prio =
       quickPriority === "NONE" ? null : (quickPriority as TodoPriority);
-    onQuickCreate(trimmed, prio, targetDate);
+    onQuickCreate(
+      trimmed,
+      prio,
+      targetDate,
+      projectOptions.length > 0 ? quickProjectId : undefined,
+    );
     setQuickTitle("");
   }
+
+  const projectGroups = (() => {
+    const map = new Map<
+      string,
+      { id: string; code: string; name: string; items: TodoView[] }
+    >();
+    const personal: TodoView[] = [];
+    for (const t of todos) {
+      if (!t.projectId) {
+        personal.push(t);
+        continue;
+      }
+      const existing = map.get(t.projectId);
+      if (existing) {
+        existing.items.push(t);
+      } else {
+        const option = projectOptions.find((p) => p.id === t.projectId);
+        map.set(t.projectId, {
+          id: t.projectId,
+          code: t.projectCode ?? option?.code ?? t.projectId,
+          name: t.projectName ?? option?.name ?? "",
+          items: [t],
+        });
+      }
+    }
+    const optionOrder = new Map(projectOptions.map((p, idx) => [p.id, idx]));
+    const projects = Array.from(map.values()).sort((a, b) => {
+      const aIdx = optionOrder.get(a.id);
+      const bIdx = optionOrder.get(b.id);
+      if (aIdx !== undefined && bIdx !== undefined) return aIdx - bIdx;
+      if (aIdx !== undefined) return -1;
+      if (bIdx !== undefined) return 1;
+      return a.code.localeCompare(b.code);
+    });
+    return { projects, personal };
+  })();
 
   const todayItems = todos.filter((t) => t.dueDate === todayYmd);
   const futureDates = Array.from(
@@ -591,6 +714,30 @@ export function TodoListView({
           placeholder="输入待办到指定日期，回车直接生成…"
           className="h-8 min-w-[180px] flex-1 rounded-md bg-surface-2 px-3 text-xs"
         />
+        {projectOptions.length > 0 ? (
+          <Select
+            value={quickProject}
+            onValueChange={(value) =>
+              setEditedQuickProject({ base: defaultQuickProject, value })
+            }
+          >
+            <SelectTrigger
+              type="button"
+              aria-label="快捷新建所属项目"
+              className="h-8 min-w-28 max-w-44 rounded-md bg-surface-2 px-2 text-xs"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="NONE">个人待办</SelectItem>
+              {projectOptions.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.code} · {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : null}
         <Select value={quickPriority} onValueChange={setQuickPriority}>
           <SelectTrigger
             type="button"
@@ -608,7 +755,7 @@ export function TodoListView({
         </Select>
         <Input
           type="date"
-          min={todayYmd}
+          min={quickProjectId === null ? todayYmd : undefined}
           value={quickDate}
           onChange={(e) => setEditedQuickDate(e.target.value)}
           aria-label="快捷新建日期"
@@ -641,6 +788,19 @@ export function TodoListView({
             )}
           >
             按日期分组
+          </button>
+          <button
+            type="button"
+            aria-pressed={listGroupBy === "project"}
+            onClick={() => onSetListGroupBy("project")}
+            className={cn(
+              "rounded px-2.5 py-1 text-xs font-medium transition-colors",
+              listGroupBy === "project"
+                ? "bg-surface-2 text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            按项目
           </button>
           <button
             type="button"
@@ -698,6 +858,77 @@ export function TodoListView({
             onEditTodo={onEditTodo}
             onRequestDelete={onRequestDelete}
           />
+        )
+      ) : listGroupBy === "project" ? (
+        todos.length === 0 ? (
+          <div className="flex flex-col items-center rounded-lg border border-border bg-surface-2 px-6 py-14 text-center">
+            <p className="text-sm font-medium text-foreground">
+              暂无符合条件的待办
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              可在上方直接行内添加新任务，或清空筛选条件。
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {projectGroups.projects.map((group) => (
+              <ListSection
+                key={group.id}
+                dndId={`todo-list-dnd-project-${group.id}`}
+                title={
+                  group.name && group.name !== group.code
+                    ? `${group.code} · ${group.name}`
+                    : group.code
+                }
+                headerAction={
+                  <Link
+                    href={`/projects/${group.id}/timeline`}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  >
+                    <CalendarRange className="size-3.5" aria-hidden="true" />
+                    <span>进入 Timeline</span>
+                    <ChevronRight className="size-3" aria-hidden="true" />
+                  </Link>
+                }
+                items={group.items}
+                groupTargetDate={null}
+                allowInlineAdd={false}
+                canReorder={canReorder}
+                todayYmd={todayYmd}
+                inlineCreate={inlineCreate}
+                flashedIds={flashedIds}
+                onReorderTodos={onReorderTodos}
+                onOpenInlineCreate={onOpenInlineCreate}
+                onCommitInlineCreate={onCommitInlineCreate}
+                onCancelInlineCreate={onCancelInlineCreate}
+                onToggleTodo={onToggleTodo}
+                onChangePriority={onChangePriority}
+                onEditTodo={onEditTodo}
+                onRequestDelete={onRequestDelete}
+              />
+            ))}
+            {projectGroups.personal.length > 0 ? (
+              <ListSection
+                dndId="todo-list-dnd-project-personal"
+                title="个人待办（未绑定项目）"
+                items={projectGroups.personal}
+                groupTargetDate={null}
+                allowInlineAdd={false}
+                canReorder={canReorder}
+                todayYmd={todayYmd}
+                inlineCreate={inlineCreate}
+                flashedIds={flashedIds}
+                onReorderTodos={onReorderTodos}
+                onOpenInlineCreate={onOpenInlineCreate}
+                onCommitInlineCreate={onCommitInlineCreate}
+                onCancelInlineCreate={onCancelInlineCreate}
+                onToggleTodo={onToggleTodo}
+                onChangePriority={onChangePriority}
+                onEditTodo={onEditTodo}
+                onRequestDelete={onRequestDelete}
+              />
+            ) : null}
+          </div>
         )
       ) : (
         <div className="space-y-4">
@@ -768,28 +999,32 @@ export function TodoListView({
             />
           ) : null}
 
-          {pastDates.map((d) => (
-            <ListSection
-              key={d}
-              dndId={`todo-list-dnd-${d}`}
-              title={`${formatMonthDayCn(d)} ${formatWeekdayCn(d)}（历史已完成）`}
-              items={todos.filter((t) => t.dueDate === d)}
-              groupTargetDate={d}
-              allowInlineAdd={false}
-              canReorder={canReorder}
-              todayYmd={todayYmd}
-              inlineCreate={inlineCreate}
-              flashedIds={flashedIds}
-              onReorderTodos={onReorderTodos}
-              onOpenInlineCreate={onOpenInlineCreate}
-              onCommitInlineCreate={onCommitInlineCreate}
-              onCancelInlineCreate={onCancelInlineCreate}
-              onToggleTodo={onToggleTodo}
-              onChangePriority={onChangePriority}
-              onEditTodo={onEditTodo}
-              onRequestDelete={onRequestDelete}
-            />
-          ))}
+          {pastDates.map((d) => {
+            const dayItems = todos.filter((t) => t.dueDate === d);
+            const allDone = dayItems.every((t) => t.status === "COMPLETED");
+            return (
+              <ListSection
+                key={d}
+                dndId={`todo-list-dnd-${d}`}
+                title={`${formatMonthDayCn(d)} ${formatWeekdayCn(d)}${allDone ? "（历史已完成）" : "（历史）"}`}
+                items={dayItems}
+                groupTargetDate={d}
+                allowInlineAdd={false}
+                canReorder={canReorder}
+                todayYmd={todayYmd}
+                inlineCreate={inlineCreate}
+                flashedIds={flashedIds}
+                onReorderTodos={onReorderTodos}
+                onOpenInlineCreate={onOpenInlineCreate}
+                onCommitInlineCreate={onCommitInlineCreate}
+                onCancelInlineCreate={onCancelInlineCreate}
+                onToggleTodo={onToggleTodo}
+                onChangePriority={onChangePriority}
+                onEditTodo={onEditTodo}
+                onRequestDelete={onRequestDelete}
+              />
+            );
+          })}
         </div>
       )}
     </div>

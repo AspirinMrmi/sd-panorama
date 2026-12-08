@@ -35,6 +35,11 @@ function makeTodo(overrides: Partial<TodoView> = {}): TodoView {
     rolledFrom: null,
     completedAt: null,
     sortOrder: null,
+    projectId: null,
+    projectCode: null,
+    projectName: null,
+    projectDay0Date: null,
+    timelineRow: null,
     createdAt: "2026-12-06T01:00:00.000Z",
     ...overrides,
   };
@@ -372,6 +377,36 @@ describe("todo-domain", () => {
       expect(reorderTodosSchema.safeParse({ orderedIds: ["  "] }).success).toBe(
         false,
       );
+
+      expect(
+        createTodoSchema.parse({
+          title: "首次给药",
+          dueDate: "2026-12-14",
+          projectId: "  proj-1  ",
+          timelineRow: 2,
+        }),
+      ).toEqual({
+        title: "首次给药",
+        dueDate: "2026-12-14",
+        projectId: "proj-1",
+        timelineRow: 2,
+      });
+      expect(
+        createTodoSchema.safeParse({ title: "ok", projectId: "  " }).success,
+      ).toBe(false);
+      expect(
+        createTodoSchema.safeParse({ title: "ok", timelineRow: -1 }).success,
+      ).toBe(false);
+      expect(
+        createTodoSchema.safeParse({ title: "ok", timelineRow: 10 }).success,
+      ).toBe(false);
+      expect(
+        updateTodoSchema.parse({
+          id: "t1",
+          projectId: null,
+          timelineRow: null,
+        }),
+      ).toEqual({ id: "t1", projectId: null, timelineRow: null });
     });
   });
 });

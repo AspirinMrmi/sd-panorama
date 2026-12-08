@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -10,6 +11,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { computeDayOffset } from "@/features/project-timeline/timeline-domain";
 import {
   formatReadableDateCn,
   sortTasksCompletedFirst,
@@ -86,6 +88,13 @@ function TodoDaySheetBody({
         ) : (
           dayTasks.map((t) => {
             const done = t.status === "COMPLETED";
+            const timelineHref =
+              t.projectId && t.projectCode
+                ? `/projects/${t.projectId}/timeline${t.dueDate ? `?date=${t.dueDate}&todoId=${t.id}` : `?todoId=${t.id}`}`
+                : null;
+            const dayOffset = t.projectId
+              ? computeDayOffset(t.projectDay0Date, t.dueDate)
+              : null;
             return (
               <div
                 key={t.id}
@@ -127,13 +136,42 @@ function TodoDaySheetBody({
                           done={done}
                         />
                       </p>
-                      <TodoRolledIndicator
-                        rolledFrom={t.rolledFrom}
-                        dueDate={t.dueDate}
-                        status={t.status}
-                      />
+                      {!t.projectId ? (
+                        <TodoRolledIndicator
+                          rolledFrom={t.rolledFrom}
+                          dueDate={t.dueDate}
+                          status={t.status}
+                        />
+                      ) : null}
                       <TodoPriorityBadge priority={t.priority} />
                     </div>
+                    {timelineHref ? (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <Link
+                          href={timelineHref}
+                          onClick={(e) => e.stopPropagation()}
+                          title={
+                            t.projectName
+                              ? `进入 ${t.projectCode} · ${t.projectName} Timeline`
+                              : `进入 ${t.projectCode} Timeline`
+                          }
+                          className="inline-flex items-center rounded bg-brand-muted px-1.5 py-0.5 font-mono text-[11px] leading-none font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                        >
+                          {t.projectCode}
+                        </Link>
+                        {dayOffset ? (
+                          <span className="inline-flex items-center rounded border border-border bg-surface-1 px-1.5 py-0.5 font-mono text-[11px] leading-none font-medium text-muted-foreground">
+                            {dayOffset.text}
+                          </span>
+                        ) : null}
+                        <span
+                          title="已绑定项目排期，过 0 点不会自动顺延"
+                          className="inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-[10px] leading-none text-muted-foreground"
+                        >
+                          不顺延
+                        </span>
+                      </div>
+                    ) : null}
                     {t.notes ? (
                       <p className="mt-1 truncate text-xs text-muted-foreground">
                         {t.notes}

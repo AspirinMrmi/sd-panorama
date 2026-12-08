@@ -18,7 +18,10 @@ import {
   toggleTodoStatusAction,
   updateTodoAction,
 } from "@/features/todos/server/todo-actions";
-import type { TodoView } from "@/features/todos/todo-domain";
+import type {
+  TodoProjectOption,
+  TodoView,
+} from "@/features/todos/todo-domain";
 import { TodosWorkspace } from "./todos-workspace";
 
 const routerMock = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -116,6 +119,11 @@ function makeTodo(overrides: Partial<TodoView> = {}): TodoView {
     completedAt: null,
     sortOrder: null,
     createdAt: "2026-12-06T01:00:00.000Z",
+    projectId: null,
+    projectCode: null,
+    projectName: null,
+    projectDay0Date: null,
+    timelineRow: null,
     ...overrides,
   };
 }
@@ -1175,5 +1183,215 @@ describe("TodosWorkspace", () => {
     expect(doneBoldSpan).toHaveClass("font-bold");
     expect(doneBoldSpan).not.toHaveAttribute("data-todo-color");
     expect(doneBoldSpan).not.toHaveAttribute("data-todo-bg");
+  });
+
+  it("supports project filtering, project grouping, timeline links, Day X badges, and past-date editing for bound todos", async () => {
+    const user = userEvent.setup();
+    const projectOptions: TodoProjectOption[] = [
+      {
+        id: "proj-1",
+        code: "SD-2027-018",
+        name: "药代动力学研究",
+        day0Date: "2026-12-11",
+      },
+    ];
+    const boundTodo = makeTodo({
+      id: "todo-bound-1",
+      title: "动物检疫入组",
+      dueDate: TODAY_YMD,
+      rolledFrom: "2026-12-04",
+      projectId: "proj-1",
+      projectCode: "SD-2027-018",
+      projectName: "药代动力学研究",
+      projectDay0Date: "2026-12-11",
+      timelineRow: 0,
+    });
+    const boundTodoDay0 = makeTodo({
+      id: "todo-bound-2",
+      title: "首次给药采样",
+      dueDate: "2026-12-11",
+      projectId: "proj-1",
+      projectCode: "SD-2027-018",
+      projectName: "药代动力学研究",
+      projectDay0Date: "2026-12-11",
+      timelineRow: 0,
+    });
+    const personalTodo = makeTodo({
+      id: "todo-personal-1",
+      title: "整理个人报销票据",
+      dueDate: TODAY_YMD,
+    });
+
+    render(
+      <TodosWorkspace
+        initialTodayYmd={TODAY_YMD}
+        initialTodos={[boundTodo, boundTodoDay0, personalTodo]}
+        initialProjectOptions={projectOptions}
+      />,
+    );
+
+    // 切换到列表视图并检查项目徽章、Timeline 链接、Day X 徽章与不顺延标记（不显示顺延图标）
+    await user.click(screen.getByRole("tab", { name: "列表" }));
+    const boundRow = document.querySelector(
+      'tr[data-todo-row="todo-bound-1"]',
+    ) as HTMLElement;
+    const timelineLink = within(boundRow).getByRole("link", {
+      name: "SD-2027-018",
+    });
+    expect(timelineLink).toHaveAttribute(
+      "href",
+      "/projects/proj-1/timeline?date=2026-12-06&todoId=todo-bound-1",
+    );
+    expect(within(boundRow).getByText("Day -5")).toBeVisible();
+    const noRollBadge = within(boundRow).getByText("不顺延");
+    expect(noRollBadge).toBeVisible();
+    expect(noRollBadge).toHaveAttribute(
+      "title",
+      "已绑定项目排期，过 0 点不会自动顺延",
+    );
+    expect(
+      within(boundRow).queryByTitle(/已顺延至/),
+    ).not.toBeInTheDocument();
+
+    const day0Row = document.querySelector(
+      'tr[data-todo-row="todo-bound-2"]',
+    ) as HTMLElement;
+    expect(within(day0Row).getByText("Day 0")).toBeVisible();
+
+    // 按日期分组标题不展示右侧数量
+    const todayHeader = screen
+      .getByText("今天 · 12月6日 周日")
+      .closest("div.border-b") as HTMLElement;
+    expect(within(todayHeader).queryByText("2")).not.toBeInTheDocument();
+
+    // 按项目分组：展示项目标题 + 进入 Timeline 图标链接（无文本箭头与数量）+ 个人待办分组，且禁用拖拽排序
+    await user.click(screen.getByRole("button", { name: "按项目" }));
+    const projectTitle = screen.getByText("SD-2027-018 · 药代动力学研究", {
+      selector: "span",
+    });
+    expect(projectTitle).toBeVisible();
+    const projectHeader = projectTitle.closest("div.border-b") as HTMLElement;
+    expect(within(projectHeader).queryByText("2")).not.toBeInTheDocument();
+    const enterTimelineLink = screen.getByRole("link", {
+      name: "进入 Timeline",
+    });
+    expect(enterTimelineLink).toHaveAttribute(
+      "href",
+      "/projects/proj-1/timeline",
+    );
+    expect(enterTimelineLink.textContent).toBe("进入 Timeline");
+    expect(enterTimelineLink.querySelectorAll("svg")).toHaveLength(2);
+    expect(screen.getByText("个人待办（未绑定项目）")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "拖动排序 动物检疫入组" }),
+    ).toBeDisabled();
+
+    // 顶栏按项目筛选：仅看 SD-2027-018
+    await user.click(screen.getByRole("combobox", { name: "按项目筛选" }));
+    await user.click(
+      screen.getByRole("option", { name: "SD-2027-018 · 药代动力学研究" }),
+    );
+    expect(screen.getByText("动物检疫入组")).toBeVisible();
+    expect(screen.queryByText("整理个人报销票据")).not.toBeInTheDocument();
+
+    // 顶栏按项目筛选：仅个人待办
+    await user.click(screen.getByRole("combobox", { name: "按项目筛选" }));
+    await user.click(screen.getByRole("option", { name: "仅个人待办" }));
+    expect(screen.getByText("整理个人报销票据")).toBeVisible();
+    expect(screen.queryByText("动物检疫入组")).not.toBeInTheDocument();
+
+    // 重置筛选
+    await user.click(screen.getByRole("button", { name: "重置" }));
+    expect(screen.getByText("动物检疫入组")).toBeVisible();
+    expect(screen.getByText("整理个人报销票据")).toBeVisible();
+
+    // 当日抽屉展示 [projectCode] Timeline 链接与 Day X 徽章
+    await user.click(screen.getByRole("tab", { name: "日历" }));
+    await user.click(
+      screen.getByRole("button", { name: `查看 ${TODAY_YMD} 当日任务` }),
+    );
+    const daySheet = screen.getByRole("dialog");
+    expect(
+      within(daySheet).getByRole("link", { name: "SD-2027-018" }),
+    ).toHaveAttribute(
+      "href",
+      "/projects/proj-1/timeline?date=2026-12-06&todoId=todo-bound-1",
+    );
+    expect(within(daySheet).getByText("Day -5")).toBeVisible();
+    expect(within(daySheet).getByText("不顺延")).toHaveAttribute(
+      "title",
+      "已绑定项目排期，过 0 点不会自动顺延",
+    );
+
+    // 编辑已绑定项目的进行中待办，改为过去日期（2026-12-01）应允许保存且不弹限制提示
+    vi.mocked(updateTodoAction).mockResolvedValueOnce({
+      ok: true,
+      data: {
+        todo: {
+          ...boundTodo,
+          dueDate: "2026-12-01",
+        },
+        autoRolledTo: null,
+      },
+    });
+    await user.click(within(daySheet).getByText("动物检疫入组"));
+    const editSheet = screen.getByRole("dialog", { name: "编辑待办" });
+    expect(
+      within(editSheet).getByText("已绑定项目排期，过 0 点不会自动顺延"),
+    ).toBeVisible();
+    const dateInput = within(editSheet).getByLabelText("日期");
+    expect(dateInput).not.toHaveAttribute("min");
+    fireEvent.change(dateInput, { target: { value: "2026-12-01" } });
+    await user.click(within(editSheet).getByRole("button", { name: "保存" }));
+
+    await waitFor(() =>
+      expect(updateTodoAction).toHaveBeenCalledWith({
+        id: "todo-bound-1",
+        title: "动物检疫入组",
+        titleRuns: null,
+        dueDate: "2026-12-01",
+        priority: null,
+        notes: null,
+      }),
+    );
+    expect(toast.info).not.toHaveBeenCalledWith("未完成任务不能排到今天之前");
+    expect(toast.success).toHaveBeenCalledWith("已保存修改");
+
+    // 列表快捷新建选择项目后允许过去日期并传递 projectId
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("tab", { name: "列表" }));
+    vi.mocked(createTodoAction).mockResolvedValueOnce({
+      ok: true,
+      data: makeTodo({
+        id: "todo-bound-past",
+        title: "适应性饲养",
+        dueDate: "2026-12-01",
+        projectId: "proj-1",
+        projectCode: "SD-2027-018",
+        projectName: "药代动力学研究",
+        projectDay0Date: "2026-12-11",
+        timelineRow: 0,
+      }),
+    });
+    await user.click(
+      screen.getByRole("combobox", { name: "快捷新建所属项目" }),
+    );
+    await user.click(
+      screen.getByRole("option", { name: "SD-2027-018 · 药代动力学研究" }),
+    );
+    const quickDateInput = screen.getByLabelText("快捷新建日期");
+    expect(quickDateInput).not.toHaveAttribute("min");
+    fireEvent.change(quickDateInput, { target: { value: "2026-12-01" } });
+    await user.type(screen.getByLabelText("快捷新建待办"), "适应性饲养");
+    await user.click(screen.getByRole("button", { name: "添加" }));
+
+    await waitFor(() =>
+      expect(createTodoAction).toHaveBeenCalledWith({
+        title: "适应性饲养",
+        priority: null,
+        dueDate: "2026-12-01",
+        projectId: "proj-1",
+      }),
+    );
   });
 });

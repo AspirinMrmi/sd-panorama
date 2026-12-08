@@ -14,7 +14,10 @@ import {
   parseStoredTitleRuns,
 } from "../todo-title-rich";
 
-export type TodoQueryErrorCode = "TODO_NOT_FOUND" | "PAST_DATE_NOT_ALLOWED";
+export type TodoQueryErrorCode =
+  | "TODO_NOT_FOUND"
+  | "PAST_DATE_NOT_ALLOWED"
+  | "PROJECT_NOT_FOUND";
 
 export class TodoQueryError extends Error {
   constructor(readonly code: TodoQueryErrorCode) {
@@ -28,6 +31,8 @@ export type CreateTodoQueryInput = {
   notes?: string | null;
   priority?: TodoPriority | null;
   dueDate?: string | null;
+  projectId?: string | null;
+  timelineRow?: number | null;
 };
 
 export type UpdateTodoQueryInput = {
@@ -38,9 +43,11 @@ export type UpdateTodoQueryInput = {
   priority?: TodoPriority | null;
   dueDate?: string | null;
   status?: TodoStatus;
+  projectId?: string | null;
+  timelineRow?: number | null;
 };
 
-type SelectedTodoRow = {
+export type SelectedTodoRow = {
   id: string;
   title: string;
   titleRuns: unknown;
@@ -51,10 +58,19 @@ type SelectedTodoRow = {
   rolledFrom: string | null;
   completedAt: Date | null;
   sortOrder: number | null;
+  projectId: string | null;
+  timelineRow: number | null;
+  project: {
+    code: string;
+    name: string;
+    timeline: {
+      day0Date: string | null;
+    } | null;
+  } | null;
   createdAt: Date;
 };
 
-const todoSelect = {
+export const todoSelect = {
   id: true,
   title: true,
   titleRuns: true,
@@ -65,10 +81,23 @@ const todoSelect = {
   rolledFrom: true,
   completedAt: true,
   sortOrder: true,
+  projectId: true,
+  timelineRow: true,
+  project: {
+    select: {
+      code: true,
+      name: true,
+      timeline: {
+        select: {
+          day0Date: true,
+        },
+      },
+    },
+  },
   createdAt: true,
 } as const;
 
-function toTodoView(row: SelectedTodoRow): TodoView {
+export function toTodoView(row: SelectedTodoRow): TodoView {
   return {
     id: row.id,
     title: row.title,
@@ -80,11 +109,16 @@ function toTodoView(row: SelectedTodoRow): TodoView {
     rolledFrom: row.rolledFrom,
     completedAt: row.completedAt ? row.completedAt.toISOString() : null,
     sortOrder: row.sortOrder ?? null,
+    projectId: row.projectId ?? null,
+    projectCode: row.project?.code ?? null,
+    projectName: row.project?.name ?? null,
+    projectDay0Date: row.project?.timeline?.day0Date ?? null,
+    timelineRow: row.timelineRow ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }
 
-async function resolveTeamTodayYmd(
+export async function resolveTeamTodayYmd(
   teamId: string,
   now: Date,
 ): Promise<string> {
@@ -117,8 +151,58 @@ function isPrismaNotFoundError(error: unknown): boolean {
   );
 }
 
+const TIMELINE_ROW_CAPACITY = 10;
+
+async function assertOwnedProject(
+  actor: Actor,
+  projectId: string,
+): Promise<void> {
+  const { db } = await import("@/lib/db");
+  const project = await db.project.findFirst({
+    where: {
+      id: projectId,
+      ownerId: actor.id,
+      teamId: actor.teamId,
+    },
+    select: { id: true },
+  });
+  if (!project) {
+    throw new TodoQueryError("PROJECT_NOT_FOUND");
+  }
+}
+
+async function findFirstFreeTimelineRow(
+  actor: Actor,
+  projectId: string,
+  dueDate: string,
+  excludeTodoId?: string,
+): Promise<number | null> {
+  const { db } = await import("@/lib/db");
+  const siblings = await db.todoItem.findMany({
+    where: {
+      ownerId: actor.id,
+      teamId: actor.teamId,
+      projectId,
+      dueDate,
+    },
+    select: { id: true, timelineRow: true },
+  });
+  const used = new Set<number>();
+  for (const row of siblings) {
+    if (excludeTodoId && row.id === excludeTodoId) continue;
+    if (typeof row.timelineRow === "number") {
+      used.add(row.timelineRow);
+    }
+  }
+  for (let r = 0; r < TIMELINE_ROW_CAPACITY; r++) {
+    if (!used.has(r)) return r;
+  }
+  return null;
+}
+
 /**
- * 过 0 点幂等顺延：将早于 todayYmd 的未完成待办顺延至今日或最近工作日。
+ * 过 0 点幂等顺延：仅将早于 todayYmd 的未完成个人待办（projectId 为 null）顺延至今日或最近工作日。
+ * 绑定项目的待办固定在实验日，不随过 0 点顺延。
  * 首次顺延记录原定日期至 rolledFrom；已顺延过的任务保留原 rolledFrom，仅更新 dueDate。
  */
 export async function rolloverUserTodos(
@@ -131,6 +215,7 @@ export async function rolloverUserTodos(
     where: {
       ownerId: actor.id,
       teamId: actor.teamId,
+      projectId: null,
       status: "IN_PROGRESS",
       dueDate: { not: null, lt: todayYmd },
     },
@@ -163,6 +248,7 @@ export async function rolloverUserTodos(
           id: row.id,
           ownerId: actor.id,
           teamId: actor.teamId,
+          projectId: null,
           status: "IN_PROGRESS",
           rolledFrom: null,
           dueDate: { not: null, lt: todayYmd },
@@ -182,6 +268,7 @@ export async function rolloverUserTodos(
           id: { in: withRolledFromIds },
           ownerId: actor.id,
           teamId: actor.teamId,
+          projectId: null,
           status: "IN_PROGRESS",
           dueDate: { not: null, lt: todayYmd },
         },
@@ -222,7 +309,7 @@ export async function listUserTodos(
 }
 
 /**
- * 创建待办事项（仅限本人）。未完成任务禁止排到今天之前。
+ * 创建待办事项（仅限本人）。个人未完成任务禁止排到今天之前；绑定本人项目时允许排到过去实验日。
  */
 export async function createTodo(
   actor: Actor,
@@ -230,10 +317,26 @@ export async function createTodo(
   now: Date = new Date(),
 ): Promise<TodoView> {
   const { db } = await import("@/lib/db");
+  const projectId = input.projectId ?? null;
+  const dueDate = input.dueDate ?? null;
+
+  if (projectId !== null) {
+    await assertOwnedProject(actor, projectId);
+  }
+
   const todayYmd = await resolveTeamTodayYmd(actor.teamId, now);
 
-  if (input.dueDate && input.dueDate < todayYmd) {
+  if (projectId === null && dueDate !== null && dueDate < todayYmd) {
     throw new TodoQueryError("PAST_DATE_NOT_ALLOWED");
+  }
+
+  let timelineRow: number | null = null;
+  if (projectId !== null) {
+    if (input.timelineRow !== undefined) {
+      timelineRow = input.timelineRow;
+    } else if (dueDate !== null) {
+      timelineRow = await findFirstFreeTimelineRow(actor, projectId, dueDate);
+    }
   }
 
   const created = await db.todoItem.create({
@@ -244,10 +347,12 @@ export async function createTodo(
       notes: input.notes ?? null,
       status: "IN_PROGRESS",
       priority: input.priority ?? null,
-      dueDate: input.dueDate ?? null,
+      dueDate,
       rolledFrom: null,
       completedAt: null,
       sortOrder: null,
+      projectId,
+      timelineRow,
     },
     select: todoSelect,
   });
@@ -256,7 +361,7 @@ export async function createTodo(
 }
 
 /**
- * 更新待办事项，处理完成时间、重新打开历史任务时的自动顺延、以及显式改期校验。
+ * 更新待办事项，处理完成时间、重新打开历史个人任务时的自动顺延、项目绑定校验与显式改期校验。
  */
 export async function updateTodo(
   actor: Actor,
@@ -275,6 +380,16 @@ export async function updateTodo(
     throw new TodoQueryError("TODO_NOT_FOUND");
   }
 
+  const hasExplicitProjectId = input.projectId !== undefined;
+  const nextProjectId: string | null = hasExplicitProjectId
+    ? (input.projectId ?? null)
+    : existing.projectId;
+  const projectChanged = nextProjectId !== existing.projectId;
+
+  if (hasExplicitProjectId && nextProjectId !== null) {
+    await assertOwnedProject(actor, nextProjectId);
+  }
+
   const todayYmd = await resolveTeamTodayYmd(actor.teamId, now);
   const nextStatus: TodoStatus = input.status ?? existing.status;
   const hasExplicitDueDate = input.dueDate !== undefined;
@@ -285,6 +400,7 @@ export async function updateTodo(
     input.dueDate !== undefined &&
     input.dueDate !== null &&
     nextStatus === "IN_PROGRESS" &&
+    nextProjectId === null &&
     input.dueDate < todayYmd
   ) {
     throw new TodoQueryError("PAST_DATE_NOT_ALLOWED");
@@ -299,6 +415,7 @@ export async function updateTodo(
   if (
     existing.status === "COMPLETED" &&
     nextStatus === "IN_PROGRESS" &&
+    nextProjectId === null &&
     nextDueDate !== null &&
     nextDueDate < todayYmd
   ) {
@@ -308,6 +425,22 @@ export async function updateTodo(
     autoRolledTo = targetYmd;
   } else if (dueDateChanged) {
     nextRolledFrom = null;
+  }
+
+  let nextTimelineRow: number | null = existing.timelineRow;
+  if (nextProjectId === null) {
+    nextTimelineRow = null;
+  } else if (input.timelineRow !== undefined) {
+    nextTimelineRow = input.timelineRow;
+  } else if (nextDueDate === null) {
+    nextTimelineRow = null;
+  } else if (projectChanged || dueDateChanged) {
+    nextTimelineRow = await findFirstFreeTimelineRow(
+      actor,
+      nextProjectId,
+      nextDueDate,
+      existing.id,
+    );
   }
 
   let nextCompletedAt: Date | null = existing.completedAt;
@@ -327,12 +460,21 @@ export async function updateTodo(
     rolledFrom: string | null;
     completedAt: Date | null;
     sortOrder?: number | null;
+    projectId?: string | null;
+    timelineRow?: number | null;
   } = {
     status: nextStatus,
     dueDate: nextDueDate,
     rolledFrom: nextRolledFrom,
     completedAt: nextCompletedAt,
   };
+
+  if (projectChanged) {
+    updateData.projectId = nextProjectId;
+  }
+  if (nextTimelineRow !== existing.timelineRow) {
+    updateData.timelineRow = nextTimelineRow;
+  }
 
   if (nextStatus !== existing.status || dueDateChanged || autoRolledTo !== null) {
     updateData.sortOrder = null;

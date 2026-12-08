@@ -8,6 +8,13 @@ export type TodoStatus = "IN_PROGRESS" | "COMPLETED";
 
 export type TodoPriority = "HIGH" | "MEDIUM" | "LOW";
 
+export type TodoProjectOption = {
+  id: string;
+  code: string;
+  name: string;
+  day0Date: string | null;
+};
+
 export type TodoView = {
   id: string;
   title: string;
@@ -19,6 +26,11 @@ export type TodoView = {
   rolledFrom: string | null;
   completedAt: string | null;
   sortOrder: number | null;
+  projectId: string | null;
+  projectCode: string | null;
+  projectName: string | null;
+  projectDay0Date: string | null;
+  timelineRow: number | null;
   createdAt: string;
 };
 

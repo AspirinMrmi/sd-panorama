@@ -105,6 +105,8 @@ model Project {
   sourceTemplate   NodeTemplate? @relation(fields: [sourceTemplateId], references: [id], onDelete: SetNull)
   nodes            ProjectNode[]
   auditEvents      AuditEvent[]
+  timeline         ProjectTimeline?
+  todos            TodoItem[]
   completedAt      DateTime?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
@@ -220,9 +222,32 @@ model TodoItem {
   rolledFrom  String?
   completedAt DateTime?
   sortOrder   Int?
+  projectId   String?
+  project     Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  timelineRow Int?
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
   @@index([ownerId, teamId, dueDate])
   @@index([ownerId, teamId, status])
+  @@index([projectId, dueDate])
+}
+
+model ProjectTimeline {
+  id             String   @id @default(cuid())
+  projectId      String   @unique
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  anchorWeekIdx  Int      @default(0)
+  anchorDayIdx   Int      @default(0)
+  anchorDate     String
+  fillMode       String   @default("forward")
+  weeksCount     Int      @default(6)
+  rowsPerWeek    Int      @default(2)
+  day0Date       String?
+  minNegativeDay Int?
+  dateFormat     String   @default("dash")
+  rowMeta        Json?
+  customHolidays Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }

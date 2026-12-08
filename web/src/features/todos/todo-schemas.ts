@@ -53,11 +53,28 @@ export const todoDueDateSchema = z
   .nullable()
   .optional();
 
+export const todoProjectIdSchema = z
+  .string()
+  .trim()
+  .min(1, "项目 ID 不能为空")
+  .nullable()
+  .optional();
+
+export const todoTimelineRowSchema = z
+  .number()
+  .int("Timeline 行号必须为整数")
+  .min(0, "Timeline 行号不能小于 0")
+  .max(9, "Timeline 行号不能大于 9")
+  .nullable()
+  .optional();
+
 export const createTodoSchema = z.object({
   title: todoTitleSchema,
   notes: todoNotesSchema,
   priority: todoPrioritySchema,
   dueDate: todoDueDateSchema,
+  projectId: todoProjectIdSchema,
+  timelineRow: todoTimelineRowSchema,
 });
 
 export const updateTodoSchema = z
@@ -69,6 +86,8 @@ export const updateTodoSchema = z
     priority: todoPrioritySchema,
     dueDate: todoDueDateSchema,
     status: todoStatusSchema.optional(),
+    projectId: todoProjectIdSchema,
+    timelineRow: todoTimelineRowSchema,
   })
   .superRefine((data, ctx) => {
     if (!Array.isArray(data.titleRuns)) return;
