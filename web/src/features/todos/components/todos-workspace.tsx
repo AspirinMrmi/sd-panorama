@@ -61,6 +61,7 @@ import {
   isTodayAllCompleted,
   nextWorkdayOnOrAfter,
   type TodoPriority,
+  type TodoProjectOption,
   type TodoStatus,
   type TodoTitleRun,
   type TodoView,
@@ -73,7 +74,7 @@ import {
 import { PRIORITY_UI, TodoPriorityBadge } from "./todo-circle-button";
 import { TodoDaySheet } from "./todo-day-sheet";
 import { TodoEditSheet } from "./todo-edit-sheet";
-import { TodoListView } from "./todo-list-view";
+import { TodoListView, type TodoListGroupBy } from "./todo-list-view";
 import { TodoTitle } from "./todo-title";
 
 type PriorityFilter = "ALL" | "HIGH" | "MEDIUM" | "LOW" | "NONE";
@@ -128,6 +129,8 @@ function shiftMonthStart(ymd: string, deltaMonths: number): string {
 type TodosWorkspaceProps = {
   initialTodayYmd: string;
   initialTodos: TodoView[];
+  initialProjectOptions?: TodoProjectOption[];
+  initialProjectFilter?: string;
 };
 
 /**
@@ -137,6 +140,8 @@ type TodosWorkspaceProps = {
 export function TodosWorkspace({
   initialTodayYmd,
   initialTodos,
+  initialProjectOptions = [],
+  initialProjectFilter = "ALL",
 }: TodosWorkspaceProps) {
   const router = useRouter();
   const todayYmd = initialTodayYmd;
@@ -185,12 +190,24 @@ export function TodosWorkspace({
     () => false,
   );
   const [showUnscheduledPanel, setShowUnscheduledPanel] = useState(false);
-  const [listGroupBy, setListGroupBy] = useState<"date" | "none">("date");
+  const [listGroupBy, setListGroupBy] = useState<TodoListGroupBy>("date");
   const [showCompleted, setShowCompleted] = useState(true);
 
   const [search, setSearch] = useState("");
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("ALL");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [projectFilterOverride, setProjectFilterOverride] = useState<{
+    base: string;
+    value: string;
+  } | null>(null);
+  const projectFilter =
+    projectFilterOverride && projectFilterOverride.base === initialProjectFilter
+      ? projectFilterOverride.value
+      : initialProjectFilter;
+
+  function setProjectFilter(next: string) {
+    setProjectFilterOverride({ base: initialProjectFilter, value: next });
+  }
 
   const [inlineCreate, setInlineCreate] =
     useState<WorkspaceInlineCreateState>(null);
@@ -277,6 +294,24 @@ export function TodosWorkspace({
     [todos, todayYmd],
   );
 
+  const filterProjectOptions = useMemo(() => {
+    const map = new Map<string, TodoProjectOption>();
+    for (const p of initialProjectOptions) {
+      map.set(p.id, p);
+    }
+    for (const t of todos) {
+      if (t.projectId && t.projectCode && !map.has(t.projectId)) {
+        map.set(t.projectId, {
+          id: t.projectId,
+          code: t.projectCode,
+          name: t.projectName ?? t.projectCode,
+          day0Date: t.projectDay0Date,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [initialProjectOptions, todos]);
+
   const filteredTodos = useMemo(() => {
     const q = search.trim().toLowerCase();
     return todos.filter((t) => {
@@ -297,18 +332,45 @@ export function TodosWorkspace({
       ) {
         return false;
       }
+      if (projectFilter === "NONE" && t.projectId !== null) return false;
+      if (
+        projectFilter !== "ALL" &&
+        projectFilter !== "NONE" &&
+        t.projectId !== projectFilter
+      ) {
+        return false;
+      }
       if (q) {
-        const hay = `${t.title} ${t.notes ?? ""}`.toLowerCase();
+        const hay =
+          `${t.title} ${t.notes ?? ""} ${t.projectCode ?? ""} ${t.projectName ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [todos, mainView, showCompleted, statusFilter, priorityFilter, search]);
+  }, [
+    todos,
+    mainView,
+    showCompleted,
+    statusFilter,
+    priorityFilter,
+    projectFilter,
+    search,
+  ]);
+
+  const defaultCreateProjectId =
+    projectFilter !== "ALL" && projectFilter !== "NONE" ? projectFilter : null;
 
   const hasFilter = Boolean(
-    search.trim() || priorityFilter !== "ALL" || statusFilter !== "ALL",
+    search.trim() ||
+      priorityFilter !== "ALL" ||
+      statusFilter !== "ALL" ||
+      projectFilter !== "ALL",
   );
-  const canReorderList = !search.trim() && priorityFilter === "ALL";
+  const canReorderList =
+    !search.trim() &&
+    priorityFilter === "ALL" &&
+    projectFilter === "ALL" &&
+    listGroupBy !== "project";
 
   const editingTodo = useMemo(
     () =>
@@ -322,13 +384,14 @@ export function TodosWorkspace({
     setSearch("");
     setPriorityFilter("ALL");
     setStatusFilter("ALL");
+    setProjectFilter("ALL");
   }
 
   function handleOpenInlineCreate(
     scope: "month" | "week" | "unscheduled" | "list-group",
     targetDate: string | null,
   ) {
-    if (targetDate && targetDate < todayYmd) {
+    if (targetDate && targetDate < todayYmd && defaultCreateProjectId === null) {
       toast.info("未完成任务不能排到今天之前");
       return;
     }
@@ -385,11 +448,19 @@ export function TodosWorkspace({
     dueDate: string | null,
     title: string,
     priority: TodoPriority | null,
+    projectId?: string | null,
   ) {
-    if (dueDate && dueDate < todayYmd) {
+    const resolvedProjectId =
+      projectId !== undefined ? projectId : defaultCreateProjectId;
+
+    if (dueDate && dueDate < todayYmd && resolvedProjectId === null) {
       toast.info("未完成任务不能排到今天之前");
       return;
     }
+
+    const boundProject = resolvedProjectId
+      ? (filterProjectOptions.find((p) => p.id === resolvedProjectId) ?? null)
+      : null;
 
     setInlineCreate(null);
     const tempId = `optimistic-${++optimisticSeqRef.current}`;
@@ -405,6 +476,11 @@ export function TodosWorkspace({
       completedAt: null,
       sortOrder: null,
       createdAt: new Date().toISOString(),
+      projectId: resolvedProjectId,
+      projectCode: boundProject?.code ?? null,
+      projectName: boundProject?.name ?? null,
+      projectDay0Date: boundProject?.day0Date ?? null,
+      timelineRow: null,
     };
 
     if (dueDate === todayYmd) {
@@ -413,11 +489,20 @@ export function TodosWorkspace({
     setTodos((prev) => [...prev, optimisticTodo]);
     triggerFlash(tempId);
 
-    const result = await createTodoAction({
-      title,
-      priority,
-      dueDate,
-    });
+    const result = await createTodoAction(
+      resolvedProjectId !== null
+        ? {
+            title,
+            priority,
+            dueDate,
+            projectId: resolvedProjectId,
+          }
+        : {
+            title,
+            priority,
+            dueDate,
+          },
+    );
 
     if (!result.ok) {
       setTodos((prev) => prev.filter((item) => item.id !== tempId));
@@ -493,6 +578,7 @@ export function TodosWorkspace({
       prevTodo.status === "COMPLETED" ? "IN_PROGRESS" : "COMPLETED";
     const willAutoRoll =
       nextStatus === "IN_PROGRESS" &&
+      prevTodo.projectId === null &&
       Boolean(prevTodo.dueDate && prevTodo.dueDate < todayYmd);
 
     const optimisticTodo: TodoView = {
@@ -624,6 +710,7 @@ export function TodosWorkspace({
     if (
       targetDueDate &&
       todo.status === "IN_PROGRESS" &&
+      todo.projectId === null &&
       targetDueDate < todayYmd
     ) {
       toast.info("未完成任务不能排到今天之前");
@@ -752,11 +839,14 @@ export function TodosWorkspace({
       dueDate: string | null;
       priority: TodoPriority | null;
       notes: string | null;
+      projectId?: string | null;
     },
   ) {
     if (todo.id.startsWith("optimistic-")) return;
     setSavingEdit(true);
     try {
+      const projectChanged =
+        patch.projectId !== undefined && patch.projectId !== todo.projectId;
       const result = await updateTodoAction({
         id: todo.id,
         title: patch.title,
@@ -764,6 +854,7 @@ export function TodosWorkspace({
         dueDate: patch.dueDate,
         priority: patch.priority,
         notes: patch.notes,
+        ...(projectChanged ? { projectId: patch.projectId } : {}),
       });
 
       if (!result.ok) {
@@ -922,6 +1013,27 @@ export function TodosWorkspace({
             />
           </div>
 
+          {filterProjectOptions.length > 0 || projectFilter !== "ALL" ? (
+            <Select value={projectFilter} onValueChange={setProjectFilter}>
+              <SelectTrigger
+                type="button"
+                aria-label="按项目筛选"
+                className="h-8 min-w-28 max-w-48 rounded-md bg-surface-2 px-2 text-xs"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">全部项目</SelectItem>
+                {filterProjectOptions.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.code} · {p.name}
+                  </SelectItem>
+                ))}
+                <SelectItem value="NONE">仅个人待办</SelectItem>
+              </SelectContent>
+            </Select>
+          ) : null}
+
           <Select
             value={priorityFilter}
             onValueChange={(val) => setPriorityFilter(val as PriorityFilter)}
@@ -1004,6 +1116,7 @@ export function TodosWorkspace({
               inlineCreate={inlineCreate}
               flashedIds={flashedIds}
               isDragging={activeDragTodo !== null}
+              allowPastCreate={defaultCreateProjectId !== null}
               onShiftPeriod={(dir) => {
                 setInlineCreate(null);
                 setCursorDate(
@@ -1080,6 +1193,8 @@ export function TodosWorkspace({
             showCompleted={showCompleted}
             canReorder={canReorderList}
             isTodayAllDone={todayAllDone}
+            projectOptions={initialProjectOptions}
+            defaultProjectId={defaultCreateProjectId}
             inlineCreate={inlineCreate}
             flashedIds={flashedIds}
             quickInputRef={listQuickInputRef}
@@ -1091,8 +1206,8 @@ export function TodosWorkspace({
             onReorderTodos={(orderedIds) => {
               void handleReorderTodos(orderedIds);
             }}
-            onQuickCreate={(title, priority, dueDate) => {
-              void handleCreateTodo(dueDate, title, priority);
+            onQuickCreate={(title, priority, dueDate, projectId) => {
+              void handleCreateTodo(dueDate, title, priority, projectId);
             }}
             onOpenInlineCreate={handleOpenInlineCreate}
             onCommitInlineCreate={(dueDate, title, priority) => {
@@ -1129,6 +1244,7 @@ export function TodosWorkspace({
       <TodoEditSheet
         todo={editingTodo}
         todayYmd={todayYmd}
+        projectOptions={initialProjectOptions}
         saving={savingEdit}
         onClose={() => setEditingTodoId(null)}
         onToggleStatus={(todo) => {

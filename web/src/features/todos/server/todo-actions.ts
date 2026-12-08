@@ -25,6 +25,7 @@ export type TodoActionErrorCode =
   | "VALIDATION"
   | "TODO_NOT_FOUND"
   | "PAST_DATE_NOT_ALLOWED"
+  | "PROJECT_NOT_FOUND"
   | "UNKNOWN";
 
 export type TodoActionResult<T = void> =
@@ -46,12 +47,25 @@ function messageFor(code: TodoQueryErrorCode): string {
       return "待办事项不存在或已被删除";
     case "PAST_DATE_NOT_ALLOWED":
       return "未完成任务不能排到今天之前";
+    case "PROJECT_NOT_FOUND":
+      return "关联项目不存在或无权绑定";
   }
 }
 
-function revalidateTodosPath() {
+type RevalidateTargets = {
+  projectId?: string | null;
+  allTimelines?: boolean;
+};
+
+function revalidateTodoPaths(targets: RevalidateTargets = {}) {
   try {
     revalidatePath("/todos");
+    if (targets.projectId) {
+      revalidatePath(`/projects/${targets.projectId}/timeline`);
+    }
+    if (targets.allTimelines) {
+      revalidatePath("/projects/[id]/timeline", "page");
+    }
   } catch {
     // 变更已落库，缓存失效异常不影响返回结果（并兼容单测环境）。
   }
@@ -83,10 +97,11 @@ async function resolveActor(): Promise<
 
 async function executeMutation<T>(
   run: () => Promise<T>,
+  getTargets?: (data: T) => RevalidateTargets,
 ): Promise<TodoActionResult<T>> {
   try {
     const data = await run();
-    revalidateTodosPath();
+    revalidateTodoPaths(getTargets ? getTargets(data) : undefined);
     return { ok: true, data };
   } catch (error) {
     if (error instanceof TodoQueryError) {
@@ -119,7 +134,10 @@ export async function createTodoAction(
     };
   }
 
-  return executeMutation(() => createTodo(authResult.actor, parsed.data));
+  return executeMutation(
+    () => createTodo(authResult.actor, parsed.data),
+    (created) => ({ projectId: created.projectId }),
+  );
 }
 
 export async function updateTodoAction(
@@ -137,7 +155,13 @@ export async function updateTodoAction(
     };
   }
 
-  return executeMutation(() => updateTodo(authResult.actor, parsed.data));
+  return executeMutation(
+    () => updateTodo(authResult.actor, parsed.data),
+    (res) => ({
+      projectId: res.todo.projectId,
+      allTimelines: parsed.data.projectId !== undefined,
+    }),
+  );
 }
 
 export async function toggleTodoStatusAction(
@@ -155,7 +179,10 @@ export async function toggleTodoStatusAction(
     };
   }
 
-  return executeMutation(() => updateTodo(authResult.actor, parsed.data));
+  return executeMutation(
+    () => updateTodo(authResult.actor, parsed.data),
+    (res) => ({ projectId: res.todo.projectId }),
+  );
 }
 
 export async function rescheduleTodoAction(
@@ -173,7 +200,10 @@ export async function rescheduleTodoAction(
     };
   }
 
-  return executeMutation(() => updateTodo(authResult.actor, parsed.data));
+  return executeMutation(
+    () => updateTodo(authResult.actor, parsed.data),
+    (res) => ({ projectId: res.todo.projectId }),
+  );
 }
 
 export async function deleteTodoAction(
@@ -191,7 +221,10 @@ export async function deleteTodoAction(
     };
   }
 
-  return executeMutation(() => deleteTodo(authResult.actor, parsedId.data));
+  return executeMutation(
+    () => deleteTodo(authResult.actor, parsedId.data),
+    () => ({ allTimelines: true }),
+  );
 }
 
 export async function reorderTodosAction(

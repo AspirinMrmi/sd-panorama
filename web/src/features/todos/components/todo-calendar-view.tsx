@@ -2,6 +2,8 @@
 
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import Link from "next/link";
+import { computeDayOffset } from "@/features/project-timeline/timeline-domain";
 import {
   addDaysYmd,
   filterMonthGridWeekdays,
@@ -40,6 +42,7 @@ type TodoCalendarViewProps = {
   inlineCreate: WorkspaceInlineCreateState;
   flashedIds: ReadonlySet<string>;
   isDragging: boolean;
+  allowPastCreate?: boolean;
   onShiftPeriod: (dir: -1 | 1) => void;
   onGoToToday: () => void;
   onSetCalendarMode: (mode: "month" | "week") => void;
@@ -90,6 +93,21 @@ function DraggableCalendarTask({
   const priorityClass = todo.priority
     ? PRIORITY_UI[todo.priority].leftBorderClass
     : undefined;
+  const timelineHref =
+    todo.projectId && todo.projectCode
+      ? `/projects/${todo.projectId}/timeline${todo.dueDate ? `?date=${todo.dueDate}&todoId=${todo.id}` : `?todoId=${todo.id}`}`
+      : null;
+  const dayOffset = todo.projectId
+    ? computeDayOffset(todo.projectDay0Date, todo.dueDate)
+    : null;
+  const compactTooltip = [
+    todo.projectCode ? `[${todo.projectCode}]` : null,
+    dayOffset ? dayOffset.text : null,
+    todo.title,
+    todo.notes ? `· ${todo.notes}` : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   if (compact) {
     return (
@@ -104,7 +122,7 @@ function DraggableCalendarTask({
             onEditTodo(todo);
           }
         }}
-        title={todo.title + (todo.notes ? ` · ${todo.notes}` : "")}
+        title={compactTooltip}
         className={cn(
           "group/pill flex cursor-grab items-center gap-1.5 rounded border border-border bg-surface-2 px-1.5 py-1 transition-colors hover:border-brand active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
           priorityClass,
@@ -129,15 +147,38 @@ function DraggableCalendarTask({
             done={done}
           />
         </span>
-        <TodoRolledIndicator
-          rolledFrom={todo.rolledFrom}
-          dueDate={todo.dueDate}
-          status={todo.status}
-        />
+        {timelineHref ? (
+          <Link
+            href={timelineHref}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            title={
+              dayOffset
+                ? `${todo.projectCode} · ${dayOffset.text}（进入 Timeline）`
+                : `进入 ${todo.projectCode} Timeline`
+            }
+            className="inline-flex shrink-0 items-center rounded bg-brand-muted px-1 py-0.5 font-mono text-[10px] leading-none font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          >
+            {todo.projectCode}
+          </Link>
+        ) : (
+          <TodoRolledIndicator
+            rolledFrom={todo.rolledFrom}
+            dueDate={todo.dueDate}
+            status={todo.status}
+          />
+        )}
         <TodoPriorityBadge priority={todo.priority} />
       </div>
     );
   }
+
+  const showCardMeta = Boolean(
+    timelineHref ||
+      dayOffset ||
+      todo.priority ||
+      (!todo.projectId && todo.rolledFrom && todo.status === "IN_PROGRESS"),
+  );
 
   return (
     <div
@@ -179,14 +220,36 @@ function DraggableCalendarTask({
           />
         </p>
       </div>
-      {todo.priority || (todo.rolledFrom && todo.status === "IN_PROGRESS") ? (
+      {showCardMeta ? (
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-6">
+          {timelineHref ? (
+            <Link
+              href={timelineHref}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              title={
+                todo.projectName
+                  ? `进入 ${todo.projectCode} · ${todo.projectName} Timeline`
+                  : `进入 ${todo.projectCode} Timeline`
+              }
+              className="inline-flex items-center rounded bg-brand-muted px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              {todo.projectCode}
+            </Link>
+          ) : null}
+          {dayOffset ? (
+            <span className="inline-flex items-center rounded border border-border bg-surface-1 px-1 py-0.5 font-mono text-[10px] leading-none font-medium text-muted-foreground">
+              {dayOffset.text}
+            </span>
+          ) : null}
           <TodoPriorityBadge priority={todo.priority} />
-          <TodoRolledIndicator
-            rolledFrom={todo.rolledFrom}
-            dueDate={todo.dueDate}
-            status={todo.status}
-          />
+          {!todo.projectId ? (
+            <TodoRolledIndicator
+              rolledFrom={todo.rolledFrom}
+              dueDate={todo.dueDate}
+              status={todo.status}
+            />
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -236,6 +299,7 @@ function MonthDayCell({
   isInlineOpenHere,
   flashedIds,
   isDragging,
+  allowPastCreate,
   onOpenInlineCreate,
   onCommitInlineCreate,
   onCancelInlineCreate,
@@ -249,6 +313,7 @@ function MonthDayCell({
   isInlineOpenHere: boolean;
   flashedIds: ReadonlySet<string>;
   isDragging: boolean;
+  allowPastCreate: boolean;
   onOpenInlineCreate: (scope: "month", targetDate: string) => void;
   onCommitInlineCreate: (
     dueDate: string | null,
@@ -267,6 +332,7 @@ function MonthDayCell({
 
   const isToday = cell.ymd === todayYmd;
   const isPast = cell.ymd < todayYmd;
+  const canCreateHere = !isPast || allowPastCreate;
   const maxShow = isInlineOpenHere ? 3 : 4;
   const visibleTasks = dayTasks.slice(0, maxShow);
   const overflowCount = dayTasks.length - visibleTasks.length;
@@ -276,7 +342,7 @@ function MonthDayCell({
       ref={setNodeRef}
       data-day-cell={cell.ymd}
       onDoubleClick={(e) => {
-        if (isPast) return;
+        if (!canCreateHere) return;
         const target = e.target as HTMLElement | null;
         if (
           target?.closest?.("[data-todo-card], button, .sd-inline-create")
@@ -322,7 +388,7 @@ function MonthDayCell({
             : cell.dayOfMonth}
         </button>
 
-        {!isPast ? (
+        {canCreateHere ? (
           <button
             type="button"
             data-inline-trigger="true"
@@ -380,6 +446,7 @@ function WeekDayColumn({
   isInlineOpenHere,
   flashedIds,
   isDragging,
+  allowPastCreate,
   onOpenInlineCreate,
   onCommitInlineCreate,
   onCancelInlineCreate,
@@ -394,6 +461,7 @@ function WeekDayColumn({
   isInlineOpenHere: boolean;
   flashedIds: ReadonlySet<string>;
   isDragging: boolean;
+  allowPastCreate: boolean;
   onOpenInlineCreate: (scope: "week", targetDate: string) => void;
   onCommitInlineCreate: (
     dueDate: string | null,
@@ -413,6 +481,7 @@ function WeekDayColumn({
   const [, month, day] = parseYmdParts(ymd);
   const isToday = ymd === todayYmd;
   const isPast = ymd < todayYmd;
+  const canCreateHere = !isPast || allowPastCreate;
 
   return (
     <div
@@ -486,7 +555,7 @@ function WeekDayColumn({
         ) : null}
       </div>
 
-      {!isPast && !isInlineOpenHere ? (
+      {canCreateHere && !isInlineOpenHere ? (
         <div className="border-t border-border p-2">
           <button
             type="button"
@@ -605,6 +674,7 @@ export function TodoCalendarView({
   inlineCreate,
   flashedIds,
   isDragging,
+  allowPastCreate = false,
   onShiftPeriod,
   onGoToToday,
   onSetCalendarMode,
@@ -837,6 +907,7 @@ export function TodoCalendarView({
                       isInlineOpenHere={isInlineOpenHere}
                       flashedIds={flashedIds}
                       isDragging={isDragging}
+                      allowPastCreate={allowPastCreate}
                       onOpenInlineCreate={onOpenInlineCreate}
                       onCommitInlineCreate={onCommitInlineCreate}
                       onCancelInlineCreate={onCancelInlineCreate}
@@ -878,6 +949,7 @@ export function TodoCalendarView({
                     isInlineOpenHere={isInlineOpenHere}
                     flashedIds={flashedIds}
                     isDragging={isDragging}
+                    allowPastCreate={allowPastCreate}
                     onOpenInlineCreate={onOpenInlineCreate}
                     onCommitInlineCreate={onCommitInlineCreate}
                     onCancelInlineCreate={onCancelInlineCreate}

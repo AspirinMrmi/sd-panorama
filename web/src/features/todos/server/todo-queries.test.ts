@@ -23,14 +23,26 @@ type StoredTodo = {
   rolledFrom: string | null;
   completedAt: Date | null;
   sortOrder: number | null;
+  projectId: string | null;
+  timelineRow: number | null;
   createdAt: Date;
   updatedAt: Date;
+};
+
+type StoredProject = {
+  id: string;
+  code: string;
+  name: string;
+  ownerId: string;
+  teamId: string;
+  day0Date: string | null;
 };
 
 type WhereFilter = {
   id?: string | { in: string[] };
   ownerId?: string;
   teamId?: string;
+  projectId?: string | null;
   status?: "IN_PROGRESS" | "COMPLETED";
   rolledFrom?: string | null;
   dueDate?: string | null | { not?: null; lt?: string };
@@ -48,6 +60,9 @@ function matchesWhere(row: StoredTodo, where: WhereFilter): boolean {
     return false;
   }
   if (where.teamId !== undefined && row.teamId !== where.teamId) {
+    return false;
+  }
+  if (where.projectId !== undefined && row.projectId !== where.projectId) {
     return false;
   }
   if (where.status !== undefined && row.status !== where.status) {
@@ -75,15 +90,26 @@ function matchesWhere(row: StoredTodo, where: WhereFilter): boolean {
 const database = vi.hoisted(() => {
   const state = {
     teams: new Map<string, { id: string; timezone: string }>(),
+    projects: new Map<string, StoredProject>(),
     todos: [] as StoredTodo[],
     nextId: 1,
   };
 
-  function selectFields(row: StoredTodo, select?: Record<string, boolean>) {
+  function selectFields(row: StoredTodo, select?: Record<string, unknown>) {
     if (!select) return structuredClone(row);
     const result: Record<string, unknown> = {};
     for (const [key, enabled] of Object.entries(select)) {
-      if (enabled) {
+      if (!enabled) continue;
+      if (key === "project") {
+        const proj = row.projectId ? state.projects.get(row.projectId) : undefined;
+        result.project = proj
+          ? {
+              code: proj.code,
+              name: proj.name,
+              timeline: proj.day0Date ? { day0Date: proj.day0Date } : null,
+            }
+          : null;
+      } else {
         result[key] = row[key as keyof StoredTodo];
       }
     }
@@ -99,7 +125,7 @@ const database = vi.hoisted(() => {
       }: {
         where: WhereFilter;
         orderBy?: Array<{ createdAt?: "asc" | "desc" }>;
-        select?: Record<string, boolean>;
+        select?: Record<string, unknown>;
       }) => {
         const matched = state.todos.filter((row) => matchesWhere(row, where));
         if (orderBy?.some((o) => o.createdAt === "asc")) {
@@ -114,7 +140,7 @@ const database = vi.hoisted(() => {
         select,
       }: {
         where: WhereFilter;
-        select?: Record<string, boolean>;
+        select?: Record<string, unknown>;
       }) => {
         const found = state.todos.find((row) => matchesWhere(row, where));
         return found ? selectFields(found, select) : null;
@@ -128,7 +154,7 @@ const database = vi.hoisted(() => {
         data: Omit<StoredTodo, "id" | "titleRuns" | "createdAt" | "updatedAt"> & {
           titleRuns?: TodoTitleRun[] | null;
         };
-        select?: Record<string, boolean>;
+        select?: Record<string, unknown>;
       }) => {
         const now = new Date("2026-12-06T02:00:00.000Z");
         const created: StoredTodo = {
@@ -150,7 +176,7 @@ const database = vi.hoisted(() => {
       }: {
         where: WhereFilter;
         data: Partial<Omit<StoredTodo, "titleRuns">> & { titleRuns?: unknown };
-        select?: Record<string, boolean>;
+        select?: Record<string, unknown>;
       }) => {
         const index = state.todos.findIndex((row) => matchesWhere(row, where));
         if (index === -1) {
@@ -203,6 +229,25 @@ const database = vi.hoisted(() => {
         return state.teams.get(where.id) ?? null;
       }),
     },
+    project: {
+      findFirst: vi.fn(
+        async ({
+          where,
+        }: {
+          where: { id: string; ownerId: string; teamId: string };
+        }) => {
+          const proj = state.projects.get(where.id);
+          if (
+            !proj ||
+            proj.ownerId !== where.ownerId ||
+            proj.teamId !== where.teamId
+          ) {
+            return null;
+          }
+          return { id: proj.id };
+        },
+      ),
+    },
     todoItem: todoItemOps,
     $transaction: vi.fn(
       async <T>(
@@ -246,6 +291,8 @@ function seedTodo(overrides: Partial<StoredTodo> = {}): StoredTodo {
     rolledFrom: null,
     completedAt: null,
     sortOrder: null,
+    projectId: null,
+    timelineRow: null,
     createdAt: new Date("2026-12-05T08:00:00.000Z"),
     updatedAt: new Date("2026-12-05T08:00:00.000Z"),
     ...overrides,
@@ -258,6 +305,41 @@ describe("todo-queries", () => {
     database.state.teams = new Map([
       ["team-1", { id: "team-1", timezone: "Asia/Shanghai" }],
       ["team-2", { id: "team-2", timezone: "America/New_York" }],
+    ]);
+    database.state.projects = new Map([
+      [
+        "proj-a",
+        {
+          id: "proj-a",
+          code: "SD-2027-018",
+          name: "双抗药效研究",
+          ownerId: "user-a",
+          teamId: "team-1",
+          day0Date: "2026-12-14",
+        },
+      ],
+      [
+        "proj-b",
+        {
+          id: "proj-b",
+          code: "SD-2027-024",
+          name: "他人项目",
+          ownerId: "user-b",
+          teamId: "team-1",
+          day0Date: null,
+        },
+      ],
+      [
+        "proj-team2",
+        {
+          id: "proj-team2",
+          code: "SD-2027-099",
+          name: "跨团队项目",
+          ownerId: "user-a",
+          teamId: "team-2",
+          day0Date: null,
+        },
+      ],
     ]);
     database.state.todos = [];
     database.state.nextId = 1;
@@ -616,6 +698,200 @@ describe("todo-queries", () => {
       );
       expect(plainReplaced.todo.title).toBe("全新纯文本");
       expect(plainReplaced.todo.titleRuns).toBeNull();
+    });
+  });
+
+  describe("project timeline binding rules", () => {
+    it("skips project-bound todos in rolloverUserTodos and does not auto-roll them on reopen", async () => {
+      const now = new Date("2026-12-08T02:00:00.000Z"); // 2026-12-08 Shanghai
+      database.state.todos.push(
+        seedTodo({
+          id: "t-personal-past",
+          dueDate: "2026-12-04",
+          projectId: null,
+        }),
+        seedTodo({
+          id: "t-proj-past",
+          dueDate: "2026-12-04",
+          projectId: "proj-a",
+          timelineRow: 0,
+        }),
+        seedTodo({
+          id: "t-proj-done-past",
+          status: "COMPLETED",
+          completedAt: new Date("2026-12-04T09:00:00.000Z"),
+          dueDate: "2026-12-04",
+          projectId: "proj-a",
+          timelineRow: 1,
+        }),
+      );
+
+      const moved = await rolloverUserTodos(actorA, "2026-12-08");
+      expect(moved).toBe(1);
+      expect(
+        database.state.todos.find((t) => t.id === "t-personal-past")?.dueDate,
+      ).toBe("2026-12-08");
+      expect(
+        database.state.todos.find((t) => t.id === "t-proj-past"),
+      ).toMatchObject({
+        dueDate: "2026-12-04",
+        rolledFrom: null,
+      });
+
+      const reopened = await updateTodo(
+        actorA,
+        { id: "t-proj-done-past", status: "IN_PROGRESS" },
+        now,
+      );
+      expect(reopened.autoRolledTo).toBeNull();
+      expect(reopened.todo).toMatchObject({
+        dueDate: "2026-12-04",
+        rolledFrom: null,
+        status: "IN_PROGRESS",
+        timelineRow: 1,
+      });
+    });
+
+    it("enforces project owner and team validation and allows past dates only for project todos", async () => {
+      const now = new Date("2026-12-08T02:00:00.000Z");
+
+      // Non-owned, cross-team, and missing project all reject with PROJECT_NOT_FOUND
+      await expect(
+        createTodo(
+          actorA,
+          { title: "越权绑定", dueDate: "2026-12-08", projectId: "proj-b" },
+          now,
+        ),
+      ).rejects.toMatchObject({ code: "PROJECT_NOT_FOUND" });
+      await expect(
+        createTodo(
+          actorA,
+          { title: "跨团队绑定", dueDate: "2026-12-08", projectId: "proj-team2" },
+          now,
+        ),
+      ).rejects.toMatchObject({ code: "PROJECT_NOT_FOUND" });
+      await expect(
+        createTodo(
+          actorA,
+          { title: "不存在项目", dueDate: "2026-12-08", projectId: "missing" },
+          now,
+        ),
+      ).rejects.toMatchObject({ code: "PROJECT_NOT_FOUND" });
+
+      // Past date is allowed for owned project todo and enriches project metadata
+      const created = await createTodo(
+        actorA,
+        { title: "历史实验日检疫", dueDate: "2026-12-02", projectId: "proj-a" },
+        now,
+      );
+      expect(created).toMatchObject({
+        dueDate: "2026-12-02",
+        projectId: "proj-a",
+        projectCode: "SD-2027-018",
+        projectName: "双抗药效研究",
+        projectDay0Date: "2026-12-14",
+        timelineRow: 0,
+      });
+
+      // Moving an existing bound todo to an earlier past date is also allowed
+      const moved = await updateTodo(
+        actorA,
+        { id: created.id, dueDate: "2026-12-01" },
+        now,
+      );
+      expect(moved.todo.dueDate).toBe("2026-12-01");
+
+      // Personal todo still rejects past date
+      const personal = await createTodo(
+        actorA,
+        { title: "个人任务", dueDate: "2026-12-08" },
+        now,
+      );
+      await expect(
+        updateTodo(actorA, { id: personal.id, dueDate: "2026-12-01" }, now),
+      ).rejects.toMatchObject({ code: "PAST_DATE_NOT_ALLOWED" });
+      await expect(
+        updateTodo(actorA, { id: personal.id, projectId: "proj-b" }, now),
+      ).rejects.toMatchObject({ code: "PROJECT_NOT_FOUND" });
+    });
+
+    it("auto-assigns first free timelineRow 0..9 (or null when full), respects explicit row, and clears row on unbind", async () => {
+      const now = new Date("2026-12-08T02:00:00.000Z");
+
+      // Explicit row 1 occupied first -> auto-assign picks 0, then 2
+      const r1 = await createTodo(
+        actorA,
+        {
+          title: "指定第2行",
+          dueDate: "2026-12-10",
+          projectId: "proj-a",
+          timelineRow: 1,
+        },
+        now,
+      );
+      expect(r1.timelineRow).toBe(1);
+
+      const r0 = await createTodo(
+        actorA,
+        { title: "自动第1行", dueDate: "2026-12-10", projectId: "proj-a" },
+        now,
+      );
+      expect(r0.timelineRow).toBe(0);
+
+      const r2 = await createTodo(
+        actorA,
+        { title: "自动第3行", dueDate: "2026-12-10", projectId: "proj-a" },
+        now,
+      );
+      expect(r2.timelineRow).toBe(2);
+
+      // Fill rows 3..9 so all 10 slots are taken
+      for (let row = 3; row < 10; row++) {
+        const created = await createTodo(
+          actorA,
+          { title: `占行 ${row}`, dueDate: "2026-12-10", projectId: "proj-a" },
+          now,
+        );
+        expect(created.timelineRow).toBe(row);
+      }
+
+      const overflow = await createTodo(
+        actorA,
+        { title: "溢出第11条", dueDate: "2026-12-10", projectId: "proj-a" },
+        now,
+      );
+      expect(overflow.timelineRow).toBeNull();
+
+      // Unbinding clears timelineRow to null
+      const unbound = await updateTodo(
+        actorA,
+        { id: r1.id, projectId: null },
+        now,
+      );
+      expect(unbound.todo).toMatchObject({
+        projectId: null,
+        projectCode: null,
+        projectName: null,
+        projectDay0Date: null,
+        timelineRow: null,
+      });
+
+      // Re-binding a personal todo reuses the now-free row 1
+      const rebound = await updateTodo(
+        actorA,
+        { id: unbound.todo.id, projectId: "proj-a" },
+        now,
+      );
+      expect(rebound.todo.timelineRow).toBe(1);
+
+      // Editing title alone preserves existing absolute dueDate and timelineRow
+      const renamed = await updateTodo(
+        actorA,
+        { id: rebound.todo.id, title: "重命名" },
+        now,
+      );
+      expect(renamed.todo.dueDate).toBe("2026-12-10");
+      expect(renamed.todo.timelineRow).toBe(1);
     });
   });
 });

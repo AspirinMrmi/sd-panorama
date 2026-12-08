@@ -1,4 +1,5 @@
-import { CheckCircle2 } from "lucide-react";
+import Link from "next/link";
+import { CalendarRange, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ProjectTimelineView } from "@/features/projects/server/project-queries";
 import { ProjectDrawer } from "@/features/projects/components/project-drawer";
@@ -41,7 +42,7 @@ export function ProjectCell({
   return (
     <div
       data-testid={`project-cell-${project.id}`}
-      className="h-36 border-b border-border px-4 py-4"
+      className="h-40 border-b border-border px-4 py-3"
     >
       <ProjectDrawer
         project={project}
@@ -50,6 +51,16 @@ export function ProjectCell({
         canDelete={canDelete}
         onProjectChanged={onProjectChanged}
       />
+      <div className="mt-1">
+        <Link
+          href={`/projects/${project.id}/timeline`}
+          title={`打开 ${project.code} Timeline 日历`}
+          className="inline-flex items-center gap-1 rounded-xs text-[11px] font-medium leading-4 text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          <CalendarRange className="size-3" aria-hidden="true" />
+          Timeline
+        </Link>
+      </div>
       <p className="mt-1 truncate text-[11px] leading-4 text-muted-foreground">
         客户：{project.customer}
       </p>
@@ -101,15 +112,15 @@ export function ProjectRow({
   const progressWidth = Math.max(completedNodeCount - 1, 0) * 160;
 
   return (
-    <div className="relative flex h-36 min-w-max border-b border-border bg-surface-2">
+    <div className="relative flex h-40 min-w-max items-center border-b border-border bg-surface-2">
       {project.nodes.length > 1 && (
         <>
           <span
-            className="absolute left-20 top-[76px] h-0.5 bg-border"
+            className="absolute left-20 top-[84px] h-0.5 bg-border"
             style={{ width: Math.max(project.nodes.length - 1, 0) * 160 }}
           />
           <span
-            className="absolute left-20 top-[76px] h-0.5 bg-emerald-500"
+            className="absolute left-20 top-[84px] h-0.5 bg-emerald-500"
             style={{ width: progressWidth }}
           />
         </>

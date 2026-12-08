@@ -43,6 +43,11 @@ const sampleTodo: TodoView = {
   rolledFrom: null,
   completedAt: null,
   sortOrder: null,
+  projectId: null,
+  projectCode: null,
+  projectName: null,
+  projectDay0Date: null,
+  timelineRow: null,
   createdAt: "2026-12-06T01:00:00.000Z",
 };
 
@@ -190,8 +195,12 @@ describe("todo-actions", () => {
       data: undefined,
     });
     expect(deleteTodo).toHaveBeenCalledWith(actor, "todo-1");
-    expect(revalidatePath).toHaveBeenCalledTimes(4);
+    expect(revalidatePath).toHaveBeenCalledTimes(5);
     expect(revalidatePath).toHaveBeenCalledWith("/todos");
+    expect(revalidatePath).toHaveBeenCalledWith(
+      "/projects/[id]/timeline",
+      "page",
+    );
   });
 
   it("maps TodoQueryError codes and unexpected errors cleanly", async () => {
@@ -213,6 +222,17 @@ describe("todo-actions", () => {
       ok: false,
       code: "TODO_NOT_FOUND",
       message: "待办事项不存在或已被删除",
+    });
+
+    vi.mocked(createTodo).mockRejectedValueOnce(
+      new TodoQueryError("PROJECT_NOT_FOUND"),
+    );
+    await expect(
+      createTodoAction({ title: "绑定失败", projectId: "proj-other" }),
+    ).resolves.toEqual({
+      ok: false,
+      code: "PROJECT_NOT_FOUND",
+      message: "关联项目不存在或无权绑定",
     });
 
     vi.mocked(updateTodo).mockRejectedValueOnce(new Error("connection lost"));
@@ -328,5 +348,52 @@ describe("todo-actions", () => {
       code: "VALIDATION",
       message: "待办内容不超过 80 个字",
     });
+  });
+
+  it("forwards projectId/timelineRow and revalidates project timeline path for bound todos", async () => {
+    const boundTodo: TodoView = {
+      ...sampleTodo,
+      projectId: "proj-1",
+      projectCode: "SD-2027-018",
+      projectName: "双抗研究",
+      projectDay0Date: "2026-12-14",
+      timelineRow: 2,
+    };
+    vi.mocked(createTodo).mockResolvedValueOnce(boundTodo);
+    vi.mocked(updateTodo).mockResolvedValueOnce({
+      todo: boundTodo,
+      autoRolledTo: null,
+    });
+
+    await expect(
+      createTodoAction({
+        title: "首次给药",
+        dueDate: "2026-12-14",
+        projectId: "proj-1",
+        timelineRow: 2,
+      }),
+    ).resolves.toEqual({ ok: true, data: boundTodo });
+    expect(createTodo).toHaveBeenCalledWith(actor, {
+      title: "首次给药",
+      dueDate: "2026-12-14",
+      projectId: "proj-1",
+      timelineRow: 2,
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/todos");
+    expect(revalidatePath).toHaveBeenCalledWith("/projects/proj-1/timeline");
+
+    vi.mocked(revalidatePath).mockClear();
+    await expect(
+      toggleTodoStatusAction({ id: "todo-1", status: "COMPLETED" }),
+    ).resolves.toEqual({
+      ok: true,
+      data: { todo: boundTodo, autoRolledTo: null },
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/todos");
+    expect(revalidatePath).toHaveBeenCalledWith("/projects/proj-1/timeline");
+
+    await expect(
+      createTodoAction({ title: "无效行号", timelineRow: 10 }),
+    ).resolves.toMatchObject({ ok: false, code: "VALIDATION" });
   });
 });

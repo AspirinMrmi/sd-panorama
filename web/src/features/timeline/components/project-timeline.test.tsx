@@ -158,6 +158,33 @@ describe("ProjectTimeline", () => {
     expect(screen.getByText("项目接收")).toBeInTheDocument();
   });
 
+  it("renders a Timeline link directly below each project name above customer metadata", () => {
+    render(<ProjectTimeline actorId="member-1" projects={[projectA, projectB]} />);
+
+    const cellA = screen.getByTestId("project-cell-project-a");
+    const nameBtn = within(cellA).getByRole("button", {
+      name: "打开项目详情：BCT-26071 抗体项目",
+    });
+    const timelineLinkA = within(cellA).getByRole("link", { name: "Timeline" });
+    const customerText = within(cellA).getByText("客户：启明生物");
+
+    expect(timelineLinkA).toHaveAttribute("href", "/projects/project-a/timeline");
+    expect(
+      nameBtn.compareDocumentPosition(timelineLinkA) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      timelineLinkA.compareDocumentPosition(customerText) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    const cellB = screen.getByTestId("project-cell-project-b");
+    expect(within(cellB).getByRole("link", { name: "Timeline" })).toHaveAttribute(
+      "href",
+      "/projects/project-b/timeline",
+    );
+  });
+
   it("opens the integrated project drawer from the real project name", async () => {
     const user = userEvent.setup();
     render(
@@ -205,7 +232,7 @@ describe("ProjectTimeline", () => {
       "min-w-[1180px]",
       "grid-cols-[240px_minmax(960px,1fr)]",
     );
-    expect(screen.getByTestId("project-cell-project-a")).toHaveClass("h-36");
+    expect(screen.getByTestId("project-cell-project-a")).toHaveClass("h-40");
     expect(screen.getByTestId("timeline-node-node-a-1")).toHaveClass(
       "w-40",
       "shrink-0",

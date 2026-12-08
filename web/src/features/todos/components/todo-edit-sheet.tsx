@@ -7,6 +7,13 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -17,6 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   formatMonthDayCn,
   type TodoPriority,
+  type TodoProjectOption,
   type TodoTitleRun,
   type TodoView,
 } from "@/features/todos/todo-domain";
@@ -50,11 +58,13 @@ type TodoEditPatch = {
   dueDate: string | null;
   priority: TodoPriority | null;
   notes: string | null;
+  projectId: string | null;
 };
 
 type TodoEditSheetProps = {
   todo: TodoView | null;
   todayYmd: string;
+  projectOptions?: TodoProjectOption[];
   saving?: boolean;
   onClose: () => void;
   onToggleStatus: (todo: TodoView) => void;
@@ -65,6 +75,7 @@ type TodoEditSheetProps = {
 function TodoEditSheetBody({
   todo,
   todayYmd,
+  projectOptions,
   saving,
   onClose,
   onToggleStatus,
@@ -73,6 +84,7 @@ function TodoEditSheetBody({
 }: {
   todo: TodoView;
   todayYmd: string;
+  projectOptions: TodoProjectOption[];
   saving: boolean;
   onClose: () => void;
   onToggleStatus: (todo: TodoView) => void;
@@ -93,11 +105,29 @@ function TodoEditSheetBody({
   const [priority, setPriority] = useState<TodoPriority | "">(
     todo.priority ?? "",
   );
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(
+    todo.projectId ?? "NONE",
+  );
   const [notes, setNotes] = useState(todo.notes ?? "");
 
   const dueDate =
     editedDueDate !== undefined ? editedDueDate : (todo.dueDate ?? "");
   const done = todo.status === "COMPLETED";
+  const resolvedProjectId =
+    selectedProjectId === "NONE" ? null : selectedProjectId;
+  const isProjectBound = resolvedProjectId !== null;
+  const mergedProjectOptions: TodoProjectOption[] =
+    todo.projectId && !projectOptions.some((p) => p.id === todo.projectId)
+      ? [
+          {
+            id: todo.projectId,
+            code: todo.projectCode ?? todo.projectId,
+            name: todo.projectName ?? "当前项目",
+            day0Date: todo.projectDay0Date,
+          },
+          ...projectOptions,
+        ]
+      : projectOptions;
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -111,7 +141,12 @@ function TodoEditSheetBody({
       return;
     }
     const nextDue = dueDate || null;
-    if (nextDue && todo.status === "IN_PROGRESS" && nextDue < todayYmd) {
+    if (
+      nextDue &&
+      todo.status === "IN_PROGRESS" &&
+      !isProjectBound &&
+      nextDue < todayYmd
+    ) {
       toast.info("未完成任务不能排到今天之前");
       return;
     }
@@ -121,6 +156,7 @@ function TodoEditSheetBody({
       dueDate: nextDue,
       priority: priority || null,
       notes: notes.trim() || null,
+      projectId: resolvedProjectId,
     });
   }
 
@@ -173,6 +209,43 @@ function TodoEditSheetBody({
         </div>
 
         <div className="space-y-1.5">
+          <label
+            id="todo-edit-project-label"
+            htmlFor="todo-edit-project"
+            className="block text-xs font-medium text-muted-foreground"
+          >
+            所属项目（可选）
+          </label>
+          <Select
+            value={selectedProjectId}
+            onValueChange={setSelectedProjectId}
+            disabled={saving}
+          >
+            <SelectTrigger
+              type="button"
+              id="todo-edit-project"
+              aria-labelledby="todo-edit-project-label"
+              className="h-8 w-full rounded-md bg-surface-2 px-2.5 text-xs"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="NONE">不绑定（个人待办）</SelectItem>
+              {mergedProjectOptions.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.code} · {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {isProjectBound ? (
+            <p className="text-xs text-muted-foreground">
+              已绑定项目排期，过 0 点不会自动顺延
+            </p>
+          ) : null}
+        </div>
+
+        <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <label
               htmlFor="todo-edit-due-date"
@@ -191,12 +264,18 @@ function TodoEditSheetBody({
           <Input
             id="todo-edit-due-date"
             type="date"
-            min={todo.status === "IN_PROGRESS" ? todayYmd : undefined}
+            min={
+              todo.status === "IN_PROGRESS" && !isProjectBound
+                ? todayYmd
+                : undefined
+            }
             value={dueDate}
             onChange={(e) => setEditedDueDate(e.target.value)}
             className="h-8 rounded-md bg-surface-2 px-2.5 font-mono text-xs"
           />
-          {todo.rolledFrom && todo.status === "IN_PROGRESS" ? (
+          {!isProjectBound &&
+          todo.rolledFrom &&
+          todo.status === "IN_PROGRESS" ? (
             <p className="text-xs text-muted-foreground">
               原定 {formatMonthDayCn(todo.rolledFrom)} 未完成，过 0 点已顺延
             </p>
@@ -297,6 +376,7 @@ function TodoEditSheetBody({
 export function TodoEditSheet({
   todo,
   todayYmd,
+  projectOptions = [],
   saving = false,
   onClose,
   onToggleStatus,
@@ -319,6 +399,7 @@ export function TodoEditSheet({
             key={todo.id}
             todo={todo}
             todayYmd={todayYmd}
+            projectOptions={projectOptions}
             saving={saving}
             onClose={onClose}
             onToggleStatus={onToggleStatus}
