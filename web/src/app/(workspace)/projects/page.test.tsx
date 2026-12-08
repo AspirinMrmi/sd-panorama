@@ -105,3 +105,165 @@ it("forwards only the personal exception URL filter and renders overview counts"
     "page",
   );
 });
+
+describe("我的项目搜索", () => {
+  const actor = { id: "member-1", role: "MEMBER" as const, teamId: "team-1" };
+
+  function makeProject(
+    overrides: Partial<{
+      id: string;
+      code: string;
+      name: string;
+      customer: string;
+    }> = {},
+  ) {
+    return {
+      id: "project-1",
+      code: "SD-001",
+      name: "抗体项目",
+      customer: "启明生物",
+      description: "",
+      owner: { id: "member-1", name: "林悦" },
+      version: 1,
+      updatedAt: "2026-07-22T02:24:00.000Z",
+      nodes: [],
+      ...overrides,
+    };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(requireUser).mockResolvedValue(actor);
+    vi.mocked(listTeamTemplateOptions).mockResolvedValue([]);
+    vi.mocked(listTeamMemberOptions).mockResolvedValue([
+      { id: "member-1", name: "林悦" },
+    ]);
+  });
+
+  it("filters projects by trimmed case-insensitive project code while keeping overview total intact", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listOwnedActiveProjectOverview).mockResolvedValue({
+      projectCount: 2,
+      blockedCount: 1,
+      overdueCount: 0,
+      projects: [
+        makeProject({ id: "project-1", code: "SD-26071", name: "抗体项目" }),
+        makeProject({
+          id: "project-2",
+          code: "BCT-26088",
+          name: "蛋白纯化",
+          customer: "华成制药",
+        }),
+      ],
+    });
+
+    render(await ProjectsPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText("共 2 个项目")).toBeVisible();
+
+    const searchInput = screen.getByRole("searchbox", { name: "搜索项目" });
+    await user.type(searchInput, "  bct-26  ");
+
+    expect(screen.getByText("共 1 个项目")).toBeVisible();
+    expect(screen.getByText("在行项目 2")).toBeVisible();
+    expect(screen.getByTestId("project-cell-project-2")).toBeVisible();
+    expect(
+      screen.queryByTestId("project-cell-project-1"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("places project code matches before name or customer matches", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listOwnedActiveProjectOverview).mockResolvedValue({
+      projectCount: 2,
+      blockedCount: 0,
+      overdueCount: 0,
+      projects: [
+        makeProject({
+          id: "project-name-only",
+          code: "BCT-26001",
+          name: "SD 大鼠实验",
+        }),
+        makeProject({
+          id: "project-code-match",
+          code: "SD-002",
+          name: "蛋白表达",
+        }),
+      ],
+    });
+
+    render(await ProjectsPage({ searchParams: Promise.resolve({}) }));
+    expect(
+      screen
+        .getAllByTestId(/^project-cell-/)
+        .map((node) => node.getAttribute("data-testid")),
+    ).toEqual([
+      "project-cell-project-name-only",
+      "project-cell-project-code-match",
+    ]);
+
+    await user.type(screen.getByRole("searchbox", { name: "搜索项目" }), "sd");
+
+    expect(
+      screen
+        .getAllByTestId(/^project-cell-/)
+        .map((node) => node.getAttribute("data-testid")),
+    ).toEqual([
+      "project-cell-project-code-match",
+      "project-cell-project-name-only",
+    ]);
+  });
+
+  it("restores all projects when clicking the input clear button", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listOwnedActiveProjectOverview).mockResolvedValue({
+      projectCount: 2,
+      blockedCount: 0,
+      overdueCount: 0,
+      projects: [
+        makeProject({ id: "project-1", code: "SD-001", name: "抗体项目" }),
+        makeProject({ id: "project-2", code: "BCT-002", name: "蛋白项目" }),
+      ],
+    });
+
+    render(await ProjectsPage({ searchParams: Promise.resolve({}) }));
+    const searchInput = screen.getByRole("searchbox", { name: "搜索项目" });
+    await user.type(searchInput, "bct");
+
+    expect(screen.getByText("共 1 个项目")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "清空搜索" }));
+
+    expect(searchInput).toHaveValue("");
+    expect(screen.getByText("共 2 个项目")).toBeVisible();
+    expect(screen.getByTestId("project-cell-project-1")).toBeVisible();
+    expect(screen.getByTestId("project-cell-project-2")).toBeVisible();
+  });
+
+  it("renders search empty state and clears query via empty-state action", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listOwnedActiveProjectOverview).mockResolvedValue({
+      projectCount: 2,
+      blockedCount: 0,
+      overdueCount: 0,
+      projects: [
+        makeProject({ id: "project-1", code: "SD-001", name: "抗体项目" }),
+        makeProject({ id: "project-2", code: "BCT-002", name: "蛋白项目" }),
+      ],
+    });
+
+    render(await ProjectsPage({ searchParams: Promise.resolve({}) }));
+    const searchInput = screen.getByRole("searchbox", { name: "搜索项目" });
+    await user.type(searchInput, "NO-SUCH-CODE");
+
+    expect(screen.getByText("共 0 个项目")).toBeVisible();
+    expect(screen.getByText("未找到匹配的项目")).toBeVisible();
+
+    const clearButtons = screen.getAllByRole("button", { name: "清空搜索" });
+    expect(clearButtons).toHaveLength(2);
+    await user.click(clearButtons[1]);
+
+    expect(searchInput).toHaveValue("");
+    expect(screen.getByText("共 2 个项目")).toBeVisible();
+    expect(screen.getByTestId("project-cell-project-1")).toBeVisible();
+    expect(screen.getByTestId("project-cell-project-2")).toBeVisible();
+  });
+});
