@@ -2,6 +2,14 @@
 
 所有重要更新都会自动记录在本文件中（由 `release-please` 基于合并到 `main` 的提交自动维护，版本号遵循语义化版本规范）。
 
+## [0.7.1](https://github.com/AspirinMrmi/sd-panorama/compare/v0.7.0...v0.7.1) (2026-12-09)
+
+
+### 🐛 问题修复
+
+* **timeline:** align anchor date with actual weekday column ([724e90f](https://github.com/AspirinMrmi/sd-panorama/commit/724e90f76b9b3fe09dde2ee8b1f8e45da6dc5cbe))
+* **timeline:** 修复起始日期未按真实星期对齐日历列的问题 ([4b51c73](https://github.com/AspirinMrmi/sd-panorama/commit/4b51c7383b56dfd7813e5d35782bf35c58a8635c))
+
 ## [0.7.0](https://github.com/AspirinMrmi/sd-panorama/compare/v0.6.0...v0.7.0) (2026-12-09)
 
 
