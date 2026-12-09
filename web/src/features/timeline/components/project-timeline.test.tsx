@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   updateNodeAction,
@@ -8,7 +8,13 @@ import { completeProjectAction } from "@/features/projects/complete-actions";
 import { redirectToLogin } from "@/features/auth/client/redirect-to-login";
 import { reorderProjectNodesAction } from "@/features/projects/manage-actions";
 import type { ProjectTimelineView } from "@/features/projects/server/project-queries";
-import { ProjectTimeline } from "./project-timeline";
+import {
+  DEFAULT_PROJECT_COLUMN_WIDTH,
+  MAX_PROJECT_COLUMN_WIDTH,
+  MIN_PROJECT_COLUMN_WIDTH,
+  PROJECT_COLUMN_WIDTH_STORAGE_KEY,
+  ProjectTimeline,
+} from "./project-timeline";
 
 vi.mock("@/features/timeline/actions", async (importOriginal) => {
   const actual = await importOriginal<
@@ -144,6 +150,7 @@ const projectB: ProjectTimelineView = {
 describe("ProjectTimeline", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
   });
 
   it("renders the complete node chain for every active project", () => {
@@ -228,10 +235,9 @@ describe("ProjectTimeline", () => {
   it("uses the stable desktop panorama dimensions", () => {
     render(<ProjectTimeline actorId="member-1" projects={[projectA]} />);
 
-    expect(screen.getByTestId("project-timeline-grid")).toHaveClass(
-      "min-w-[1180px]",
-      "grid-cols-[240px_minmax(960px,1fr)]",
-    );
+    expect(screen.getByTestId("project-timeline-grid")).toHaveStyle({
+      gridTemplateColumns: "240px minmax(0, 1fr)",
+    });
     expect(screen.getByTestId("project-cell-project-a")).toHaveClass("h-40");
     expect(screen.getByTestId("timeline-node-node-a-1")).toHaveClass(
       "w-40",
@@ -658,5 +664,97 @@ describe("ProjectTimeline", () => {
 
     await waitFor(() => expect(redirectToLogin).toHaveBeenCalledOnce());
     expect(screen.queryByText("登录状态已失效，请重新登录")).not.toBeInTheDocument();
+  });
+
+  it("resizes the project column on pointer drag, clamps to bounds, persists width, and restores body styles", () => {
+    document.body.style.userSelect = "text";
+    document.body.style.cursor = "auto";
+    render(<ProjectTimeline actorId="member-1" projects={[projectA]} />);
+
+    const separator = screen.getByRole("separator", { name: "调整项目列宽度" });
+    const grid = screen.getByTestId("project-timeline-grid");
+
+    fireEvent.pointerDown(separator, { clientX: 240, button: 0 });
+    expect(document.body.style.userSelect).toBe("none");
+    expect(document.body.style.cursor).toBe("col-resize");
+
+    fireEvent.pointerMove(window, { clientX: 360 });
+    expect(grid).toHaveStyle({ gridTemplateColumns: "360px minmax(0, 1fr)" });
+    expect(separator).toHaveAttribute("aria-valuenow", "360");
+
+    fireEvent.pointerMove(window, { clientX: 900 });
+    expect(grid).toHaveStyle({
+      gridTemplateColumns: `${MAX_PROJECT_COLUMN_WIDTH}px minmax(0, 1fr)`,
+    });
+
+    fireEvent.pointerMove(window, { clientX: -100 });
+    expect(grid).toHaveStyle({
+      gridTemplateColumns: `${MIN_PROJECT_COLUMN_WIDTH}px minmax(0, 1fr)`,
+    });
+
+    fireEvent.pointerMove(window, { clientX: 320 });
+    fireEvent.pointerUp(window);
+
+    expect(grid).toHaveStyle({ gridTemplateColumns: "320px minmax(0, 1fr)" });
+    expect(
+      window.localStorage.getItem(PROJECT_COLUMN_WIDTH_STORAGE_KEY),
+    ).toBe("320");
+    expect(document.body.style.userSelect).toBe("text");
+    expect(document.body.style.cursor).toBe("auto");
+  });
+
+  it("resets the project column width to default on double-click", () => {
+    window.localStorage.setItem(PROJECT_COLUMN_WIDTH_STORAGE_KEY, "380");
+    render(<ProjectTimeline actorId="member-1" projects={[projectA]} />);
+
+    const separator = screen.getByRole("separator", { name: "调整项目列宽度" });
+    const grid = screen.getByTestId("project-timeline-grid");
+    expect(grid).toHaveStyle({ gridTemplateColumns: "380px minmax(0, 1fr)" });
+
+    fireEvent.doubleClick(separator);
+    expect(grid).toHaveStyle({
+      gridTemplateColumns: `${DEFAULT_PROJECT_COLUMN_WIDTH}px minmax(0, 1fr)`,
+    });
+    expect(
+      window.localStorage.getItem(PROJECT_COLUMN_WIDTH_STORAGE_KEY),
+    ).toBe(String(DEFAULT_PROJECT_COLUMN_WIDTH));
+  });
+
+  it("adjusts project column width via keyboard navigation", async () => {
+    const user = userEvent.setup();
+    render(<ProjectTimeline actorId="member-1" projects={[projectA]} />);
+
+    const separator = screen.getByRole("separator", { name: "调整项目列宽度" });
+    separator.focus();
+
+    await user.keyboard("{ArrowRight}");
+    expect(separator).toHaveAttribute("aria-valuenow", "256");
+
+    await user.keyboard("{ArrowLeft}");
+    expect(separator).toHaveAttribute("aria-valuenow", "240");
+
+    await user.keyboard("{End}");
+    expect(separator).toHaveAttribute(
+      "aria-valuenow",
+      String(MAX_PROJECT_COLUMN_WIDTH),
+    );
+
+    await user.keyboard("{Home}");
+    expect(separator).toHaveAttribute(
+      "aria-valuenow",
+      String(MIN_PROJECT_COLUMN_WIDTH),
+    );
+  });
+
+  it("clamps out-of-range persisted column width from localStorage on mount", () => {
+    window.localStorage.setItem(PROJECT_COLUMN_WIDTH_STORAGE_KEY, "999");
+    render(<ProjectTimeline actorId="member-1" projects={[projectA]} />);
+
+    expect(screen.getByTestId("project-timeline-grid")).toHaveStyle({
+      gridTemplateColumns: `${MAX_PROJECT_COLUMN_WIDTH}px minmax(0, 1fr)`,
+    });
+    expect(
+      screen.getByRole("separator", { name: "调整项目列宽度" }),
+    ).toHaveAttribute("aria-valuenow", String(MAX_PROJECT_COLUMN_WIDTH));
   });
 });

@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { requireUser } from "@/lib/authorization";
 import WorkspaceLayout from "./layout";
 
@@ -28,6 +29,7 @@ function actor(role: "MEMBER" | "SUPERVISOR" | "ADMIN") {
 describe("WorkspaceLayout team navigation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     headersMock.mockResolvedValue(
       new Headers({
         "x-workspace-callback-url": "/projects?exception=overdue",
@@ -138,4 +140,60 @@ describe("WorkspaceLayout team navigation", () => {
       expect(navLinks.indexOf("/todos")).toBe(navLinks.indexOf("/projects") + 1);
     },
   );
+
+  it("toggles sidebar collapse/expand with localStorage persistence while preserving navigation accessibility", async () => {
+    const user = userEvent.setup();
+    vi.mocked(requireUser).mockResolvedValue(actor("MEMBER"));
+
+    render(await WorkspaceLayout({ children: <div>内容</div> }));
+
+    const sidebar = screen.getByTestId("workspace-sidebar");
+    expect(sidebar).toHaveAttribute("data-collapsed", "false");
+    expect(sidebar).toHaveClass("w-60");
+    expect(screen.getByText("SD 项目工作台")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "收起侧边栏" }));
+
+    expect(sidebar).toHaveAttribute("data-collapsed", "true");
+    expect(sidebar).toHaveClass("w-16");
+    expect(
+      window.localStorage.getItem("sd-panorama.workspace.sidebar-collapsed"),
+    ).toBe("1");
+    expect(screen.queryByText("SD 项目工作台")).not.toBeInTheDocument();
+
+    const primaryNav = screen.getByRole("navigation", {
+      name: "SD 项目工作台",
+    });
+    expect(
+      within(primaryNav).getByRole("link", { name: "我的项目" }),
+    ).toHaveAttribute("href", "/projects");
+    expect(
+      within(primaryNav).getByRole("link", { name: "待办清单" }),
+    ).toHaveAttribute("href", "/todos");
+    expect(screen.getByRole("button", { name: "账户菜单" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "切换主题" })).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "展开侧边栏" }));
+
+    expect(sidebar).toHaveAttribute("data-collapsed", "false");
+    expect(sidebar).toHaveClass("w-60");
+    expect(
+      window.localStorage.getItem("sd-panorama.workspace.sidebar-collapsed"),
+    ).toBe("0");
+    expect(screen.getByText("SD 项目工作台")).toBeVisible();
+  });
+
+  it("restores collapsed sidebar preference from localStorage on initial render", async () => {
+    window.localStorage.setItem("sd-panorama.workspace.sidebar-collapsed", "1");
+    vi.mocked(requireUser).mockResolvedValue(actor("SUPERVISOR"));
+
+    render(await WorkspaceLayout({ children: <div>内容</div> }));
+
+    const sidebar = screen.getByTestId("workspace-sidebar");
+    expect(sidebar).toHaveAttribute("data-collapsed", "true");
+    expect(sidebar).toHaveClass("w-16");
+    expect(
+      screen.getByRole("button", { name: "展开侧边栏" }),
+    ).toBeVisible();
+  });
 });
