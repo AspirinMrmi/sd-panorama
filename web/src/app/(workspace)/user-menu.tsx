@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 
 const roleLabels: Record<Role, string> = {
   MEMBER: "SD 成员",
@@ -22,9 +23,11 @@ const roleLabels: Record<Role, string> = {
 export function UserMenu({
   name,
   role,
+  collapsed = false,
 }: {
   name?: string | null;
   role: Role;
+  collapsed?: boolean;
 }) {
   const displayName = name ?? "当前用户";
   const initial = name?.slice(0, 1) ?? "我";
@@ -38,26 +41,33 @@ export function UserMenu({
   }
 
   return (
-    <div className="shrink-0 border-t border-border p-3">
+    <div className={cn("shrink-0 border-t border-border", collapsed ? "p-2" : "p-3")}>
       <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
             aria-label="账户菜单"
             aria-expanded={open}
-            className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-brand"
+            title={collapsed ? displayName : undefined}
+            className={
+              collapsed
+                ? "mx-auto flex size-9 items-center justify-center rounded-md outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-brand"
+                : "flex w-full items-center gap-2 rounded-md px-2 py-2 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-brand"
+            }
           >
             <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-muted text-[11px] font-bold text-brand">
               {initial}
             </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13px] font-medium text-foreground">
-                {displayName}
+            {!collapsed ? (
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium text-foreground">
+                  {displayName}
+                </span>
+                <span className="block truncate text-[11px] text-muted-foreground">
+                  {roleLabels[role]}
+                </span>
               </span>
-              <span className="block truncate text-[11px] text-muted-foreground">
-                {roleLabels[role]}
-              </span>
-            </span>
+            ) : null}
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent

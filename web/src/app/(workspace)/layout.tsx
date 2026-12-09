@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Role } from "@/generated/prisma/enums";
@@ -11,13 +10,10 @@ import {
   isAuthenticationError,
   requireUser,
 } from "@/lib/authorization";
-import { WorkspaceNavigation } from "./workspace-navigation";
-import { UserMenu } from "./user-menu";
-import { ThemeToggle } from "@/components/theme-toggle";
+import type { WorkspaceNavigationItem } from "./workspace-navigation";
+import { WorkspaceSidebar } from "./workspace-sidebar";
 
-type NavigationItem = {
-  label: string;
-  href: string;
+type NavigationItem = WorkspaceNavigationItem & {
   roles?: Role[];
 };
 
@@ -51,40 +47,21 @@ export default async function WorkspaceLayout({
     throw error;
   }
 
-  const visibleWorkspaceNav = workspaceNav.filter(
-    (item) => !item.roles || item.roles.includes(actor.role),
-  );
-  const visibleToolNav = toolNav.filter(
-    (item) => !item.roles || item.roles.includes(actor.role),
-  );
+  const visibleWorkspaceNav = workspaceNav
+    .filter((item) => !item.roles || item.roles.includes(actor.role))
+    .map(({ label, href }) => ({ label, href }));
+  const visibleToolNav = toolNav
+    .filter((item) => !item.roles || item.roles.includes(actor.role))
+    .map(({ label, href }) => ({ label, href }));
 
   return (
     <div className="flex min-h-screen min-w-[1180px] bg-surface-1 text-foreground">
-      <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-surface-2">
-        <div className="flex h-13 shrink-0 items-center gap-2 border-b border-border bg-surface-2 px-5">
-          <Link href="/projects" aria-label="SD 项目工作台">
-            <img
-              src="https://cdn.biocytogen.com/web/frontend/Public/Images/25logo-cn.png"
-              alt="百奥赛图"
-              className="h-9 w-auto"
-            />
-          </Link>
-          <div className="ml-auto">
-            <ThemeToggle />
-          </div>
-        </div>
-        <WorkspaceNavigation
-          items={visibleWorkspaceNav}
-          groupLabel="SD 项目工作台"
-          grow
-        />
-        <div className="mx-3 border-t border-border" />
-        <WorkspaceNavigation
-          items={visibleToolNav}
-          groupLabel="工具箱"
-        />
-        <UserMenu name={actor.name} role={actor.role} />
-      </aside>
+      <WorkspaceSidebar
+        workspaceItems={visibleWorkspaceNav}
+        toolItems={visibleToolNav}
+        userName={actor.name}
+        userRole={actor.role}
+      />
       <main className="min-h-0 min-w-0 flex-1">{children}</main>
     </div>
   );
