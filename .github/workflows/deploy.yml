@@ -3,6 +3,12 @@ name: Deploy to Lighthouse (self-hosted)
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "CHANGELOG.md"
+      - "version.txt"
+      - "release-please-config.json"
+      - ".release-please-manifest.json"
+      - ".github/workflows/release-please.yml"
   workflow_dispatch:
 
 permissions:
