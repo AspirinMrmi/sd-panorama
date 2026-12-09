@@ -4,17 +4,24 @@ import {
   listOwnedActiveProjectOverview,
   listOwnedActiveProjects,
   listTeamMemberOptions,
+  listTeamTemplateOptions,
 } from "./project-queries";
 
 const database = vi.hoisted(() => ({
   projectFindMany: vi.fn(),
   userFindMany: vi.fn(),
+  userFindUnique: vi.fn(),
+  nodeTemplateFindMany: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
   db: {
     project: { findMany: database.projectFindMany },
-    user: { findMany: database.userFindMany },
+    user: {
+      findMany: database.userFindMany,
+      findUnique: database.userFindUnique,
+    },
+    nodeTemplate: { findMany: database.nodeTemplateFindMany },
   },
 }));
 
@@ -233,5 +240,98 @@ describe("listTeamMemberOptions", () => {
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     });
+  });
+});
+
+describe("listTeamTemplateOptions", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("derives member department via manager and filters templates with usableTemplateWhere", async () => {
+    database.userFindUnique.mockResolvedValue({
+      departmentId: null,
+      manager: { departmentId: "dept-1" },
+    });
+    database.nodeTemplateFindMany.mockResolvedValue([
+      {
+        id: "tpl-team",
+        name: "公共流程",
+        visibility: "TEAM",
+        owner: null,
+        department: null,
+      },
+      {
+        id: "tpl-dept",
+        name: "一部流程",
+        visibility: "DEPARTMENT",
+        owner: { name: "林悦" },
+        department: { name: "SD 一部" },
+      },
+      {
+        id: "tpl-fork",
+        name: "我的副本",
+        visibility: "PRIVATE",
+        owner: { name: "陈序" },
+        department: null,
+      },
+    ]);
+
+    const options = await listTeamTemplateOptions(actor);
+
+    expect(database.userFindUnique).toHaveBeenCalledWith({
+      where: { id: "member-1" },
+      select: {
+        departmentId: true,
+        manager: { select: { departmentId: true } },
+      },
+    });
+    expect(database.nodeTemplateFindMany).toHaveBeenCalledWith({
+      where: {
+        teamId: "team-1",
+        OR: [
+          {
+            teamId: "team-1",
+            OR: [
+              { visibility: "TEAM" },
+              { visibility: "DEPARTMENT", ownerId: "member-1" },
+              { visibility: "DEPARTMENT", departmentId: "dept-1" },
+            ],
+          },
+          { visibility: "PRIVATE", ownerId: "member-1" },
+        ],
+      },
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        visibility: true,
+        owner: { select: { name: true } },
+        department: { select: { name: true } },
+      },
+    });
+    expect(options).toEqual([
+      {
+        id: "tpl-team",
+        name: "公共流程",
+        visibility: "TEAM",
+        ownerName: null,
+        departmentName: null,
+      },
+      {
+        id: "tpl-dept",
+        name: "一部流程",
+        visibility: "DEPARTMENT",
+        ownerName: "林悦",
+        departmentName: "SD 一部",
+      },
+      {
+        id: "tpl-fork",
+        name: "我的副本",
+        visibility: "PRIVATE",
+        ownerName: "陈序",
+        departmentName: null,
+      },
+    ]);
   });
 });

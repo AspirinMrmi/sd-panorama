@@ -120,4 +120,27 @@ describe("NewProjectDialog", () => {
     await waitFor(() => expect(redirectToLogin).toHaveBeenCalledOnce());
     expect(screen.queryByText("登录状态已失效，请重新登录")).not.toBeInTheDocument();
   });
+
+  it("groups private forks separately from library templates and disambiguates duplicate names", async () => {
+    const user = userEvent.setup();
+    render(
+      <NewProjectDialog
+        action={vi.fn<CreateProjectAction>()}
+        templates={[
+          { id: "lib-1", name: "标准流程", visibility: "DEPARTMENT" },
+          { id: "fork-1", name: "标准流程", visibility: "PRIVATE" },
+        ]}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "新建项目" }));
+    await user.click(screen.getByLabelText("节点模板"));
+
+    expect(screen.getByText("我的 Fork 模板")).toBeVisible();
+    expect(screen.getByText("模板库")).toBeVisible();
+    expect(
+      screen.getByRole("option", { name: "标准流程（我的 Fork）" }),
+    ).toBeVisible();
+    expect(screen.getByRole("option", { name: "标准流程" })).toBeVisible();
+  });
 });

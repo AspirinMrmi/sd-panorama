@@ -3,6 +3,11 @@ import {
   projectIsBlocked,
   projectIsOverdue,
 } from "@/features/timeline/domain/exceptions";
+import {
+  resolveActorDepartmentId,
+  usableTemplateWhere,
+  type TemplateVisibility,
+} from "@/features/templates/server/template-scope";
 import type { Actor } from "@/lib/authorization";
 import { z } from "zod";
 
@@ -35,6 +40,9 @@ export type ProjectTimelineView = {
 export type TemplateOption = {
   id: string;
   name: string;
+  visibility?: TemplateVisibility;
+  ownerName?: string | null;
+  departmentName?: string | null;
 };
 
 export type ProjectMemberOption = {
@@ -181,10 +189,25 @@ export async function listTeamTemplateOptions(
   actor: Actor,
 ): Promise<TemplateOption[]> {
   const { db } = await import("@/lib/db");
+  const departmentId = await resolveActorDepartmentId(db, actor);
 
-  return db.nodeTemplate.findMany({
-    where: { teamId: actor.teamId },
+  const rows = await db.nodeTemplate.findMany({
+    where: usableTemplateWhere(actor, departmentId),
     orderBy: { name: "asc" },
-    select: { id: true, name: true },
+    select: {
+      id: true,
+      name: true,
+      visibility: true,
+      owner: { select: { name: true } },
+      department: { select: { name: true } },
+    },
   });
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    visibility: row.visibility,
+    ownerName: row.owner?.name ?? null,
+    departmentName: row.department?.name ?? null,
+  }));
 }

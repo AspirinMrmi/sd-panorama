@@ -36,6 +36,12 @@ enum TodoPriority {
   LOW
 }
 
+enum TemplateVisibility {
+  TEAM
+  DEPARTMENT
+  PRIVATE
+}
+
 model Team {
   id                 String             @id @default(cuid())
   name               String
@@ -52,13 +58,14 @@ model Team {
 }
 
 model Department {
-  id        String   @id @default(cuid())
+  id        String         @id @default(cuid())
   name      String
   teamId    String
-  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  team      Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
   users     User[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  templates NodeTemplate[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
 
   @@unique([teamId, name])
   @@index([teamId])
@@ -83,7 +90,8 @@ model User {
   ownedProjects    Project[]     @relation("ProjectOwner")
   responsibleNodes ProjectNode[] @relation("NodeResponsibleUser")
   auditEvents      AuditEvent[]
-  todos            TodoItem[]    @relation("TodoOwner")
+  todos            TodoItem[]     @relation("TodoOwner")
+  templates        NodeTemplate[] @relation("TemplateOwner")
   deletedAt        DateTime?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
@@ -138,17 +146,27 @@ model ProjectNode {
 }
 
 model NodeTemplate {
-  id          String         @id @default(cuid())
-  name        String
-  description String?
-  teamId      String
-  team      Team           @relation(fields: [teamId], references: [id])
-  nodes     TemplateNode[]
-  projects  Project[]
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  id           String             @id @default(cuid())
+  name         String
+  description  String?
+  teamId       String
+  team         Team               @relation(fields: [teamId], references: [id])
+  ownerId      String?
+  owner        User?              @relation("TemplateOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  departmentId String?
+  department   Department?        @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  visibility   TemplateVisibility @default(TEAM)
+  forkedFromId String?
+  forkedFrom   NodeTemplate?      @relation("TemplateFork", fields: [forkedFromId], references: [id], onDelete: SetNull)
+  forks        NodeTemplate[]     @relation("TemplateFork")
+  nodes        TemplateNode[]
+  projects     Project[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
 
-  @@unique([teamId, name])
+  // Three scoped partial unique indexes (TEAM / DEPARTMENT / PRIVATE) are defined in SQL migration.
+  @@index([teamId, visibility, departmentId])
+  @@index([ownerId, visibility])
 }
 
 model TemplateNode {

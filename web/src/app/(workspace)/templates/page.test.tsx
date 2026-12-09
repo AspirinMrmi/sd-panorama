@@ -13,6 +13,14 @@ const templates = [
     id: "template-1",
     name: "团队一流程",
     description: null,
+    visibility: "TEAM" as const,
+    ownerId: null,
+    ownerName: null,
+    departmentId: null,
+    departmentName: null,
+    forkedFromId: null,
+    forkedFromName: null,
+    canManage: false,
     nodes: [{ id: "node-1", name: "需求确认", sortOrder: 100 }],
   },
 ];
@@ -28,7 +36,7 @@ describe("TemplatesPage", () => {
     vi.mocked(listTemplates).mockResolvedValue(templates);
   });
 
-  it("is reachable at the templates route and only loads the current team templates", async () => {
+  it("is reachable at the templates route and lets members create templates while keeping unowned templates read-only", async () => {
     render(await TemplatesPage());
 
     expect(listTemplates).toHaveBeenCalledWith({
@@ -38,7 +46,10 @@ describe("TemplatesPage", () => {
     });
     expect(screen.getByRole("heading", { name: "节点模板" })).toBeVisible();
     expect(screen.getByText("团队一流程")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "新建模板" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "新建模板" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Fork 模板：团队一流程" }),
+    ).toBeVisible();
     expect(
       screen.queryByRole("button", { name: "编辑模板：团队一流程" }),
     ).not.toBeInTheDocument();
