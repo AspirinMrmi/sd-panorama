@@ -366,5 +366,21 @@ describe("timeline-queries", () => {
     expect(database.state.todos[0].dueDate).toBe("2026-12-14");
     expect(database.fakeDb.todoItem.update).not.toHaveBeenCalled();
     expect(database.fakeDb.todoItem.updateMany).not.toHaveBeenCalled();
+
+    // Non-Monday anchorDate always normalizes anchorDayIdx on upsert even if caller passed 0
+    const tuesdayUpdated = await upsertProjectTimeline(
+      owner,
+      {
+        projectId: "p-1",
+        anchorWeekIdx: 0,
+        anchorDayIdx: 0,
+        anchorDate: "2027-01-05",
+        fillMode: "forward",
+      },
+      now,
+    );
+    expect(tuesdayUpdated.anchorDate).toBe("2027-01-05");
+    expect(tuesdayUpdated.anchorDayIdx).toBe(1);
+    expect(database.state.timelines.get("p-1")?.anchorDayIdx).toBe(1);
   });
 });

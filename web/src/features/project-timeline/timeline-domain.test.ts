@@ -9,6 +9,7 @@ import {
   diffDaysYmd,
   formatTimelineDate,
   getDefaultTimelineAnchorDate,
+  getTimelineWeekdayIndex,
   parseCustomHolidays,
   parseDayInput,
   parseRowMeta,
@@ -119,6 +120,30 @@ describe("timeline-domain", () => {
     expect(
       computeTimelineCellDate({ ...forward, anchorDate: "invalid" }, 1, 2),
     ).toBeNull();
+  });
+
+  it("aligns cell dates to Monday..Sunday weekday columns even when anchorDayIdx is stale", () => {
+    expect(getTimelineWeekdayIndex("2027-01-04")).toBe(0); // Monday
+    expect(getTimelineWeekdayIndex("2027-01-05")).toBe(1); // Tuesday
+    expect(getTimelineWeekdayIndex("2027-01-09")).toBe(5); // Saturday
+    expect(getTimelineWeekdayIndex("2027-01-10")).toBe(6); // Sunday
+
+    // Simulate legacy misaligned record: Tuesday 2027-01-05 saved with anchorDayIdx: 0
+    const staleForward = {
+      anchorWeekIdx: 0,
+      anchorDayIdx: 0,
+      anchorDate: "2027-01-05",
+      fillMode: "forward" as const,
+    };
+    expect(computeTimelineCellDate(staleForward, 0, 0)).toBeNull();
+    expect(computeTimelineCellDate(staleForward, 0, 1)).toBe("2027-01-05");
+    expect(computeTimelineCellDate(staleForward, 0, 5)).toBe("2027-01-09");
+    expect(computeTimelineCellDate(staleForward, 0, 6)).toBe("2027-01-10");
+    expect(computeTimelineCellDate(staleForward, 1, 0)).toBe("2027-01-11");
+
+    const staleBoth = { ...staleForward, fillMode: "both" as const };
+    expect(computeTimelineCellDate(staleBoth, 0, 0)).toBe("2027-01-04");
+    expect(computeTimelineCellDate(staleBoth, 0, 1)).toBe("2027-01-05");
   });
 
   it("computes day offsets and honors minNegativeDay cutoff", () => {

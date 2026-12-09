@@ -1,6 +1,7 @@
 import {
   addDaysYmd,
   getMondayOfWeek,
+  getWeekdayOfYmd,
   isValidYmd,
   type TodoProjectOption,
   type TodoView,
@@ -131,6 +132,13 @@ export function diffDaysYmd(a: string, b: string): number {
 }
 
 /**
+ * 返回 `ymd` 在周一为起点（0=Monday .. 6=Sunday）中的列索引。
+ */
+export function getTimelineWeekdayIndex(ymd: string): number {
+  return (getWeekdayOfYmd(ymd) + 6) % 7;
+}
+
+/**
  * 根据锚点与填充模式计算指定周/列对应的日期；`forward` 模式下锚点之前的格返回 `null`。
  */
 export function computeTimelineCellDate(
@@ -144,7 +152,8 @@ export function computeTimelineCellDate(
   if (!tl.anchorDate || !isValidYmd(tl.anchorDate)) {
     return null;
   }
-  const anchorLinear = tl.anchorWeekIdx * 7 + tl.anchorDayIdx;
+  const alignedAnchorDayIdx = getTimelineWeekdayIndex(tl.anchorDate);
+  const anchorLinear = tl.anchorWeekIdx * 7 + alignedAnchorDayIdx;
   const currentLinear = weekIdx * 7 + dayIdx;
   const delta = currentLinear - anchorLinear;
   if (tl.fillMode !== "both" && delta < 0) {

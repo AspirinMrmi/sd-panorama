@@ -932,7 +932,7 @@ describe("ProjectTimelineWorkspace", () => {
       ok: true,
       data: makeTimeline({
         anchorWeekIdx: 1,
-        anchorDayIdx: 2,
+        anchorDayIdx: 6,
         anchorDate: "2026-12-20",
         fillMode: "both",
       }),
@@ -951,11 +951,66 @@ describe("ProjectTimelineWorkspace", () => {
       expect(updateProjectTimelineAction).toHaveBeenCalledWith({
         projectId: "proj-1",
         anchorWeekIdx: 1,
-        anchorDayIdx: 2,
+        anchorDayIdx: 6,
         anchorDate: "2026-12-20",
         fillMode: "both",
       }),
     );
+  });
+
+  it("aligns start date shortcut to actual weekday instead of hardcoding Monday", async () => {
+    const user = userEvent.setup();
+    vi.mocked(updateProjectTimelineAction).mockResolvedValueOnce({
+      ok: true,
+      data: makeTimeline({
+        anchorWeekIdx: 0,
+        anchorDayIdx: 1,
+        anchorDate: "2027-01-05",
+        day0Date: "2027-01-19",
+        fillMode: "forward",
+      }),
+    });
+
+    render(
+      <ProjectTimelineWorkspace
+        initialData={makePageData({
+          timeline: makeTimeline({
+            anchorDate: "2027-01-04",
+            day0Date: "2027-01-19",
+          }),
+          todos: [],
+        })}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "起始日期快捷" }));
+    await user.click(
+      await screen.findByRole("button", { name: /2027年1月5日/ }),
+    );
+
+    await waitFor(() =>
+      expect(updateProjectTimelineAction).toHaveBeenCalledWith({
+        projectId: "proj-1",
+        anchorWeekIdx: 0,
+        anchorDayIdx: 1,
+        anchorDate: "2027-01-05",
+        fillMode: "forward",
+      }),
+    );
+
+    expect(
+      within(screen.getByTestId("timeline-date-cell-0-0")).getByText("+ 日期"),
+    ).toBeVisible();
+    expect(
+      within(screen.getByTestId("timeline-date-cell-0-1")).getByText(
+        "2027-01-05",
+      ),
+    ).toBeVisible();
+    expect(
+      within(screen.getByTestId("timeline-date-cell-1-0")).getByText(
+        "2027-01-11",
+      ),
+    ).toBeVisible();
   });
 
   it("manages custom holidays using unified Calendar picker and views adjusted workdays in HolidayConfigDialog", async () => {
