@@ -8,6 +8,7 @@ import {
 } from "@/features/todos/server/todo-queries";
 import {
   createDefaultTimelineView,
+  getTimelineWeekdayIndex,
   parseCustomHolidays,
   parseRowMeta,
   type ProjectTimelinePageData,
@@ -235,6 +236,7 @@ export async function upsertProjectTimeline(
   }
   if (input.anchorDate !== undefined) {
     updateData.anchorDate = input.anchorDate;
+    updateData.anchorDayIdx = getTimelineWeekdayIndex(input.anchorDate);
   }
   if (input.fillMode !== undefined) {
     updateData.fillMode = input.fillMode;
@@ -266,7 +268,9 @@ export async function upsertProjectTimeline(
     create: {
       projectId: project.id,
       anchorWeekIdx: input.anchorWeekIdx ?? defaults.anchorWeekIdx,
-      anchorDayIdx: input.anchorDayIdx ?? defaults.anchorDayIdx,
+      anchorDayIdx: input.anchorDate
+        ? getTimelineWeekdayIndex(input.anchorDate)
+        : (input.anchorDayIdx ?? defaults.anchorDayIdx),
       anchorDate: input.anchorDate ?? defaults.anchorDate,
       fillMode: input.fillMode ?? defaults.fillMode,
       weeksCount: input.weeksCount ?? defaults.weeksCount,

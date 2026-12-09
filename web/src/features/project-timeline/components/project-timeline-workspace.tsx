@@ -52,6 +52,7 @@ import {
   computeTimelineCellDate,
   formatTimelineDate,
   getDefaultTimelineAnchorDate,
+  getTimelineWeekdayIndex,
   parseDayInput,
   TIMELINE_MAX_ROWS,
   TIMELINE_MAX_WEEKS,
@@ -76,6 +77,7 @@ import {
 } from "@/features/todos/server/todo-actions";
 import {
   addDaysYmd,
+  formatWeekdayCn,
   getMondayOfWeek,
   isValidYmd,
   type TodoProjectOption,
@@ -587,14 +589,15 @@ export function ProjectTimelineWorkspace({
 
   function handleStartDateShortcut(value: string | null) {
     if (!canEditDates || !value || !isValidYmd(value)) return;
+    const anchorDayIdx = getTimelineWeekdayIndex(value);
     void patchTimeline(
       {
         anchorWeekIdx: 0,
-        anchorDayIdx: 0,
+        anchorDayIdx,
         anchorDate: value,
         fillMode: "forward",
       },
-      `起始日期已设为 ${value} 并自动顺延`,
+      `起始日期已设为 ${value}（${formatWeekdayCn(value)}）并自动顺延`,
     );
   }
 
@@ -662,7 +665,6 @@ export function ProjectTimelineWorkspace({
 
   function handleApplyDatePopover(
     weekIdx: number,
-    dayIdx: number,
     fillMode: TimelineFillMode,
   ) {
     if (!canEditDates) return;
@@ -674,7 +676,7 @@ export function ProjectTimelineWorkspace({
     void patchTimeline(
       {
         anchorWeekIdx: weekIdx,
-        anchorDayIdx: dayIdx,
+        anchorDayIdx: getTimelineWeekdayIndex(datePopoverValue),
         anchorDate: datePopoverValue,
         fillMode,
       },
@@ -1711,7 +1713,6 @@ export function ProjectTimelineWorkspace({
                                       onClick={() =>
                                         handleApplyDatePopover(
                                           weekIdx,
-                                          dayIdx,
                                           "forward",
                                         )
                                       }
@@ -1726,7 +1727,6 @@ export function ProjectTimelineWorkspace({
                                       onClick={() =>
                                         handleApplyDatePopover(
                                           weekIdx,
-                                          dayIdx,
                                           "both",
                                         )
                                       }
