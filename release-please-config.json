@@ -1,0 +1,25 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "37037fff5148af765f2f558867af1fc0b2d6cd64",
+  "include-component-in-tag": false,
+  "bump-minor-pre-major": true,
+  "changelog-sections": [
+    { "type": "feat", "section": "✨ 新功能" },
+    { "type": "fix", "section": "🐛 问题修复" },
+    { "type": "perf", "section": "⚡ 性能优化" },
+    { "type": "refactor", "section": "♻️ 重构" },
+    { "type": "docs", "section": "📝 文档" },
+    { "type": "revert", "section": "⏪ 回退" },
+    { "type": "ci", "section": "CI", "hidden": true },
+    { "type": "chore", "section": "杂项", "hidden": true },
+    { "type": "test", "section": "测试", "hidden": true },
+    { "type": "build", "section": "构建", "hidden": true },
+    { "type": "style", "section": "样式", "hidden": true }
+  ],
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "changelog-path": "CHANGELOG.md"
+    }
+  }
+}
