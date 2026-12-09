@@ -2,6 +2,14 @@
 
 所有重要更新都会自动记录在本文件中（由 `release-please` 基于合并到 `main` 的提交自动维护，版本号遵循语义化版本规范）。
 
+## [0.7.0](https://github.com/AspirinMrmi/sd-panorama/compare/v0.6.0...v0.7.0) (2026-12-09)
+
+
+### ✨ 新功能
+
+* **ui:** add collapsible sidebar and resizable timeline project column ([1b8f69b](https://github.com/AspirinMrmi/sd-panorama/commit/1b8f69bbfadb861011dc474f7a7d8a2cec9bfac4))
+* **ui:** 支持左侧导航栏展开收起与项目列宽拖拽调整 ([73a81b8](https://github.com/AspirinMrmi/sd-panorama/commit/73a81b80bcb05ebcd7810025444ddff68dfa1035))
+
 ## [0.6.0](https://github.com/AspirinMrmi/sd-panorama/compare/v0.5.0...v0.6.0) (2026-12-09)
 
 ### ✨ 新功能
