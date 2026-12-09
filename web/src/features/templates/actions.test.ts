@@ -26,6 +26,10 @@ const template = {
   name: "标准流程",
   description: null,
   teamId: "team-1",
+  ownerId: "supervisor-1",
+  departmentId: "dept-1",
+  visibility: "DEPARTMENT" as const,
+  forkedFromId: null,
   createdAt: new Date(),
   updatedAt: new Date(),
   nodes: [],
@@ -53,6 +57,30 @@ describe("template actions", () => {
     expect(revalidatePath).toHaveBeenNthCalledWith(2, "/projects");
   });
 
+  it("forwards forkedFromId when forking a template", async () => {
+    const forkedTemplate = {
+      ...template,
+      visibility: "PRIVATE" as const,
+      departmentId: null,
+      forkedFromId: "source-1",
+    };
+    vi.mocked(createTemplate).mockResolvedValue(forkedTemplate);
+
+    await expect(
+      createTemplateAction({
+        name: "标准流程（副本）",
+        forkedFromId: "source-1",
+        nodes: ["需求确认"],
+      }),
+    ).resolves.toEqual({ ok: true, template: forkedTemplate });
+
+    expect(createTemplate).toHaveBeenCalledWith(actor, {
+      name: "标准流程（副本）",
+      forkedFromId: "source-1",
+      nodes: ["需求确认"],
+    });
+  });
+
   it("returns Chinese validation errors without a mutation", async () => {
     await expect(createTemplateAction({ name: "", nodes: [] })).resolves.toEqual({
       ok: false,
@@ -78,16 +106,41 @@ describe("template actions", () => {
     ).resolves.toEqual({ ok: true, template, refreshFailed: true });
   });
 
-  it("maps a service rejection to a Chinese result and does not revalidate", async () => {
-    vi.mocked(deleteTemplate).mockRejectedValue({ code: "TEMPLATE_NOT_FOUND" });
+  it("maps service rejections to Chinese results and does not revalidate", async () => {
+    vi.mocked(deleteTemplate).mockRejectedValueOnce({ code: "TEMPLATE_NOT_FOUND" });
 
     await expect(
       deleteTemplateAction("cm00000000000000000000001"),
     ).resolves.toEqual({
       ok: false,
       code: "NOT_FOUND",
-      message: "模板不存在或不属于当前团队",
+      message: "模板不存在或无权访问",
     });
+
+    vi.mocked(createTemplate).mockRejectedValueOnce({
+      code: "SOURCE_TEMPLATE_NOT_FOUND",
+    });
+    await expect(
+      createTemplateAction({
+        name: "副本",
+        forkedFromId: "ghost",
+        nodes: ["节点"],
+      }),
+    ).resolves.toEqual({
+      ok: false,
+      code: "SOURCE_NOT_FOUND",
+      message: "所选源模板不存在或不支持 Fork",
+    });
+
+    vi.mocked(createTemplate).mockRejectedValueOnce({ code: "NO_DEPARTMENT" });
+    await expect(
+      createTemplateAction({ name: "原创", nodes: ["节点"] }),
+    ).resolves.toEqual({
+      ok: false,
+      code: "NO_DEPARTMENT",
+      message: "当前账号尚未归属部门，请联系管理员分配部门后再创建原创模板",
+    });
+
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
