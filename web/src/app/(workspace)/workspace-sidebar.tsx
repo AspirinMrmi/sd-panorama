@@ -81,7 +81,7 @@ export function WorkspaceSidebar({
       data-testid="workspace-sidebar"
       data-collapsed={collapsed ? "true" : "false"}
       className={cn(
-        "flex shrink-0 flex-col border-r border-border bg-surface-2 transition-[width] duration-200 ease-out",
+        "flex h-full shrink-0 flex-col border-r border-border bg-surface-2 transition-[width] duration-200 ease-out",
         collapsed ? "w-16" : "w-60",
       )}
     >

@@ -55,7 +55,7 @@ export function WorkspaceNavigation({
       className={cn(
         "flex flex-col gap-1 py-3",
         collapsed ? "px-2" : "px-3",
-        grow ? "min-h-0 flex-1" : "shrink-0",
+        grow ? "min-h-0 flex-1 overflow-y-auto" : "shrink-0",
       )}
       aria-label={groupLabel ?? "工作台主导航"}
     >

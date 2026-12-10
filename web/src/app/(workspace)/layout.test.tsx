@@ -196,4 +196,14 @@ describe("WorkspaceLayout team navigation", () => {
       screen.getByRole("button", { name: "展开侧边栏" }),
     ).toBeVisible();
   });
+
+  it("locks shell viewport height and scrolls only the main content pane", async () => {
+    vi.mocked(requireUser).mockResolvedValue(actor("MEMBER"));
+
+    const { container } = render(await WorkspaceLayout({ children: <div>内容</div> }));
+
+    expect(container.firstElementChild).toHaveClass("h-screen", "overflow-hidden");
+    expect(screen.getByTestId("workspace-sidebar")).toHaveClass("h-full");
+    expect(screen.getByRole("main")).toHaveClass("overflow-y-auto");
+  });
 });

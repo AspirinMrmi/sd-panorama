@@ -55,14 +55,14 @@ export default async function WorkspaceLayout({
     .map(({ label, href }) => ({ label, href }));
 
   return (
-    <div className="flex min-h-screen min-w-[1180px] bg-surface-1 text-foreground">
+    <div className="flex h-screen min-w-[1180px] overflow-hidden bg-surface-1 text-foreground">
       <WorkspaceSidebar
         workspaceItems={visibleWorkspaceNav}
         toolItems={visibleToolNav}
         userName={actor.name}
         userRole={actor.role}
       />
-      <main className="min-h-0 min-w-0 flex-1">{children}</main>
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">{children}</main>
     </div>
   );
 }
