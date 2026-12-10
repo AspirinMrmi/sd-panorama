@@ -2,6 +2,14 @@
 
 所有重要更新都会自动记录在本文件中（由 `release-please` 基于合并到 `main` 的提交自动维护，版本号遵循语义化版本规范）。
 
+## [0.8.0](https://github.com/AspirinMrmi/sd-panorama/compare/v0.7.1...v0.8.0) (2026-12-10)
+
+
+### ✨ 新功能
+
+* **ui:** keep workspace sidebar fixed during vertical scroll ([6117e00](https://github.com/AspirinMrmi/sd-panorama/commit/6117e009e770a783bb50f5ebe00c8058c48894d0))
+* **ui:** 纵向滚动时固定左侧导航栏，仅右侧内容区滚动 ([f1e461e](https://github.com/AspirinMrmi/sd-panorama/commit/f1e461e802f8dcde3dbd682c0ef28c98239009c7))
+
 ## [0.7.1](https://github.com/AspirinMrmi/sd-panorama/compare/v0.7.0...v0.7.1) (2026-12-09)
 
 
