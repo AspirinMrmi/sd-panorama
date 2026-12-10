@@ -64,11 +64,13 @@ export function WorkspaceSidebar({
   toolItems,
   userName,
   userRole,
+  demoMode = false,
 }: {
   workspaceItems: WorkspaceNavigationItem[];
   toolItems: WorkspaceNavigationItem[];
   userName?: string | null;
   userRole: Role;
+  demoMode?: boolean;
 }) {
   const collapsed = useSyncExternalStore(
     subscribeCollapsed,
@@ -149,7 +151,12 @@ export function WorkspaceSidebar({
           <ThemeToggle />
         </div>
       ) : null}
-      <UserMenu name={userName} role={userRole} collapsed={collapsed} />
+      <UserMenu
+        name={userName}
+        role={userRole}
+        collapsed={collapsed}
+        demoMode={demoMode}
+      />
     </aside>
   );
 }

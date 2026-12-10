@@ -168,4 +168,25 @@ describe("workspace proxy", () => {
       }),
     ).toBe(false);
   });
+
+  it("allows unauthenticated workspace requests through only when DEMO_MODE=true", async () => {
+    const previousDemoMode = process.env.DEMO_MODE;
+    try {
+      process.env.DEMO_MODE = "true";
+      const allowed = await runProxy(protectedRequest("/projects"));
+      expect(allowed.status).toBe(200);
+      expect(allowed.headers.get("location")).toBeNull();
+      expect(allowed.headers.get("x-middleware-next")).toBe("1");
+
+      delete process.env.DEMO_MODE;
+      const redirected = await runProxy(protectedRequest("/projects"));
+      expect(redirected.status).toBe(307);
+      expect(redirected.headers.get("location")).toBe(
+        "http://localhost/login?callbackUrl=%2Fprojects",
+      );
+    } finally {
+      if (previousDemoMode === undefined) delete process.env.DEMO_MODE;
+      else process.env.DEMO_MODE = previousDemoMode;
+    }
+  });
 });

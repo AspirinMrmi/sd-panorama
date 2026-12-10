@@ -15,6 +15,7 @@ vi.mock("@/lib/authorization", async (importOriginal) => {
 vi.mock("next/navigation", () => ({
   redirect: redirectMock,
   usePathname: () => "/projects",
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock("next/headers", () => ({ headers: headersMock }));
 
@@ -27,14 +28,22 @@ function actor(role: "MEMBER" | "SUPERVISOR" | "ADMIN") {
 }
 
 describe("WorkspaceLayout team navigation", () => {
+  const originalDemoMode = process.env.DEMO_MODE;
+
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
+    delete process.env.DEMO_MODE;
     headersMock.mockResolvedValue(
       new Headers({
         "x-workspace-callback-url": "/projects?exception=overdue",
       }),
     );
+  });
+
+  afterEach(() => {
+    if (originalDemoMode === undefined) delete process.env.DEMO_MODE;
+    else process.env.DEMO_MODE = originalDemoMode;
   });
 
   it("redirects only an unauthenticated request to login", async () => {
@@ -205,5 +214,29 @@ describe("WorkspaceLayout team navigation", () => {
     expect(container.firstElementChild).toHaveClass("h-screen", "overflow-hidden");
     expect(screen.getByTestId("workspace-sidebar")).toHaveClass("h-full");
     expect(screen.getByRole("main")).toHaveClass("overflow-y-auto");
+    expect(screen.queryByTestId("demo-banner")).not.toBeInTheDocument();
+  });
+
+  it("renders DemoBanner with role switcher and reset action only when DEMO_MODE=true", async () => {
+    process.env.DEMO_MODE = "true";
+    vi.mocked(requireUser).mockResolvedValue(actor("SUPERVISOR"));
+
+    render(await WorkspaceLayout({ children: <div>内容</div> }));
+
+    const banner = screen.getByTestId("demo-banner");
+    expect(banner).toBeVisible();
+    expect(within(banner).getByText("免注册演示版")).toBeVisible();
+    expect(
+      within(banner).getByRole("button", { name: "SD 主管" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      within(banner).getByRole("button", { name: "SD 成员" }),
+    ).toHaveAttribute("aria-pressed", "false");
+    expect(
+      within(banner).getByRole("button", { name: "管理员" }),
+    ).toBeVisible();
+    expect(
+      within(banner).getByRole("button", { name: "恢复初始数据" }),
+    ).toBeVisible();
   });
 });

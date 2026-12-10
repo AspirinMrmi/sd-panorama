@@ -24,10 +24,12 @@ export function UserMenu({
   name,
   role,
   collapsed = false,
+  demoMode = false,
 }: {
   name?: string | null;
   role: Role;
   collapsed?: boolean;
+  demoMode?: boolean;
 }) {
   const displayName = name ?? "当前用户";
   const initial = name?.slice(0, 1) ?? "我";
@@ -86,17 +88,23 @@ export function UserMenu({
             </span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            disabled={isPending}
-            onSelect={(event) => {
-              event.preventDefault();
-              handleSignOut();
-            }}
-          >
-            <LogOut />
-            {isPending ? "正在退出…" : "退出登录"}
-          </DropdownMenuItem>
+          {demoMode ? (
+            <DropdownMenuItem disabled>
+              演示模式免登录 · 顶部可切换视角
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem
+              variant="destructive"
+              disabled={isPending}
+              onSelect={(event) => {
+                event.preventDefault();
+                handleSignOut();
+              }}
+            >
+              <LogOut />
+              {isPending ? "正在退出…" : "退出登录"}
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

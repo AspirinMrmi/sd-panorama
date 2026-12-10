@@ -11,18 +11,32 @@ import {
 } from "./authorization";
 import { createUser } from "@/features/team/server/user-service";
 
-const { readSessionTokenMock, findUnique } = vi.hoisted(() => ({
+const { readSessionTokenMock, findUnique, cookiesGetMock } = vi.hoisted(() => ({
   readSessionTokenMock: vi.fn(),
   findUnique: vi.fn(),
+  cookiesGetMock: vi.fn(),
 }));
 
 vi.mock("@/features/auth/server/read-session-token", () => ({
   readSessionToken: readSessionTokenMock,
 }));
 vi.mock("@/lib/db", () => ({ db: { user: { findUnique } } }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: cookiesGetMock }),
+}));
 
 describe("requireUser", () => {
-  beforeEach(() => vi.clearAllMocks());
+  const originalDemoMode = process.env.DEMO_MODE;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    cookiesGetMock.mockReturnValue(undefined);
+  });
+
+  afterEach(() => {
+    if (originalDemoMode === undefined) delete process.env.DEMO_MODE;
+    else process.env.DEMO_MODE = originalDemoMode;
+  });
 
   function staleSession(
     role: Actor["role"] = "ADMIN",
@@ -203,6 +217,46 @@ describe("requireUser", () => {
       role: "MEMBER",
       teamId: "team-1",
     });
+  });
+
+  it("prioritizes demo account over existing session cookies when DEMO_MODE=true", async () => {
+    readSessionTokenMock.mockResolvedValue(staleSession("SUPERVISOR", "old-team"));
+    process.env.DEMO_MODE = "true";
+    cookiesGetMock.mockReturnValue({ value: "member" });
+    findUnique.mockResolvedValueOnce({
+      id: "demo-member-1",
+      name: "陈序",
+      role: "MEMBER",
+      teamId: "demo-team",
+      active: true,
+      deletedAt: null,
+    });
+
+    await expect(requireUser()).resolves.toEqual({
+      id: "demo-member-1",
+      name: "陈序",
+      role: "MEMBER",
+      teamId: "demo-team",
+    });
+    expect(readSessionTokenMock).not.toHaveBeenCalled();
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { id: "demo-member-1" },
+      select: {
+        id: true,
+        name: true,
+        role: true,
+        teamId: true,
+        active: true,
+        deletedAt: true,
+      },
+    });
+
+    findUnique.mockResolvedValueOnce(null);
+    await expect(requireUser()).rejects.toEqual(new AuthenticationError());
+
+    delete process.env.DEMO_MODE;
+    readSessionTokenMock.mockResolvedValueOnce(null);
+    await expect(requireUser()).rejects.toEqual(new AuthenticationError());
   });
 });
 

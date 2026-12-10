@@ -34,3 +34,15 @@ it("keeps the sign-out item pending until the server action finishes", async () 
     ),
   );
 });
+
+it("shows disabled demo-mode hint instead of sign-out when demoMode is enabled", async () => {
+  const user = userEvent.setup();
+  render(<UserMenu name="林悦" role="SUPERVISOR" demoMode />);
+
+  await user.click(screen.getByRole("button", { name: "账户菜单" }));
+
+  expect(screen.queryByRole("menuitem", { name: "退出登录" })).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("menuitem", { name: "演示模式免登录 · 顶部可切换视角" }),
+  ).toHaveAttribute("data-disabled");
+});

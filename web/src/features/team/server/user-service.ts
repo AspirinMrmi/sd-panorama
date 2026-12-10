@@ -9,6 +9,10 @@ import {
   type CreateUserInput,
   type ReorderUsersInput,
 } from "@/features/team/user-schemas";
+import {
+  isDemoMode,
+  PROTECTED_DEMO_USER_IDS,
+} from "@/features/demo/demo-config";
 import { resolveDepartment } from "@/features/team/server/department-service";
 import type { Actor } from "@/lib/authorization";
 import { assertAdmin, assertTeamManager } from "@/lib/authorization";
@@ -49,7 +53,8 @@ export type UserServiceErrorCode =
   | "DEPARTMENT_REQUIRED"
   | "MANAGER_REQUIRED"
   | "USER_VERSION_CONFLICT"
-  | "INVALID_ORDER";
+  | "INVALID_ORDER"
+  | "DEMO_ACCOUNT_PROTECTED";
 
 export class UserServiceError extends Error {
   constructor(readonly code: UserServiceErrorCode) {
@@ -84,6 +89,15 @@ function denySupervisorAssignAdmin(actor: Actor, nextRole: Role) {
   }
 }
 
+function denyProtectedDemoUser(userId: string) {
+  if (isDemoMode() && PROTECTED_DEMO_USER_IDS.has(userId)) {
+    throw new UserServiceError("DEMO_ACCOUNT_PROTECTED");
+  }
+}
+
+/**
+ * 团队中已有成员只读列举，仅管理员和主管可调用。
+ */
 export async function listTeamUsers(actor: Actor): Promise<TeamUser[]> {
   assertTeamManager(actor);
   const { db } = await import("@/lib/db");
@@ -195,6 +209,7 @@ export async function updateUserManager(
     select: { id: true, role: true, managerId: true },
   });
   if (!target) throw new UserServiceError("USER_NOT_FOUND");
+  denyProtectedDemoUser(target.id);
   if (target.role !== "MEMBER") {
     throw new UserServiceError("INVALID_MANAGER");
   }
@@ -236,6 +251,7 @@ export async function updateUserRole(
       });
       if (!target) throw new UserServiceError("USER_NOT_FOUND");
       denySupervisorOnAdmin(actor, target.role);
+      denyProtectedDemoUser(target.id);
       denySupervisorAssignAdmin(actor, nextRole);
 
       if (target.id === actor.id && target.role === "ADMIN" && nextRole !== "ADMIN") {
@@ -316,6 +332,7 @@ export async function assignSupervisorDepartment(
     select: { id: true, role: true },
   });
   if (!target) throw new UserServiceError("USER_NOT_FOUND");
+  denyProtectedDemoUser(target.id);
   if (target.role !== "SUPERVISOR") {
     throw new UserServiceError("DEPARTMENT_REQUIRED");
   }
@@ -344,6 +361,7 @@ export async function resetPassword(
     });
     if (!target) throw new UserServiceError("USER_NOT_FOUND");
     denySupervisorOnAdmin(actor, target.role);
+    denyProtectedDemoUser(target.id);
 
     const updated = await transaction.user.updateMany({
       where: {
@@ -385,6 +403,7 @@ export async function setUserActive(
       });
       if (!target) throw new UserServiceError("USER_NOT_FOUND");
       denySupervisorOnAdmin(actor, target.role);
+      denyProtectedDemoUser(target.id);
 
       if (!active && target.id === actor.id) {
         throw new UserServiceError("CANNOT_DISABLE_SELF");
@@ -437,6 +456,7 @@ export async function deleteUser(
       });
       if (!target) throw new UserServiceError("USER_NOT_FOUND");
       denySupervisorOnAdmin(actor, target.role);
+      denyProtectedDemoUser(target.id);
       if (target.deletedAt) throw new UserServiceError("USER_NOT_FOUND");
       if (target.id === actor.id) throw new UserServiceError("CANNOT_DELETE_SELF");
 
