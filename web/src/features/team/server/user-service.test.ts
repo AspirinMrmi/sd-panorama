@@ -968,4 +968,42 @@ describe("team user service", () => {
       ).rejects.toMatchObject({ code: "DEPARTMENT_NOT_FOUND" });
     });
   });
+
+  describe("demo protected accounts", () => {
+    const originalDemoMode = process.env.DEMO_MODE;
+
+    afterEach(() => {
+      if (originalDemoMode === undefined) delete process.env.DEMO_MODE;
+      else process.env.DEMO_MODE = originalDemoMode;
+    });
+
+    it("blocks password reset, disabling, role change, and deletion of protected demo users in DEMO_MODE", async () => {
+      process.env.DEMO_MODE = "true";
+      addDepartment({ id: "dept-1", name: "一部" });
+      addUser({ id: "demo-member-1", login: "demo-member", role: "MEMBER" });
+      addUser({ id: "custom-user-1", login: "custom.user", role: "MEMBER" });
+
+      await expect(
+        resetPassword(admin, "demo-member-1", "NewPass123!"),
+      ).rejects.toEqual(new UserServiceError("DEMO_ACCOUNT_PROTECTED"));
+      await expect(setUserActive(admin, "demo-member-1", false)).rejects.toEqual(
+        new UserServiceError("DEMO_ACCOUNT_PROTECTED"),
+      );
+      await expect(deleteUser(admin, "demo-member-1")).rejects.toEqual(
+        new UserServiceError("DEMO_ACCOUNT_PROTECTED"),
+      );
+      await expect(
+        updateUserRole(admin, "demo-member-1", "SUPERVISOR", { departmentId: "dept-1" }),
+      ).rejects.toEqual(new UserServiceError("DEMO_ACCOUNT_PROTECTED"));
+
+      // Non-protected custom visitors created in demo can still be edited normally
+      const disabled = await setUserActive(admin, "custom-user-1", false);
+      expect(disabled.active).toBe(false);
+
+      // Outside demo mode, even matching IDs are not demo-protected
+      delete process.env.DEMO_MODE;
+      const deactivatedOutsideDemo = await setUserActive(admin, "demo-member-1", false);
+      expect(deactivatedOutsideDemo.active).toBe(false);
+    });
+  });
 });

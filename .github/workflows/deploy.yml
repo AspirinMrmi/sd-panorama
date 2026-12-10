@@ -64,6 +64,9 @@ jobs:
             --build-arg PRISMA_ENGINES_MIRROR=https://registry.npmmirror.com/-/binary/prisma \
             web
           docker compose up -d --no-build
+          if [ -f .env.demo ]; then
+            docker compose -f docker-compose.demo.yml --env-file .env.demo up -d --no-build
+          fi
           docker image prune -f
 
       - name: Health check

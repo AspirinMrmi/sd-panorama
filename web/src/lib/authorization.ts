@@ -1,4 +1,10 @@
 import { cache } from "react";
+import {
+  DEMO_ACCOUNTS,
+  DEMO_ROLE_COOKIE,
+  isDemoMode,
+  parseDemoRole,
+} from "@/features/demo/demo-config";
 
 export type Actor = {
   id: string;
@@ -43,6 +49,34 @@ export function isAuthenticationError(
 }
 
 export const requireUser = cache(async (): Promise<Actor> => {
+  if (isDemoMode()) {
+    const { cookies } = await import("next/headers");
+    const cookieStore = await cookies();
+    const roleKey = parseDemoRole(cookieStore.get(DEMO_ROLE_COOKIE)?.value);
+    const demoAccount = DEMO_ACCOUNTS[roleKey];
+    const { db } = await import("@/lib/db");
+    const demoUser = await db.user.findUnique({
+      where: { id: demoAccount.id },
+      select: {
+        id: true,
+        name: true,
+        role: true,
+        teamId: true,
+        active: true,
+        deletedAt: true,
+      },
+    });
+    if (demoUser?.active && !demoUser.deletedAt) {
+      return {
+        id: demoUser.id,
+        name: demoUser.name,
+        role: demoUser.role,
+        teamId: demoUser.teamId,
+      };
+    }
+    throw new AuthenticationError();
+  }
+
   const { readSessionToken } = await import(
     "@/features/auth/server/read-session-token"
   );

@@ -84,6 +84,7 @@ const errorMessages: Record<UserActionErrorCode, string> = {
   MANAGER_REQUIRED: "成员必须指定直属主管",
   USER_VERSION_CONFLICT: "成员信息已被更新，请刷新后重试",
   INVALID_ORDER: "成员顺序不合法",
+  DEMO_ACCOUNT_PROTECTED: "演示模式已保护核心体验账号，不可修改或删除",
   UNAUTHENTICATED: "登录状态已失效，请重新登录",
   FORBIDDEN: "无权维护团队成员",
   VALIDATION_ERROR: "请检查成员信息后重试",

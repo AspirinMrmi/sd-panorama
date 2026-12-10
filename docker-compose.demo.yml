@@ -1,0 +1,59 @@
+name: sd-panorama-demo
+
+services:
+  db-demo:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DEMO_POSTGRES_DB:-sd_projects_demo}
+      POSTGRES_USER: ${DEMO_POSTGRES_USER:-sd_demo}
+      POSTGRES_PASSWORD: ${DEMO_POSTGRES_PASSWORD:?DEMO_POSTGRES_PASSWORD is required}
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\"",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    volumes:
+      - postgres_demo_data:/var/lib/postgresql/data
+
+  web-demo:
+    image: ${WEB_IMAGE:-sd-panorama-web}
+    build:
+      context: ./web
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: "postgresql://${DEMO_POSTGRES_USER:-sd_demo}:${DEMO_POSTGRES_PASSWORD:?DEMO_POSTGRES_PASSWORD is required}@db-demo:5432/${DEMO_POSTGRES_DB:-sd_projects_demo}"
+      AUTH_SECRET: ${DEMO_AUTH_SECRET:?DEMO_AUTH_SECRET is required}
+      AUTH_TRUST_HOST: "true"
+      APP_TIMEZONE: Asia/Shanghai
+      DEMO_MODE: "true"
+      SEED_DEMO_DATA: "true"
+      DEMO_RESET_INTERVAL_MINUTES: ${DEMO_RESET_INTERVAL_MINUTES:-120}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
+    ports:
+      - "${DEMO_PORT:-3001}:3000"
+    depends_on:
+      db-demo:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+volumes:
+  postgres_demo_data:

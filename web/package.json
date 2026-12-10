@@ -11,6 +11,7 @@
     "db:validate": "prisma validate",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
+    "db:seed:demo": "tsx prisma/seed-demo.ts",
     "bootstrap:admin": "tsx prisma/bootstrap-admin.ts",
     "test:e2e:prepare": "tsx e2e/prepare-database.ts",
     "lint": "eslint",

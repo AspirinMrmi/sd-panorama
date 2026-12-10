@@ -10,6 +10,8 @@ import {
   isAuthenticationError,
   requireUser,
 } from "@/lib/authorization";
+import { DemoBanner } from "@/features/demo/components/demo-banner";
+import { demoRoleKeyFromRole, isDemoMode } from "@/features/demo/demo-config";
 import type { WorkspaceNavigationItem } from "./workspace-navigation";
 import { WorkspaceSidebar } from "./workspace-sidebar";
 
@@ -53,6 +55,28 @@ export default async function WorkspaceLayout({
   const visibleToolNav = toolNav
     .filter((item) => !item.roles || item.roles.includes(actor.role))
     .map(({ label, href }) => ({ label, href }));
+
+  const demoMode = isDemoMode();
+
+  if (demoMode) {
+    return (
+      <div className="flex h-screen min-w-[1180px] flex-col overflow-hidden bg-surface-1 text-foreground">
+        <DemoBanner currentRole={demoRoleKeyFromRole(actor.role)} />
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <WorkspaceSidebar
+            workspaceItems={visibleWorkspaceNav}
+            toolItems={visibleToolNav}
+            userName={actor.name}
+            userRole={actor.role}
+            demoMode
+          />
+          <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+            {children}
+          </main>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen min-w-[1180px] overflow-hidden bg-surface-1 text-foreground">

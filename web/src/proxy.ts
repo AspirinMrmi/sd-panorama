@@ -4,10 +4,11 @@ import {
   loginPath,
   WORKSPACE_CALLBACK_HEADER,
 } from "@/features/auth/callback-url";
+import { isDemoMode } from "@/features/demo/demo-config";
 
 export default auth((request) => {
   const callbackUrl = `${request.nextUrl.pathname}${request.nextUrl.search}`;
-  if (!request.auth) {
+  if (!request.auth && !isDemoMode()) {
     return NextResponse.redirect(new URL(loginPath(callbackUrl), request.url));
   }
 
