@@ -2,6 +2,14 @@
 
 所有重要更新都会自动记录在本文件中（由 `release-please` 基于合并到 `main` 的提交自动维护，版本号遵循语义化版本规范）。
 
+## [0.9.0](https://github.com/AspirinMrmi/sd-panorama/compare/v0.8.0...v0.9.0) (2026-12-10)
+
+
+### ✨ 新功能
+
+* **demo:** add zero-signup public demo mode with role switcher and auto-reset ([a51c214](https://github.com/AspirinMrmi/sd-panorama/commit/a51c2148a857fcd6fe9783a81c0e2027cbf98fb1))
+* **demo:** 新增免注册公网演示版与角色切换体验模式 ([fcbf689](https://github.com/AspirinMrmi/sd-panorama/commit/fcbf689b1f10d66622061652486d087b664bd4e9))
+
 ## [0.8.0](https://github.com/AspirinMrmi/sd-panorama/compare/v0.7.1...v0.8.0) (2026-12-10)
 
 
