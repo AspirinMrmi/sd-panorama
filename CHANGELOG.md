@@ -2,6 +2,14 @@
 
 所有重要更新都会自动记录在本文件中（由 `release-please` 基于合并到 `main` 的提交自动维护，版本号遵循语义化版本规范）。
 
+## [0.10.0](https://github.com/AspirinMrmi/sd-panorama/compare/v0.9.0...v0.10.0) (2026-12-13)
+
+
+### ✨ 新功能
+
+* personal node templates, bookmarks polish, header alignment, and 24 Disney avatars ([6c431a4](https://github.com/AspirinMrmi/sd-panorama/commit/6c431a4a2467c0215c604cdc8b25ed237d4e8314))
+* 个人节点模板、常用网站交互布局优化、顶栏对齐与 24 款迪士尼风头像 ([787d2b8](https://github.com/AspirinMrmi/sd-panorama/commit/787d2b80227c25bec9a94253c28d060bbe01ac53))
+
 ## [0.9.0](https://github.com/AspirinMrmi/sd-panorama/compare/v0.8.0...v0.9.0) (2026-12-10)
 
 
