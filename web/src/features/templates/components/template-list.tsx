@@ -157,10 +157,7 @@ export function TemplateList({
   return (
     <TooltipProvider>
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-muted-foreground">
-            个人节点模板仅自己可见和维护，新建项目时可直接选用。
-          </p>
+        <div className="flex justify-end">
           <Button
             type="button"
             size="sm"
