@@ -48,26 +48,38 @@ export function BookmarkFormDialog({
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const categoryOptions = categories.flatMap((cat) => [
+    { id: cat.id, label: cat.name, isChild: false },
+    ...cat.children.map((sub) => ({
+      id: sub.id,
+      label: `└ ${sub.name}`,
+      isChild: true,
+    })),
+  ]);
+
+  const resolvedDefaultCategoryId =
+    editingBookmark?.categoryId ?? defaultCategoryId ?? categoryOptions[0]?.id ?? "";
+
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string>();
-  const [categoryId, setCategoryId] = useState(
-    editingBookmark?.categoryId ?? defaultCategoryId ?? categories[0]?.id ?? "",
-  );
+  const [categoryId, setCategoryId] = useState(resolvedDefaultCategoryId);
 
   const isEditing = Boolean(editingBookmark);
 
   function resetFormState() {
     setMessage(undefined);
-    setCategoryId(
-      editingBookmark?.categoryId ?? defaultCategoryId ?? categories[0]?.id ?? "",
-    );
+    setCategoryId(resolvedDefaultCategoryId);
     formRef.current?.reset();
   }
 
   function handleOpenChange(nextOpen: boolean) {
     setOpen(nextOpen);
-    if (!nextOpen) resetFormState();
+    if (nextOpen) {
+      setCategoryId(resolvedDefaultCategoryId);
+    } else {
+      resetFormState();
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -152,9 +164,13 @@ export function BookmarkFormDialog({
                 <SelectValue placeholder="选择分类" />
               </SelectTrigger>
               <SelectContent>
-                {categories.map((cat) => (
-                  <SelectItem key={cat.id} value={cat.id}>
-                    {cat.name}
+                {categoryOptions.map((opt) => (
+                  <SelectItem
+                    key={opt.id}
+                    value={opt.id}
+                    className={opt.isChild ? "pl-6 text-muted-foreground" : undefined}
+                  >
+                    {opt.label}
                   </SelectItem>
                 ))}
               </SelectContent>

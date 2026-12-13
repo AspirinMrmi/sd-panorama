@@ -76,7 +76,9 @@ export async function createBookmarkCategoryAction(
       message: parsed.error.issues[0]?.message ?? "输入不合法",
     };
   }
-  return toResult(createBookmarkCategory(actor, parsed.data.name));
+  return toResult(
+    createBookmarkCategory(actor, parsed.data.name, parsed.data.parentId ?? null),
+  );
 }
 
 export async function renameBookmarkCategoryAction(

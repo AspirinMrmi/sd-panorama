@@ -8,6 +8,7 @@ export const bookmarkCategoryNameSchema = z
 
 export const createBookmarkCategorySchema = z.object({
   name: bookmarkCategoryNameSchema,
+  parentId: z.string().min(1).optional().nullable(),
 });
 
 export const renameBookmarkCategorySchema = z.object({

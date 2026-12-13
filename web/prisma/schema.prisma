@@ -197,17 +197,19 @@ model AuditEvent {
 }
 
 model BookmarkCategory {
-  id        String       @id @default(cuid())
+  id        String             @id @default(cuid())
   teamId    String
-  team      Team         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  team      Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    BookmarkCategory?  @relation("BookmarkCategoryTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  BookmarkCategory[] @relation("BookmarkCategoryTree")
   name      String
-  sortOrder Int          @default(0)
+  sortOrder Int                @default(0)
   bookmarks Bookmark[]
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
 
-  @@unique([teamId, name])
-  @@index([teamId])
+  @@index([teamId, parentId])
 }
 
 model Bookmark {
