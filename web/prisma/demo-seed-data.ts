@@ -127,6 +127,7 @@ export async function resetDemoDatabase(
             name: "周明",
             login: "demo-admin",
             passwordHash,
+            avatar: "male-07",
             role: "ADMIN",
             active: true,
             sortOrder: 0,
@@ -137,6 +138,7 @@ export async function resetDemoDatabase(
             name: "林悦",
             login: "demo-supervisor",
             passwordHash,
+            avatar: "female-01",
             role: "SUPERVISOR",
             active: true,
             sortOrder: 1,
@@ -148,6 +150,7 @@ export async function resetDemoDatabase(
             name: "陆航",
             login: "demo-supervisor-2",
             passwordHash,
+            avatar: "male-03",
             role: "SUPERVISOR",
             active: true,
             sortOrder: 2,
@@ -159,6 +162,7 @@ export async function resetDemoDatabase(
             name: "陈序",
             login: "demo-member",
             passwordHash,
+            avatar: "male-01",
             role: "MEMBER",
             active: true,
             sortOrder: 3,
@@ -170,6 +174,7 @@ export async function resetDemoDatabase(
             name: "苏晴",
             login: "demo-member-2",
             passwordHash,
+            avatar: "female-02",
             role: "MEMBER",
             active: true,
             sortOrder: 4,
@@ -181,6 +186,7 @@ export async function resetDemoDatabase(
             name: "沈澈",
             login: "demo-member-3",
             passwordHash,
+            avatar: "male-06",
             role: "MEMBER",
             active: true,
             sortOrder: 5,
@@ -194,11 +200,12 @@ export async function resetDemoDatabase(
         data: {
           id: "demo-tpl-team",
           name: "标准 SD 全流程",
-          description: "团队通用标准立项与交付节点顺序，全团队成员均可选用或 Fork",
+          description: "管理员个人维护的标准立项与交付节点模板",
           teamId: DEMO_TEAM_ID,
-          ownerId: null,
+          ownerId: "demo-admin-1",
           departmentId: null,
-          visibility: "TEAM",
+          visibility: "PRIVATE",
+          forkedFromId: null,
           nodes: {
             create: [
               "需求确认",
@@ -220,11 +227,12 @@ export async function resetDemoDatabase(
         data: {
           id: "demo-tpl-dept1",
           name: "肿瘤药效 CDX 标准流程",
-          description: "药理药效一部常用瘤体接种与分组给药节点模版",
+          description: "常用瘤体接种与分组给药个人节点模板",
           teamId: DEMO_TEAM_ID,
           ownerId: "demo-supervisor-1",
-          departmentId: "demo-dept-1",
-          visibility: "DEPARTMENT",
+          departmentId: null,
+          visibility: "PRIVATE",
+          forkedFromId: null,
           nodes: {
             create: [
               "细胞扩增",
@@ -245,11 +253,12 @@ export async function resetDemoDatabase(
         data: {
           id: "demo-tpl-dept2",
           name: "毒理预实验快速流程",
-          description: "安评毒理二部 MTD 单次/多次耐受试验模版",
+          description: "MTD 单次/多次耐受试验个人节点模板",
           teamId: DEMO_TEAM_ID,
           ownerId: "demo-supervisor-2",
-          departmentId: "demo-dept-2",
-          visibility: "DEPARTMENT",
+          departmentId: null,
+          visibility: "PRIVATE",
+          forkedFromId: null,
           nodes: {
             create: ["制剂配制", "耐受给药", "临床观察", "数据总结"].map(
               (name, index) => ({
@@ -266,12 +275,12 @@ export async function resetDemoDatabase(
         data: {
           id: "demo-tpl-fork-member",
           name: "肿瘤药效（陈序精简版）",
-          description: "个人 Fork 副本：仅保留核心节点，不进入公共模板库",
+          description: "个人节点模板：仅保留核心节点，新建项目时直接选用",
           teamId: DEMO_TEAM_ID,
           ownerId: "demo-member-1",
           departmentId: null,
           visibility: "PRIVATE",
-          forkedFromId: "demo-tpl-dept1",
+          forkedFromId: null,
           nodes: {
             create: [
               "细胞接种",

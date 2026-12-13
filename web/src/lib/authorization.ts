@@ -9,6 +9,7 @@ import {
 export type Actor = {
   id: string;
   name?: string | null;
+  avatar?: string | null;
   role: "MEMBER" | "SUPERVISOR" | "ADMIN";
   teamId: string;
 };
@@ -60,6 +61,7 @@ export const requireUser = cache(async (): Promise<Actor> => {
       select: {
         id: true,
         name: true,
+        avatar: true,
         role: true,
         teamId: true,
         active: true,
@@ -70,6 +72,7 @@ export const requireUser = cache(async (): Promise<Actor> => {
       return {
         id: demoUser.id,
         name: demoUser.name,
+        avatar: demoUser.avatar ?? null,
         role: demoUser.role,
         teamId: demoUser.teamId,
       };
@@ -98,6 +101,7 @@ export const requireUser = cache(async (): Promise<Actor> => {
     select: {
       id: true,
       name: true,
+      avatar: true,
       role: true,
       teamId: true,
       active: true,
@@ -117,6 +121,7 @@ export const requireUser = cache(async (): Promise<Actor> => {
   return {
     id: user.id,
     name: user.name,
+    avatar: user.avatar ?? null,
     role: user.role,
     teamId: user.teamId,
   };

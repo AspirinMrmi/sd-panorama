@@ -70,6 +70,7 @@ describe("requireUser", () => {
       select: {
         id: true,
         name: true,
+        avatar: true,
         role: true,
         teamId: true,
         active: true,
@@ -80,6 +81,7 @@ describe("requireUser", () => {
     expect(actor).toEqual({
       id: "user-1",
       name: "当前成员",
+      avatar: null,
       role: "MEMBER",
       teamId: "team-2",
     });
@@ -214,6 +216,7 @@ describe("requireUser", () => {
     await expect(requireUser()).resolves.toEqual({
       id: "user-1",
       name: "当前成员",
+      avatar: null,
       role: "MEMBER",
       teamId: "team-1",
     });
@@ -235,6 +238,7 @@ describe("requireUser", () => {
     await expect(requireUser()).resolves.toEqual({
       id: "demo-member-1",
       name: "陈序",
+      avatar: null,
       role: "MEMBER",
       teamId: "demo-team",
     });
@@ -244,6 +248,7 @@ describe("requireUser", () => {
       select: {
         id: true,
         name: true,
+        avatar: true,
         role: true,
         teamId: true,
         active: true,

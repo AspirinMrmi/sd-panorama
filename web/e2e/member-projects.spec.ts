@@ -18,19 +18,14 @@ test("member sees the complete owned timeline and cannot open team projects", as
   await expect(page).toHaveURL(/\/projects$/);
 });
 
-test("member can create or fork templates while shared unowned templates remain read-only", async ({
+test("member can create personal templates and does not see other users' templates", async ({
   page,
 }) => {
   await page.goto("/templates");
 
   await expect(page.getByRole("heading", { name: "节点模板" })).toBeVisible();
-  await expect(page.getByText("标准 SD 流程", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "新建模板" })).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Fork 模板：标准 SD 流程" }),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: /编辑模板/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /删除模板/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "新建模板" }).first()).toBeVisible();
+  await expect(page.getByText("标准 SD 流程", { exact: true })).toHaveCount(0);
 });
 
 test("desktop timeline remains contained and keeps the project column fixed", async ({

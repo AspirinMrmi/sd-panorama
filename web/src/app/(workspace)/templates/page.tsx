@@ -12,12 +12,12 @@ export default async function TemplatesPage() {
         <div>
           <h1 className="text-sm font-semibold text-foreground">节点模板</h1>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
-            创建并共享本部门原创模板，或 Fork 他人模板供自己使用
+            维护个人节点模板，新建项目时可直接选用
           </p>
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
-        <TemplateList actorId={actor.id} role={actor.role} templates={templates} />
+        <TemplateList templates={templates} />
       </div>
     </div>
   );

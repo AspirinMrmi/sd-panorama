@@ -4,7 +4,6 @@ import type {
   TemplateNode,
 } from "@/generated/prisma/client";
 import type { Actor } from "@/lib/authorization";
-import { AuthorizationError } from "@/lib/authorization";
 import {
   createTemplateSchema,
   deleteTemplateSchema,
@@ -12,34 +11,19 @@ import {
   type UpdateTemplateInput,
   updateTemplateSchema,
 } from "@/features/templates/schemas";
-import {
-  canManageTemplate,
-  resolveActorDepartmentId,
-  reusableLibraryTemplateWhere,
-  usableTemplateWhere,
-} from "./template-scope";
+import { usableTemplateWhere } from "./template-scope";
 
 export type TemplateWithNodes = NodeTemplate & {
   nodes: TemplateNode[];
-  owner?: { id: string; name: string } | null;
-  department?: { id: string; name: string } | null;
-  forkedFrom?: { id: string; name: string } | null;
 };
 
 const templateDetailInclude = {
   nodes: { orderBy: { sortOrder: "asc" as const } },
-  owner: { select: { id: true, name: true } },
-  department: { select: { id: true, name: true } },
-  forkedFrom: { select: { id: true, name: true } },
 };
 
 export class TemplateServiceError extends Error {
   constructor(
-    readonly code:
-      | "TEMPLATE_NAME_EXISTS"
-      | "TEMPLATE_NOT_FOUND"
-      | "SOURCE_TEMPLATE_NOT_FOUND"
-      | "NO_DEPARTMENT",
+    readonly code: "TEMPLATE_NAME_EXISTS" | "TEMPLATE_NOT_FOUND",
   ) {
     super(code);
     this.name = "TemplateServiceError";
@@ -62,23 +46,37 @@ function toNodeCreates(nodes: string[]) {
   }));
 }
 
-async function loadManageableTemplate(
+async function assertUniqueOwnedTemplateName(
+  transaction: Prisma.TransactionClient,
+  actor: Actor,
+  name: string,
+  excludeId?: string,
+) {
+  const duplicate = await transaction.nodeTemplate.findFirst({
+    where: {
+      ...usableTemplateWhere(actor),
+      name,
+      ...(excludeId ? { id: { not: excludeId } } : {}),
+    },
+    select: { id: true },
+  });
+  if (duplicate) throw new TemplateServiceError("TEMPLATE_NAME_EXISTS");
+}
+
+async function loadOwnedTemplate(
   transaction: Prisma.TransactionClient,
   actor: Actor,
   templateId: string,
 ) {
-  const departmentId = await resolveActorDepartmentId(transaction, actor);
   const template = await transaction.nodeTemplate.findFirst({
     where: {
       id: templateId,
-      ...usableTemplateWhere(actor, departmentId),
+      ...usableTemplateWhere(actor),
     },
-    select: { id: true, teamId: true, ownerId: true, visibility: true },
+    select: { id: true },
   });
 
   if (!template) throw new TemplateServiceError("TEMPLATE_NOT_FOUND");
-  if (!canManageTemplate(actor, template)) throw new AuthorizationError();
-
   return template;
 }
 
@@ -91,39 +89,7 @@ export async function createTemplate(
 
   try {
     return await db.$transaction(async (transaction) => {
-      const departmentId = await resolveActorDepartmentId(transaction, actor);
-
-      if (data.forkedFromId) {
-        const source = await transaction.nodeTemplate.findFirst({
-          where: {
-            id: data.forkedFromId,
-            ...reusableLibraryTemplateWhere(actor, departmentId),
-          },
-          select: { id: true },
-        });
-        if (!source) {
-          throw new TemplateServiceError("SOURCE_TEMPLATE_NOT_FOUND");
-        }
-
-        return transaction.nodeTemplate.create({
-          data: {
-            name: data.name,
-            description: data.description ?? null,
-            teamId: actor.teamId,
-            ownerId: actor.id,
-            departmentId: null,
-            visibility: "PRIVATE",
-            forkedFromId: source.id,
-            nodes: { create: toNodeCreates(data.nodes) },
-          },
-          include: templateDetailInclude,
-        });
-      }
-
-      const isAdmin = actor.role === "ADMIN";
-      if (!isAdmin && !departmentId) {
-        throw new TemplateServiceError("NO_DEPARTMENT");
-      }
+      await assertUniqueOwnedTemplateName(transaction, actor, data.name);
 
       return transaction.nodeTemplate.create({
         data: {
@@ -131,8 +97,8 @@ export async function createTemplate(
           description: data.description ?? null,
           teamId: actor.teamId,
           ownerId: actor.id,
-          departmentId: isAdmin ? null : departmentId,
-          visibility: isAdmin ? "TEAM" : "DEPARTMENT",
+          departmentId: null,
+          visibility: "PRIVATE",
           forkedFromId: null,
           nodes: { create: toNodeCreates(data.nodes) },
         },
@@ -157,7 +123,13 @@ export async function updateTemplate(
 
   try {
     return await db.$transaction(async (transaction) => {
-      const template = await loadManageableTemplate(transaction, actor, data.id);
+      const template = await loadOwnedTemplate(transaction, actor, data.id);
+      await assertUniqueOwnedTemplateName(
+        transaction,
+        actor,
+        data.name,
+        template.id,
+      );
 
       return transaction.nodeTemplate.update({
         where: { id: template.id },
@@ -186,7 +158,7 @@ export async function deleteTemplate(actor: Actor, id: string) {
   const { db } = await import("@/lib/db");
 
   return db.$transaction(async (transaction) => {
-    const template = await loadManageableTemplate(transaction, actor, templateId);
+    const template = await loadOwnedTemplate(transaction, actor, templateId);
     return transaction.nodeTemplate.delete({ where: { id: template.id } });
   });
 }

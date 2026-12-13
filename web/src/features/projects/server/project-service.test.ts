@@ -1,13 +1,13 @@
 import { db } from "@/lib/db";
 import type { Actor } from "@/lib/authorization";
-import { AuthorizationError } from "@/lib/authorization";
 import {
   createTemplate,
   deleteTemplate,
   updateTemplate,
 } from "@/features/templates/server/template-service";
-import type { TemplateVisibility } from "@/features/templates/server/template-scope";
 import { createProject } from "./project-service";
+
+type TemplateVisibility = "TEAM" | "DEPARTMENT" | "PRIVATE";
 
 type StoredUser = {
   id: string;
@@ -78,6 +78,17 @@ function matchesTemplateWhere(
       Array.isArray((expected as { in: unknown }).in)
     ) {
       if (!(expected as { in: string[] }).in.includes(template.visibility)) {
+        return false;
+      }
+      continue;
+    }
+
+    if (
+      typeof expected === "object" &&
+      expected !== null &&
+      "not" in expected
+    ) {
+      if ((template as Record<string, unknown>)[key] === (expected as { not: unknown }).not) {
         return false;
       }
       continue;
@@ -338,9 +349,9 @@ describe("project creation", () => {
       {
         id: templateId,
         teamId: supervisor.teamId,
-        ownerId: null,
+        ownerId: supervisor.id,
         departmentId: null,
-        visibility: "TEAM",
+        visibility: "PRIVATE",
         forkedFromId: null,
         name: "标准流程",
         description: null,
@@ -414,78 +425,58 @@ describe("project creation", () => {
     expect(database.state.projects).toHaveLength(0);
   });
 
-  it("allows using own private fork or same-department template but blocks other department or other private fork", async () => {
+  it("allows using only the actor's own templates and blocks templates owned by others or unowned", async () => {
     database.state.templates.push(
       {
-        id: "dept-1-tpl",
-        teamId: "team-1",
-        ownerId: memberDept1.id,
-        departmentId: "dept-1",
-        visibility: "DEPARTMENT",
-        forkedFromId: null,
-        name: "一部模板",
-        description: null,
-        nodes: [{ id: "n1", templateId: "dept-1-tpl", name: "立项", sortOrder: 100 }],
-      },
-      {
-        id: "dept-2-tpl",
-        teamId: "team-1",
-        ownerId: memberDept2.id,
-        departmentId: "dept-2",
-        visibility: "DEPARTMENT",
-        forkedFromId: null,
-        name: "二部模板",
-        description: null,
-        nodes: [{ id: "n2", templateId: "dept-2-tpl", name: "立项", sortOrder: 100 }],
-      },
-      {
-        id: "private-fork-1",
+        id: "member-1-tpl",
         teamId: "team-1",
         ownerId: memberDept1.id,
         departmentId: null,
         visibility: "PRIVATE",
-        forkedFromId: templateId,
-        name: "我的私有副本",
+        forkedFromId: null,
+        name: "我的个人模板",
         description: null,
-        nodes: [{ id: "n3", templateId: "private-fork-1", name: "自用节点", sortOrder: 100 }],
+        nodes: [{ id: "n1", templateId: "member-1-tpl", name: "自用节点", sortOrder: 100 }],
+      },
+      {
+        id: "unowned-tpl",
+        teamId: "team-1",
+        ownerId: null,
+        departmentId: null,
+        visibility: "TEAM",
+        forkedFromId: null,
+        name: "历史无主模板",
+        description: null,
+        nodes: [{ id: "n2", templateId: "unowned-tpl", name: "立项", sortOrder: 100 }],
       },
     );
 
-    const ownForkProject = await createProject(memberDept1, {
-      code: "BCT-FORK-1",
-      name: "Fork项目",
+    const ownProject = await createProject(memberDept1, {
+      code: "BCT-OWN-1",
+      name: "个人模板项目",
       customer: "启明生物",
       description: "",
-      templateId: "private-fork-1",
+      templateId: "member-1-tpl",
     });
-    expect(ownForkProject.nodes.map((n) => n.name)).toEqual(["自用节点"]);
-
-    const sameDeptProject = await createProject(memberOtherDept1, {
-      code: "BCT-DEPT-1",
-      name: "同部门项目",
-      customer: "启明生物",
-      description: "",
-      templateId: "dept-1-tpl",
-    });
-    expect(sameDeptProject.nodes.map((n) => n.name)).toEqual(["立项"]);
+    expect(ownProject.nodes.map((n) => n.name)).toEqual(["自用节点"]);
 
     await expect(
       createProject(memberOtherDept1, {
-        code: "BCT-PRIV-X",
-        name: "越权私有",
+        code: "BCT-OTHER-1",
+        name: "使用他人模板",
         customer: "启明生物",
         description: "",
-        templateId: "private-fork-1",
+        templateId: "member-1-tpl",
       }),
     ).rejects.toMatchObject({ code: "TEMPLATE_NOT_FOUND" });
 
     await expect(
       createProject(memberDept1, {
-        code: "BCT-DEPT-X",
-        name: "跨部门",
+        code: "BCT-UNOWNED-1",
+        name: "使用历史无主模板",
         customer: "启明生物",
         description: "",
-        templateId: "dept-2-tpl",
+        templateId: "unowned-tpl",
       }),
     ).rejects.toMatchObject({ code: "TEMPLATE_NOT_FOUND" });
   });
@@ -540,15 +531,15 @@ describe("template mutations", () => {
     database.state.templates = [];
   });
 
-  it("creates trimmed department-scoped template for supervisor or member", async () => {
+  it("allows every role including unassigned members to create personal PRIVATE templates", async () => {
     const supervisorTemplate = await createTemplate(supervisor, {
       name: " 标准流程 ",
       nodes: [" 需求确认 ", "方案评审"],
     });
-
     expect(supervisorTemplate.name).toBe("标准流程");
-    expect(supervisorTemplate.visibility).toBe("DEPARTMENT");
-    expect(supervisorTemplate.departmentId).toBe("dept-1");
+    expect(supervisorTemplate.visibility).toBe("PRIVATE");
+    expect(supervisorTemplate.departmentId).toBeNull();
+    expect(supervisorTemplate.forkedFromId).toBeNull();
     expect(supervisorTemplate.ownerId).toBe(supervisor.id);
     expect(
       supervisorTemplate.nodes.map(({ name, sortOrder }) => ({ name, sortOrder })),
@@ -557,214 +548,101 @@ describe("template mutations", () => {
       { name: "方案评审", sortOrder: 200 },
     ]);
 
-    const memberTemplate = await createTemplate(memberDept1, {
-      name: "成员流程",
-      nodes: ["需求确认"],
+    const noDeptTemplate = await createTemplate(memberNoDept, {
+      name: "标准流程",
+      nodes: ["个人节点"],
     });
-    expect(memberTemplate.visibility).toBe("DEPARTMENT");
-    expect(memberTemplate.departmentId).toBe("dept-1");
-    expect(memberTemplate.ownerId).toBe(memberDept1.id);
+    expect(noDeptTemplate.visibility).toBe("PRIVATE");
+    expect(noDeptTemplate.departmentId).toBeNull();
+    expect(noDeptTemplate.ownerId).toBe(memberNoDept.id);
+
+    const adminTemplate = await createTemplate(admin, {
+      name: "标准流程",
+      nodes: ["管理员节点"],
+    });
+    expect(adminTemplate.visibility).toBe("PRIVATE");
+    expect(adminTemplate.departmentId).toBeNull();
+    expect(adminTemplate.ownerId).toBe(admin.id);
   });
 
-  it("blocks original template creation for unassigned member but allows forking a TEAM template", async () => {
+  it("rejects duplicate template names for the same owner even across legacy visibility rows", async () => {
     database.state.templates = [
       {
-        id: templateId,
+        id: "legacy-own",
+        teamId: "team-1",
+        ownerId: memberDept1.id,
+        departmentId: "dept-1",
+        visibility: "DEPARTMENT",
+        forkedFromId: null,
+        name: "我的流程",
+        description: null,
+        nodes: [{ id: "n1", templateId: "legacy-own", name: "A", sortOrder: 100 }],
+      },
+    ];
+
+    await expect(
+      createTemplate(memberDept1, { name: "我的流程", nodes: ["B"] }),
+    ).rejects.toMatchObject({ code: "TEMPLATE_NAME_EXISTS" });
+
+    // Another user may still use the same name independently
+    const colleagueTemplate = await createTemplate(memberDept2, {
+      name: "我的流程",
+      nodes: ["B"],
+    });
+    expect(colleagueTemplate.ownerId).toBe(memberDept2.id);
+  });
+
+  it("restricts edit and delete strictly to the template owner", async () => {
+    database.state.templates = [
+      {
+        id: "member1-tpl",
+        teamId: "team-1",
+        ownerId: memberDept1.id,
+        departmentId: null,
+        visibility: "PRIVATE",
+        forkedFromId: null,
+        name: "个人模板",
+        description: null,
+        nodes: [{ id: "n1", templateId: "member1-tpl", name: "A", sortOrder: 100 }],
+      },
+      {
+        id: "legacy-unowned",
         teamId: "team-1",
         ownerId: null,
         departmentId: null,
         visibility: "TEAM",
         forkedFromId: null,
-        name: "团队公共流程",
+        name: "历史无主模板",
         description: null,
-        nodes: [{ id: "tn-1", templateId, name: "需求确认", sortOrder: 100 }],
+        nodes: [{ id: "n2", templateId: "legacy-unowned", name: "B", sortOrder: 100 }],
       },
     ];
 
     await expect(
-      createTemplate(memberNoDept, { name: "未分配部门原创", nodes: ["节点1"] }),
-    ).rejects.toMatchObject({ code: "NO_DEPARTMENT" });
-
-    const forked = await createTemplate(memberNoDept, {
-      name: "我的私有分支",
-      forkedFromId: templateId,
-      nodes: ["需求确认"],
-    });
-    expect(forked.visibility).toBe("PRIVATE");
-    expect(forked.departmentId).toBeNull();
-    expect(forked.forkedFromId).toBe(templateId);
-    expect(forked.ownerId).toBe(memberNoDept.id);
-  });
-
-  it("creates TEAM-scoped template for ADMIN", async () => {
-    const template = await createTemplate(admin, {
-      name: "全团队公共模板",
-      nodes: ["节点A"],
-    });
-
-    expect(template.visibility).toBe("TEAM");
-    expect(template.departmentId).toBeNull();
-    expect(template.ownerId).toBe(admin.id);
-  });
-
-  it("forks same-department or TEAM originals as PRIVATE and rejects private or cross-department sources", async () => {
-    database.state.templates = [
-      {
-        id: "dept1-orig",
-        teamId: "team-1",
-        ownerId: memberDept1.id,
-        departmentId: "dept-1",
-        visibility: "DEPARTMENT",
-        forkedFromId: null,
-        name: "一部原创",
-        description: null,
-        nodes: [{ id: "n1", templateId: "dept1-orig", name: "A", sortOrder: 100 }],
-      },
-      {
-        id: "dept2-orig",
-        teamId: "team-1",
-        ownerId: memberDept2.id,
-        departmentId: "dept-2",
-        visibility: "DEPARTMENT",
-        forkedFromId: null,
-        name: "二部原创",
-        description: null,
-        nodes: [{ id: "n2", templateId: "dept2-orig", name: "B", sortOrder: 100 }],
-      },
-      {
-        id: "priv-copy",
-        teamId: "team-1",
-        ownerId: memberDept1.id,
-        departmentId: null,
-        visibility: "PRIVATE",
-        forkedFromId: "dept1-orig",
-        name: "私有Fork",
-        description: null,
-        nodes: [{ id: "n3", templateId: "priv-copy", name: "C", sortOrder: 100 }],
-      },
-    ];
-
-    const forked = await createTemplate(memberOtherDept1, {
-      name: "一部原创（副本）",
-      forkedFromId: "dept1-orig",
-      nodes: ["A", "D"],
-    });
-    expect(forked.visibility).toBe("PRIVATE");
-    expect(forked.departmentId).toBeNull();
-    expect(forked.forkedFromId).toBe("dept1-orig");
-    expect(forked.ownerId).toBe(memberOtherDept1.id);
-
-    await expect(
-      createTemplate(memberOtherDept1, {
-        name: "二部副本",
-        forkedFromId: "dept2-orig",
-        nodes: ["B"],
-      }),
-    ).rejects.toMatchObject({ code: "SOURCE_TEMPLATE_NOT_FOUND" });
-
-    await expect(
-      createTemplate(memberDept1, {
-        name: "套娃Fork",
-        forkedFromId: "priv-copy",
-        nodes: ["C"],
-      }),
-    ).rejects.toMatchObject({ code: "SOURCE_TEMPLATE_NOT_FOUND" });
-  });
-
-  it("enforces ownership on shared originals and hides private or cross-department templates", async () => {
-    database.state.templates = [
-      {
-        id: "dept1-orig",
-        teamId: "team-1",
-        ownerId: memberDept1.id,
-        departmentId: "dept-1",
-        visibility: "DEPARTMENT",
-        forkedFromId: null,
-        name: "一部原创",
-        description: null,
-        nodes: [{ id: "n1", templateId: "dept1-orig", name: "A", sortOrder: 100 }],
-      },
-      {
-        id: "dept2-orig",
-        teamId: "team-1",
-        ownerId: memberDept2.id,
-        departmentId: "dept-2",
-        visibility: "DEPARTMENT",
-        forkedFromId: null,
-        name: "二部原创",
-        description: null,
-        nodes: [{ id: "n2", templateId: "dept2-orig", name: "B", sortOrder: 100 }],
-      },
-      {
-        id: "priv-copy",
-        teamId: "team-1",
-        ownerId: memberDept1.id,
-        departmentId: null,
-        visibility: "PRIVATE",
-        forkedFromId: "dept1-orig",
-        name: "私有Fork",
-        description: null,
-        nodes: [{ id: "n3", templateId: "priv-copy", name: "C", sortOrder: 100 }],
-      },
-    ];
-
-    await expect(
-      updateTemplate(memberOtherDept1, {
-        id: "dept1-orig",
-        name: "越权修改",
-        nodes: ["X"],
-      }),
-    ).rejects.toBeInstanceOf(AuthorizationError);
-
-    await expect(deleteTemplate(supervisor, "dept1-orig")).rejects.toBeInstanceOf(
-      AuthorizationError,
-    );
-
-    await expect(
-      updateTemplate(memberOtherDept1, {
-        id: "priv-copy",
-        name: "不可见私有",
+      updateTemplate(supervisor, {
+        id: "member1-tpl",
+        name: "主管篡改",
         nodes: ["X"],
       }),
     ).rejects.toMatchObject({ code: "TEMPLATE_NOT_FOUND" });
 
-    await expect(deleteTemplate(memberDept1, "dept2-orig")).rejects.toMatchObject({
+    await expect(deleteTemplate(admin, "member1-tpl")).rejects.toMatchObject({
       code: "TEMPLATE_NOT_FOUND",
     });
-  });
 
-  it("allows supervisor and admin to edit or delete legacy unowned TEAM templates while blocking members", async () => {
-    database.state.templates = [
-      {
-        id: templateId,
-        teamId: "team-1",
-        ownerId: null,
-        departmentId: null,
-        visibility: "TEAM",
-        forkedFromId: null,
-        name: "历史公共模板",
-        description: null,
-        nodes: [{ id: "n1", templateId, name: "A", sortOrder: 100 }],
-      },
-    ];
-
-    await expect(
-      updateTemplate(memberDept1, {
-        id: templateId,
-        name: "成员篡改",
-        nodes: ["X"],
-      }),
-    ).rejects.toBeInstanceOf(AuthorizationError);
-
-    const updated = await updateTemplate(supervisor, {
-      id: templateId,
-      name: "历史公共模板-更新",
-      nodes: ["A1"],
+    await expect(deleteTemplate(admin, "legacy-unowned")).rejects.toMatchObject({
+      code: "TEMPLATE_NOT_FOUND",
     });
-    expect(updated.name).toBe("历史公共模板-更新");
 
-    await expect(deleteTemplate(admin, templateId)).resolves.toMatchObject({
-      id: templateId,
+    const updated = await updateTemplate(memberDept1, {
+      id: "member1-tpl",
+      name: "个人模板-更新",
+      nodes: ["A1", "A2"],
+    });
+    expect(updated.name).toBe("个人模板-更新");
+
+    await expect(deleteTemplate(memberDept1, "member1-tpl")).resolves.toMatchObject({
+      id: "member1-tpl",
     });
   });
 
@@ -776,8 +654,8 @@ describe("template mutations", () => {
         ownerId: memberDept1.id,
         departmentId: null,
         visibility: "PRIVATE",
-        forkedFromId: templateId,
-        name: "我的副本",
+        forkedFromId: null,
+        name: "我的模板",
         description: null,
         nodes: [{ id: "n1", templateId: "priv-copy", name: "A", sortOrder: 100 }],
       },
@@ -785,14 +663,12 @@ describe("template mutations", () => {
 
     const updated = await updateTemplate(memberDept1, {
       id: "priv-copy",
-      name: "我的副本-改",
+      name: "我的模板-改",
       nodes: ["A", "B"],
-      // Runtime-injected extra fields must be stripped by updateTemplateSchema
-      ...({ forkedFromId: undefined, visibility: "TEAM" } as Record<string, unknown>),
+      ...({ visibility: "TEAM" } as Record<string, unknown>),
     } as Parameters<typeof updateTemplate>[1]);
 
     expect(updated.visibility).toBe("PRIVATE");
-    expect(updated.forkedFromId).toBe(templateId);
     expect(updated.departmentId).toBeNull();
   });
 

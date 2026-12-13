@@ -76,6 +76,7 @@ model User {
   name             String
   login            String        @unique
   passwordHash     String
+  avatar           String?
   role             Role          @default(MEMBER)
   active           Boolean       @default(true)
   sessionVersion   Int           @default(0)

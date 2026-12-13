@@ -29,9 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -239,50 +237,11 @@ export function NewProjectDialog({
                 <SelectValue placeholder="请选择节点模板" />
               </SelectTrigger>
               <SelectContent>
-                {(() => {
-                  const forkTemplates = templates.filter(
-                    (template) => template.visibility === "PRIVATE",
-                  );
-                  const libraryTemplates = templates.filter(
-                    (template) => template.visibility !== "PRIVATE",
-                  );
-                  const libraryNames = new Set(
-                    libraryTemplates.map((template) => template.name),
-                  );
-                  const formatForkLabel = (template: TemplateOption) =>
-                    libraryNames.has(template.name)
-                      ? `${template.name}（我的 Fork）`
-                      : template.name;
-
-                  if (forkTemplates.length > 0 && libraryTemplates.length > 0) {
-                    return (
-                      <>
-                        <SelectGroup>
-                          <SelectLabel>我的 Fork 模板</SelectLabel>
-                          {forkTemplates.map((template) => (
-                            <SelectItem key={template.id} value={template.id}>
-                              {formatForkLabel(template)}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                        <SelectGroup>
-                          <SelectLabel>模板库</SelectLabel>
-                          {libraryTemplates.map((template) => (
-                            <SelectItem key={template.id} value={template.id}>
-                              {template.name}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </>
-                    );
-                  }
-
-                  return templates.map((template) => (
-                    <SelectItem key={template.id} value={template.id}>
-                      {template.name}
-                    </SelectItem>
-                  ));
-                })()}
+                {templates.map((template) => (
+                  <SelectItem key={template.id} value={template.id}>
+                    {template.name}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
             <input type="hidden" name="templateId" value={templateId} />
