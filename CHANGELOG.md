@@ -2,6 +2,14 @@
 
 所有重要更新都会自动记录在本文件中（由 `release-please` 基于合并到 `main` 的提交自动维护，版本号遵循语义化版本规范）。
 
+## [0.11.0](https://github.com/AspirinMrmi/sd-panorama/compare/v0.10.1...v0.11.0) (2026-12-13)
+
+
+### ✨ 新功能
+
+* **bookmarks:** support subcategory tree and grouped list view ([aee6c7c](https://github.com/AspirinMrmi/sd-panorama/commit/aee6c7c28f9df59925da0acb4832be4e1d6cd571))
+* **bookmarks:** support subcategory tree and grouped list view ([6502a9c](https://github.com/AspirinMrmi/sd-panorama/commit/6502a9c7a78e4ea6507160dbb27dbd8140b3c8d1))
+
 ## [0.10.1](https://github.com/AspirinMrmi/sd-panorama/compare/v0.10.0...v0.10.1) (2026-12-13)
 
 
