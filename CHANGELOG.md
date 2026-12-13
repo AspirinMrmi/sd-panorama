@@ -2,6 +2,14 @@
 
 所有重要更新都会自动记录在本文件中（由 `release-please` 基于合并到 `main` 的提交自动维护，版本号遵循语义化版本规范）。
 
+## [0.10.1](https://github.com/AspirinMrmi/sd-panorama/compare/v0.10.0...v0.10.1) (2026-12-13)
+
+
+### 🐛 问题修复
+
+* **ui:** remove redundant hint copy in avatar picker and template list ([ca36fb3](https://github.com/AspirinMrmi/sd-panorama/commit/ca36fb3caa3779752b276e304c76a2c964163ba2))
+* **ui:** 精简头像弹窗与模板列表的冗余提示文案 ([6df9c33](https://github.com/AspirinMrmi/sd-panorama/commit/6df9c339b617590724b75342d77ecd9e69a0c81c))
+
 ## [0.10.0](https://github.com/AspirinMrmi/sd-panorama/compare/v0.9.0...v0.10.0) (2026-12-13)
 
 
