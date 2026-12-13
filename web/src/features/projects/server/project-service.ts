@@ -1,8 +1,5 @@
 import type { Project, ProjectNode } from "@/generated/prisma/client";
-import {
-  resolveActorDepartmentId,
-  usableTemplateWhere,
-} from "@/features/templates/server/template-scope";
+import { usableTemplateWhere } from "@/features/templates/server/template-scope";
 import type { Actor } from "@/lib/authorization";
 import {
   createProjectSchema,
@@ -41,10 +38,7 @@ export async function createProject(
         ? await transaction.nodeTemplate.findFirst({
             where: {
               id: data.templateId,
-              ...usableTemplateWhere(
-                actor,
-                await resolveActorDepartmentId(transaction, actor),
-              ),
+              ...usableTemplateWhere(actor),
             },
             include: { nodes: { orderBy: { sortOrder: "asc" } } },
           })

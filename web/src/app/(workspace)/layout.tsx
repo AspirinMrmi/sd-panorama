@@ -67,6 +67,7 @@ export default async function WorkspaceLayout({
             workspaceItems={visibleWorkspaceNav}
             toolItems={visibleToolNav}
             userName={actor.name}
+            userAvatar={actor.avatar}
             userRole={actor.role}
             demoMode
           />
@@ -84,6 +85,7 @@ export default async function WorkspaceLayout({
         workspaceItems={visibleWorkspaceNav}
         toolItems={visibleToolNav}
         userName={actor.name}
+        userAvatar={actor.avatar}
         userRole={actor.role}
       />
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">{children}</main>

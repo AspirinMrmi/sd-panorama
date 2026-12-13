@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { LogOut } from "lucide-react";
+import { LogOut, UserRoundPen } from "lucide-react";
 import type { Role } from "@/generated/prisma/enums";
 import { signOutAction } from "@/features/auth/actions/sign-out";
+import { AvatarPickerDialog } from "@/features/avatar/components/avatar-picker-dialog";
+import { UserAvatar } from "@/features/avatar/components/user-avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,19 +24,28 @@ const roleLabels: Record<Role, string> = {
 
 export function UserMenu({
   name,
+  avatar = null,
   role,
   collapsed = false,
   demoMode = false,
 }: {
   name?: string | null;
+  avatar?: string | null;
   role: Role;
   collapsed?: boolean;
   demoMode?: boolean;
 }) {
   const displayName = name ?? "当前用户";
-  const initial = name?.slice(0, 1) ?? "我";
   const [open, setOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [localAvatar, setLocalAvatar] = useState<{
+    propAvatar: string | null;
+    value: string | null;
+  }>({ propAvatar: avatar, value: avatar });
   const [isPending, startTransition] = useTransition();
+
+  const currentAvatar =
+    localAvatar.propAvatar === avatar ? localAvatar.value : avatar;
 
   function handleSignOut() {
     startTransition(async () => {
@@ -57,9 +68,7 @@ export function UserMenu({
                 : "flex w-full items-center gap-2 rounded-md px-2 py-2 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-brand"
             }
           >
-            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-muted text-[11px] font-bold text-brand">
-              {initial}
-            </span>
+            <UserAvatar name={displayName} avatar={currentAvatar} size="sm" />
             {!collapsed ? (
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-medium text-foreground">
@@ -88,6 +97,15 @@ export function UserMenu({
             </span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onSelect={() => {
+              setOpen(false);
+              setPickerOpen(true);
+            }}
+          >
+            <UserRoundPen />
+            更换头像
+          </DropdownMenuItem>
           {demoMode ? (
             <DropdownMenuItem disabled>
               演示模式免登录 · 顶部可切换视角
@@ -107,6 +125,17 @@ export function UserMenu({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <AvatarPickerDialog
+        key={`${displayName}-${currentAvatar ?? "default"}`}
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        userName={displayName}
+        currentAvatar={currentAvatar}
+        onUpdated={(nextAvatar) =>
+          setLocalAvatar({ propAvatar: avatar, value: nextAvatar })
+        }
+      />
     </div>
   );
 }

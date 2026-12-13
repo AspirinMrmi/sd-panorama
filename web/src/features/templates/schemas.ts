@@ -13,12 +13,6 @@ export const createTemplateSchema = z.object({
   name: templateNameSchema,
   nodes: z.array(templateNodeNameSchema).min(1).max(20),
   description: templateDescriptionSchema,
-  forkedFromId: z
-    .string()
-    .trim()
-    .min(1)
-    .optional()
-    .transform((value) => (value ? value : undefined)),
 });
 
 export const updateTemplateSchema = z.object({

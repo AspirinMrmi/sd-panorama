@@ -20,8 +20,6 @@ export type TemplateActionErrorCode =
   | "UNAUTHENTICATED"
   | "FORBIDDEN"
   | "NOT_FOUND"
-  | "SOURCE_NOT_FOUND"
-  | "NO_DEPARTMENT"
   | "NAME_EXISTS"
   | "VALIDATION_ERROR"
   | "SAVE_FAILED";
@@ -35,9 +33,7 @@ const errorMessages: Record<TemplateActionErrorCode, string> = {
   UNAUTHENTICATED: "登录状态已失效，请重新登录",
   FORBIDDEN: "仅模板创建者可编辑或删除该模板",
   NOT_FOUND: "模板不存在或无权访问",
-  SOURCE_NOT_FOUND: "所选源模板不存在或不支持 Fork",
-  NO_DEPARTMENT: "当前账号尚未归属部门，请联系管理员分配部门后再创建原创模板",
-  NAME_EXISTS: "当前范围已存在同名模板，请更换名称",
+  NAME_EXISTS: "你已存在同名模板，请更换名称",
   VALIDATION_ERROR: "请填写模板名称并至少保留一个节点",
   SAVE_FAILED: "保存失败，请重试",
 };
@@ -56,10 +52,6 @@ function errorCode(error: unknown): TemplateActionErrorCode {
         return "FORBIDDEN";
       case "TEMPLATE_NOT_FOUND":
         return "NOT_FOUND";
-      case "SOURCE_TEMPLATE_NOT_FOUND":
-        return "SOURCE_NOT_FOUND";
-      case "NO_DEPARTMENT":
-        return "NO_DEPARTMENT";
       case "TEMPLATE_NAME_EXISTS":
         return "NAME_EXISTS";
     }

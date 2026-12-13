@@ -232,11 +232,22 @@ export async function seedDatabase(
 
   const template = await db.nodeTemplate.upsert({
     where: { id: "e2e-standard-template" },
-    update: { name: "标准 SD 流程", teamId: team.id },
+    update: {
+      name: "标准 SD 流程",
+      teamId: team.id,
+      ownerId: "e2e-supervisor-user",
+      departmentId: null,
+      visibility: "PRIVATE",
+      forkedFromId: null,
+    },
     create: {
       id: "e2e-standard-template",
       name: "标准 SD 流程",
       teamId: team.id,
+      ownerId: "e2e-supervisor-user",
+      departmentId: null,
+      visibility: "PRIVATE",
+      forkedFromId: null,
     },
   });
   await db.templateNode.deleteMany({ where: { templateId: template.id } });

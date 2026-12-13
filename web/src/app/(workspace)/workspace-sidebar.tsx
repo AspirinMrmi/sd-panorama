@@ -63,12 +63,14 @@ export function WorkspaceSidebar({
   workspaceItems,
   toolItems,
   userName,
+  userAvatar,
   userRole,
   demoMode = false,
 }: {
   workspaceItems: WorkspaceNavigationItem[];
   toolItems: WorkspaceNavigationItem[];
   userName?: string | null;
+  userAvatar?: string | null;
   userRole: Role;
   demoMode?: boolean;
 }) {
@@ -89,7 +91,7 @@ export function WorkspaceSidebar({
     >
       <div
         className={cn(
-          "flex h-13 shrink-0 items-center border-b border-border bg-surface-2",
+          "flex h-14 shrink-0 items-center border-b border-border bg-surface-2",
           collapsed ? "justify-center px-2" : "gap-2 px-4",
         )}
       >
@@ -153,6 +155,7 @@ export function WorkspaceSidebar({
       ) : null}
       <UserMenu
         name={userName}
+        avatar={userAvatar}
         role={userRole}
         collapsed={collapsed}
         demoMode={demoMode}

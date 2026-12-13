@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -26,13 +26,6 @@ import {
 } from "@/features/auth/client/redirect-to-login";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Tooltip,
@@ -45,7 +38,6 @@ import type { TemplateView } from "@/features/templates/server/template-queries"
 
 export type TemplateEditorInput = {
   id?: string;
-  forkedFromId?: string;
   name: string;
   description?: string;
   nodes: string[];
@@ -55,21 +47,8 @@ type EditableNode = { id: string; name: string };
 
 type Props = {
   template?: TemplateView;
-  actorId?: string;
-  role?: "MEMBER" | "SUPERVISOR" | "ADMIN";
-  forkSources?: TemplateView[];
-  initialForkSource?: TemplateView;
-  onForkSourceChange?: (isFork: boolean) => void;
   onSave: (input: TemplateEditorInput) => Promise<TemplateActionResult>;
 };
-
-const BLANK_FORK_SOURCE = "__blank__";
-
-function buildForkName(sourceName: string) {
-  const suffix = "（副本）";
-  const maxBaseLength = 120 - suffix.length;
-  return `${sourceName.slice(0, maxBaseLength)}${suffix}`;
-}
 
 function SortableNode({
   node,
@@ -140,33 +119,11 @@ function SortableNode({
   );
 }
 
-export function TemplateEditor({
-  template,
-  actorId,
-  role,
-  forkSources,
-  initialForkSource,
-  onForkSourceChange,
-  onSave,
-}: Props) {
-  const isCreateMode = !template;
-  const [forkedFromId, setForkedFromId] = useState<string | undefined>(
-    isCreateMode ? initialForkSource?.id : undefined,
-  );
-  const [name, setName] = useState(
-    template?.name ??
-      (initialForkSource ? buildForkName(initialForkSource.name) : ""),
-  );
-  const [description, setDescription] = useState(
-    template?.description ?? initialForkSource?.description ?? "",
-  );
+export function TemplateEditor({ template, onSave }: Props) {
+  const [name, setName] = useState(template?.name ?? "");
+  const [description, setDescription] = useState(template?.description ?? "");
   const [nodes, setNodes] = useState<EditableNode[]>(
-    template?.nodes.map((node) => ({ id: node.id, name: node.name })) ??
-      initialForkSource?.nodes.map((node, index) => ({
-        id: `fork-${initialForkSource.id}-${index}`,
-        name: node.name,
-      })) ??
-      [],
+    template?.nodes.map((node) => ({ id: node.id, name: node.name })) ?? [],
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -174,49 +131,6 @@ export function TemplateEditor({
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-
-  // Present colleagues' shared templates before the user's own originals.
-  const sortedForkSources = useMemo(() => {
-    if (!forkSources?.length) return [];
-    const others: TemplateView[] = [];
-    const own: TemplateView[] = [];
-    for (const source of forkSources) {
-      if (actorId && source.ownerId === actorId) {
-        own.push(source);
-      } else {
-        others.push(source);
-      }
-    }
-    return [...others, ...own];
-  }, [forkSources, actorId]);
-
-  function handleForkSourceSelect(value: string) {
-    if (value === BLANK_FORK_SOURCE) {
-      setForkedFromId(undefined);
-      setName("");
-      setDescription("");
-      setNodes([]);
-      setError(null);
-      onForkSourceChange?.(false);
-      return;
-    }
-
-    const source = sortedForkSources.find((item) => item.id === value);
-    if (!source) return;
-
-    const stamp = Date.now();
-    setForkedFromId(source.id);
-    setName(buildForkName(source.name));
-    setDescription(source.description ?? "");
-    setNodes(
-      source.nodes.map((node, index) => ({
-        id: `fork-${source.id}-${index}-${stamp}`,
-        name: node.name,
-      })),
-    );
-    setError(null);
-    onForkSourceChange?.(true);
-  }
 
   function nodeName(id: string | number) {
     return nodes.find((node) => node.id === String(id))?.name || "未命名节点";
@@ -257,7 +171,6 @@ export function TemplateEditor({
     try {
       const result = await onSave({
         ...(template ? { id: template.id } : {}),
-        ...(forkedFromId && isCreateMode ? { forkedFromId } : {}),
         name: trimmedName,
         description: trimmedDescription || undefined,
         nodes: trimmedNodes,
@@ -323,55 +236,6 @@ export function TemplateEditor({
   return (
     <TooltipProvider>
       <div className="space-y-3">
-        {isCreateMode && sortedForkSources.length > 0 ? (
-          <div className="space-y-1">
-            <label
-              htmlFor="template-fork-source"
-              className="text-xs font-medium text-foreground"
-            >
-              基于已有模板 Fork（可选）
-            </label>
-            <Select
-              value={forkedFromId ?? BLANK_FORK_SOURCE}
-              disabled={pending}
-              onValueChange={handleForkSourceSelect}
-            >
-              <SelectTrigger
-                type="button"
-                id="template-fork-source"
-                aria-label="基于已有模板 Fork"
-                className="h-9 w-full rounded-md bg-surface-2 text-sm"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={BLANK_FORK_SOURCE}>
-                  从空白新建（原创模板）
-                </SelectItem>
-                {sortedForkSources.map((src) => (
-                  <SelectItem key={src.id} value={src.id}>
-                    {src.name}（
-                    {actorId && src.ownerId === actorId
-                      ? "我"
-                      : src.ownerName || "团队公共"}{" "}
-                    · {src.nodes.length} 节点）
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        ) : null}
-
-        {isCreateMode ? (
-          <p className="rounded-md bg-muted/60 px-2.5 py-1.5 text-xs text-muted-foreground">
-            {forkedFromId
-              ? "Fork 模板 · 仅自己可见，新建项目时可选用，不进入模板库"
-              : role === "ADMIN"
-                ? "原创模板 · 保存后将在全团队模板库共享复用"
-                : "原创模板 · 保存后将在本部门模板库共享复用"}
-          </p>
-        ) : null}
-
         <Input
           aria-label="模板名称"
           className="h-9 rounded-md"
