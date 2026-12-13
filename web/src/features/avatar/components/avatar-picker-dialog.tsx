@@ -88,21 +88,14 @@ export function AvatarPickerDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>更换头像</DialogTitle>
-          <DialogDescription>
-            选择一款迪士尼风格角色头像（男生 12 款 / 女生 12 款）
-          </DialogDescription>
+          <DialogDescription className="sr-only">更换头像</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface-1 px-3.5 py-2.5">
             <div className="flex items-center gap-3">
               <UserAvatar name={userName} avatar={selected} size="lg" />
-              <div>
-                <p className="text-sm font-medium text-foreground">{userName}</p>
-                <p className="text-xs text-muted-foreground">
-                  {selected ? "当前预览选中头像" : "当前使用默认文字头像"}
-                </p>
-              </div>
+              <p className="text-sm font-medium text-foreground">{userName}</p>
             </div>
             {selected ? (
               <Button
@@ -126,8 +119,8 @@ export function AvatarPickerDialog({
           >
             {(
               [
-                { value: "male", label: `男生 (${MALE_AVATARS.length})` },
-                { value: "female", label: `女生 (${FEMALE_AVATARS.length})` },
+                { value: "male", label: "男生" },
+                { value: "female", label: "女生" },
               ] as const
             ).map((tab) => {
               const active = gender === tab.value;

@@ -104,11 +104,11 @@ describe("AvatarPickerDialog", () => {
       />,
     );
 
-    expect(screen.getByRole("tab", { name: "男生 (12)" })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: "男生" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    await user.click(screen.getByRole("tab", { name: "女生 (12)" }));
+    await user.click(screen.getByRole("tab", { name: "女生" }));
     await user.click(screen.getByRole("button", { name: "选择头像：金丝眼镜女" }));
     await user.click(screen.getByRole("button", { name: "保存头像" }));
 
