@@ -28,10 +28,16 @@ import {
 export function CategoryFormDialog({
   editingCategoryId,
   editingInitialName,
+  parentId,
+  parentName,
+  onCreated,
   trigger,
 }: {
   editingCategoryId?: string;
   editingInitialName?: string;
+  parentId?: string;
+  parentName?: string;
+  onCreated?: (id: string) => void;
   trigger?: React.ReactNode;
 }) {
   const router = useRouter();
@@ -41,6 +47,7 @@ export function CategoryFormDialog({
   const [message, setMessage] = useState<string>();
 
   const isEditing = Boolean(editingCategoryId);
+  const isSubcategory = !isEditing && Boolean(parentId);
 
   function resetFormState() {
     setMessage(undefined);
@@ -64,7 +71,10 @@ export function CategoryFormDialog({
             id: editingCategoryId!,
             name,
           })
-        : await createBookmarkCategoryAction({ name });
+        : await createBookmarkCategoryAction({
+            name,
+            parentId: parentId ?? null,
+          });
       if (!result.ok) {
         if (isUnauthenticatedActionResult(result)) {
           redirectToLogin();
@@ -72,6 +82,9 @@ export function CategoryFormDialog({
         }
         setMessage(result.message);
         return;
+      }
+      if (!isEditing && result.ok && "data" in result && result.data) {
+        onCreated?.(result.data.id);
       }
       router.refresh();
       setOpen(false);
@@ -92,23 +105,29 @@ export function CategoryFormDialog({
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{isEditing ? "重命名分类" : "新建分类"}</DialogTitle>
+          <DialogTitle>
+            {isEditing ? "重命名分类" : isSubcategory ? "新建子分类" : "新建分类"}
+          </DialogTitle>
           <DialogDescription>
             {isEditing
               ? "为该分类输入新的名称。"
-              : "创建一个网站分类，用于归类常用网站。"}
+              : isSubcategory
+                ? `在「${parentName ?? "当前分类"}」下创建一个子分类，用于进一步细分网站。`
+                : "创建一个网站分类，用于归类常用网站。"}
           </DialogDescription>
         </DialogHeader>
         <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="category-name">分类名称</Label>
+            <Label htmlFor="category-name">
+              {isSubcategory ? "子分类名称" : "分类名称"}
+            </Label>
             <Input
               id="category-name"
               name="name"
               required
               maxLength={30}
               defaultValue={editingInitialName ?? ""}
-              placeholder="例如：文献检索"
+              placeholder={isSubcategory ? "例如：生信分析" : "例如：文献检索"}
             />
           </div>
           {message ? (

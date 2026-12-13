@@ -11,9 +11,11 @@ export type BookmarkView = {
 
 export type BookmarkCategoryView = {
   id: string;
+  parentId: string | null;
   name: string;
   sortOrder: number;
   bookmarks: BookmarkView[];
+  children: BookmarkCategoryView[];
 };
 
 export type BookmarkQueryErrorCode =
@@ -28,17 +30,18 @@ export class BookmarkQueryError extends Error {
   }
 }
 
-/** 列出当前团队的所有分类及其下的网站，按 sortOrder + 名称排序。 */
+/** 列出当前团队的所有分类（含两级树形子分类）及其下的网站，按 sortOrder + 名称排序。 */
 export async function listBookmarkCategoriesWithBookmarks(
   actor: Actor,
 ): Promise<BookmarkCategoryView[]> {
   const { db } = await import("@/lib/db");
 
-  return db.bookmarkCategory.findMany({
+  const rows = await db.bookmarkCategory.findMany({
     where: { teamId: actor.teamId },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     select: {
       id: true,
+      parentId: true,
       name: true,
       sortOrder: true,
       bookmarks: {
@@ -54,17 +57,63 @@ export async function listBookmarkCategoriesWithBookmarks(
       },
     },
   });
+
+  const childrenByParent = new Map<string, BookmarkCategoryView[]>();
+  const roots: BookmarkCategoryView[] = [];
+
+  for (const row of rows) {
+    const node: BookmarkCategoryView = {
+      id: row.id,
+      parentId: row.parentId,
+      name: row.name,
+      sortOrder: row.sortOrder,
+      bookmarks: row.bookmarks,
+      children: [],
+    };
+    if (row.parentId === null) {
+      roots.push(node);
+    } else {
+      const list = childrenByParent.get(row.parentId);
+      if (list) {
+        list.push(node);
+      } else {
+        childrenByParent.set(row.parentId, [node]);
+      }
+    }
+  }
+
+  for (const root of roots) {
+    root.children = childrenByParent.get(root.id) ?? [];
+  }
+
+  return roots;
 }
 
-/** 新建分类。团队内名称唯一。 */
+/** 新建分类或子分类。同级父分类下名称唯一，且最多支持两级。 */
 export async function createBookmarkCategory(
   actor: Actor,
   name: string,
+  parentId?: string | null,
 ): Promise<{ id: string }> {
   const { db } = await import("@/lib/db");
 
+  const normalizedParentId = parentId ?? null;
+  if (normalizedParentId !== null) {
+    const parent = await db.bookmarkCategory.findFirst({
+      where: {
+        id: normalizedParentId,
+        teamId: actor.teamId,
+        parentId: null,
+      },
+      select: { id: true },
+    });
+    if (!parent) {
+      throw new BookmarkQueryError("CATEGORY_NOT_FOUND");
+    }
+  }
+
   const existing = await db.bookmarkCategory.findFirst({
-    where: { teamId: actor.teamId, name },
+    where: { teamId: actor.teamId, parentId: normalizedParentId, name },
     select: { id: true },
   });
   if (existing) {
@@ -72,13 +121,13 @@ export async function createBookmarkCategory(
   }
 
   const category = await db.bookmarkCategory.create({
-    data: { teamId: actor.teamId, name },
+    data: { teamId: actor.teamId, parentId: normalizedParentId, name },
     select: { id: true },
   });
   return { id: category.id };
 }
 
-/** 重命名分类。校验团队归属。 */
+/** 重命名分类或子分类。校验团队归属与同级重名。 */
 export async function renameBookmarkCategory(
   actor: Actor,
   id: string,
@@ -86,9 +135,22 @@ export async function renameBookmarkCategory(
 ): Promise<void> {
   const { db } = await import("@/lib/db");
 
-  // 重名校验（排除自身）
+  const current = await db.bookmarkCategory.findFirst({
+    where: { id, teamId: actor.teamId },
+    select: { id: true, parentId: true },
+  });
+  if (!current) {
+    throw new BookmarkQueryError("CATEGORY_NOT_FOUND");
+  }
+
+  // 同级重名校验（排除自身）
   const duplicate = await db.bookmarkCategory.findFirst({
-    where: { teamId: actor.teamId, name, NOT: { id } },
+    where: {
+      teamId: actor.teamId,
+      parentId: current.parentId,
+      name,
+      NOT: { id },
+    },
     select: { id: true },
   });
   if (duplicate) {

@@ -19,6 +19,7 @@ vi.mock("../server/bookmark-actions", () => ({
 const categories: BookmarkCategoryView[] = [
   {
     id: "cat-1",
+    parentId: null,
     name: "常用科研与文献工具",
     sortOrder: 0,
     bookmarks: [
@@ -31,9 +32,46 @@ const categories: BookmarkCategoryView[] = [
         sortOrder: 0,
       },
     ],
+    children: [
+      {
+        id: "sub-1",
+        parentId: "cat-1",
+        name: "蛋白数据库",
+        sortOrder: 0,
+        bookmarks: [
+          {
+            id: "bm-3",
+            categoryId: "sub-1",
+            name: "UniProt",
+            url: "https://www.uniprot.org/",
+            description: "蛋白质序列与功能信息库",
+            sortOrder: 0,
+          },
+        ],
+        children: [],
+      },
+      {
+        id: "sub-2",
+        parentId: "cat-1",
+        name: "临床试验",
+        sortOrder: 1,
+        bookmarks: [
+          {
+            id: "bm-4",
+            categoryId: "sub-2",
+            name: "ClinicalTrials.gov",
+            url: "https://clinicaltrials.gov/",
+            description: null,
+            sortOrder: 0,
+          },
+        ],
+        children: [],
+      },
+    ],
   },
   {
     id: "cat-2",
+    parentId: null,
     name: "临床前参考资料",
     sortOrder: 1,
     bookmarks: [
@@ -46,6 +84,7 @@ const categories: BookmarkCategoryView[] = [
         sortOrder: 0,
       },
     ],
+    children: [],
   },
 ];
 
@@ -84,5 +123,47 @@ describe("BookmarksWorkspace", () => {
       "href",
       "https://www.fda.gov/regulatory-information/search-fda-guidance-documents",
     );
+  });
+
+  it("renders subcategories collapsed by default and toggles tree expansion on click", async () => {
+    const user = userEvent.setup();
+    render(<BookmarksWorkspace categories={categories} />);
+
+    expect(screen.queryByTestId("bookmark-category-sub-1")).not.toBeInTheDocument();
+
+    const expandBtn = screen.getByRole("button", {
+      name: "展开子分类 常用科研与文献工具",
+    });
+    expect(expandBtn).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(expandBtn);
+
+    expect(screen.getByTestId("bookmark-category-sub-1")).toBeVisible();
+    expect(screen.getByTestId("bookmark-category-sub-2")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "蛋白数据库" }));
+    expect(screen.getByText("UniProt")).toBeVisible();
+    expect(screen.queryByText("PubMed 文献检索")).not.toBeInTheDocument();
+    expect(screen.queryByText("ClinicalTrials.gov")).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "收起子分类 常用科研与文献工具" }),
+    );
+    expect(screen.queryByTestId("bookmark-category-sub-1")).not.toBeInTheDocument();
+  });
+
+  it("supports switching to list view grouped by subcategory with subcategory titles", async () => {
+    const user = userEvent.setup();
+    render(<BookmarksWorkspace categories={categories} />);
+
+    await user.click(screen.getByRole("button", { name: "常用科研与文献工具" }));
+    await user.click(screen.getByRole("button", { name: "列表视图" }));
+
+    expect(screen.getByRole("heading", { level: 3, name: "蛋白数据库" })).toBeVisible();
+    expect(screen.getByRole("heading", { level: 3, name: "临床试验" })).toBeVisible();
+    expect(screen.getByRole("heading", { level: 3, name: "未归类" })).toBeVisible();
+    expect(screen.getByText("UniProt")).toBeVisible();
+    expect(screen.getByText("ClinicalTrials.gov")).toBeVisible();
+    expect(screen.getByText("PubMed 文献检索")).toBeVisible();
   });
 });
